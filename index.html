@@ -53,10 +53,12 @@
     <!-- Caratteri: Cormorant Garamond (titoli), Inter (interfaccia), JetBrains Mono (notazione e orologi) -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <!-- Firebase arriva da gstatic: si apre la porta subito, non quando serve -->
+    <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,400&family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 
     <!-- Tone.js: feedback sonoro. Copia tenuta in casa, identica all'originale (vedi assets/vendor) -->
-    <script src="assets/vendor/tone-14.8.49.js"></script>
+    <script src="assets/vendor/tone-14.8.49.js" defer></script>
 
     <!--
         Fogli di stile del progetto.
@@ -707,6 +709,55 @@
     </footer>
 
     <!-- Applicazione: moduli ES, punto di ingresso unico -->
+    <!--
+        I 36 moduli del gioco, dichiarati tutti insieme.
+
+        Senza questo elenco il browser li scopre uno dopo l altro seguendo
+        gli import: la catena e profonda 12 livelli, quindi 12 viaggi di
+        rete in fila. Con 300 ms di ritardo a viaggio la scacchiera
+        compariva dopo 4,2 secondi; sul sito vero, alla prima visita, dopo
+        circa 15. Dichiarandoli qui partono tutti insieme.
+
+        L elenco deve restare uguale a quello della dispensa in sw.js:
+        lo controlla tests/avvio.test.mjs.
+    -->
+    <link rel="modulepreload" href="src/main.js">
+    <link rel="modulepreload" href="src/config/app.config.js">
+    <link rel="modulepreload" href="src/core/analytics.js">
+    <link rel="modulepreload" href="src/core/persistence.js">
+    <link rel="modulepreload" href="src/core/state.js">
+    <link rel="modulepreload" href="src/core/update.js">
+    <link rel="modulepreload" href="src/core/utils.js">
+    <link rel="modulepreload" href="src/data/videos.js">
+    <link rel="modulepreload" href="src/game/modes.js">
+    <link rel="modulepreload" href="src/online/firestore.js">
+    <link rel="modulepreload" href="src/online/invite.js">
+    <link rel="modulepreload" href="src/ui/board.js">
+    <link rel="modulepreload" href="src/ui/comandi.js">
+    <link rel="modulepreload" href="src/ui/fullscreen.js">
+    <link rel="modulepreload" href="src/ui/gameover.js">
+    <link rel="modulepreload" href="src/ui/impostazioni.js">
+    <link rel="modulepreload" href="src/ui/install.js">
+    <link rel="modulepreload" href="src/ui/moveinput.js">
+    <link rel="modulepreload" href="src/ui/nameedit.js">
+    <link rel="modulepreload" href="src/ui/orientation.js">
+    <link rel="modulepreload" href="src/ui/panels.js">
+    <link rel="modulepreload" href="src/ui/promo.js">
+    <link rel="modulepreload" href="src/ui/review.js">
+    <link rel="modulepreload" href="src/ui/sidepanel.js">
+    <link rel="modulepreload" href="src/core/sound.js">
+    <link rel="modulepreload" href="src/data/challengers.js">
+    <link rel="modulepreload" href="src/data/pieces.js">
+    <link rel="modulepreload" href="src/engine/ai.js">
+    <link rel="modulepreload" href="src/engine/chess-engine.js">
+    <link rel="modulepreload" href="src/engine/notation.js">
+    <link rel="modulepreload" href="src/game/autoflip.js">
+    <link rel="modulepreload" href="src/online/lobby.js">
+    <link rel="modulepreload" href="src/online/sync.js">
+    <link rel="modulepreload" href="src/ui/input.js">
+    <link rel="modulepreload" href="src/ui/keyboard.js">
+    <link rel="modulepreload" href="src/engine/search.js">
+
     <script type="module" src="src/main.js"></script>
 </body>
 </html>
