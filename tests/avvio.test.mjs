@@ -34,8 +34,12 @@ const leggi = (percorso) => readFileSync(join(radice, percorso), 'utf8');
 const pagina = leggi('index.html');
 const sw = leggi('sw.js');
 
-/** I moduli dichiarati nella testa della pagina. */
-const dichiarati = [...pagina.matchAll(/<link rel="modulepreload" href="([^"]+)">/g)].map((m) => m[1]);
+/** Tutto cio' che la testa della pagina dichiara come modulo. */
+const tuttiIDichiarati = [...pagina.matchAll(/<link rel="modulepreload" href="([^"]+)"/g)].map((m) => m[1]);
+/** Solo i moduli di casa. */
+const dichiarati = tuttiIDichiarati.filter((f) => !f.startsWith('http'));
+/** Quelli di un'altra origine: oggi i tre di Firebase. */
+const dichiaratiFuori = tuttiIDichiarati.filter((f) => f.startsWith('http'));
 
 /** I moduli del gioco che il service worker tiene in dispensa (niente worker: non si importa). */
 const inDispensa = [...sw.matchAll(/'\.\/(src\/[^']+\.js)'/g)]
@@ -88,4 +92,36 @@ test("avvio: la porta verso gstatic si apre subito", () => {
         /<link rel="preconnect" href="https:\/\/www\.gstatic\.com" crossorigin>/,
         'manca il preconnect a gstatic'
     );
+});
+
+test("avvio: i tre moduli di Firebase si chiedono subito, non per ultimi", () => {
+    /*
+     * Misurato il 27.11.2026, telefono su 4G, prima visita: i nostri
+     * moduli finivano a 3,8 s, poi partivano i tre di gstatic uno dopo
+     * l'altro fino a 5,0 s, e la scacchiera aspettava loro. Dichiararli
+     * qui li fa partire insieme agli altri.
+     *
+     * crossorigin non e' un dettaglio: senza, il browser scarica due
+     * volte e il guadagno sparisce.
+     */
+    const attesi = [
+        'https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js',
+        'https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js',
+        'https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js'
+    ];
+    for (const url of attesi) {
+        assert.ok(dichiaratiFuori.includes(url), 'non dichiarato nella testa: ' + url);
+        const riga = pagina.slice(pagina.indexOf(url));
+        assert.match(riga.slice(0, 200), /crossorigin/, 'manca crossorigin su ' + url);
+    }
+
+    /*
+     * La versione dichiarata qui deve essere la stessa che firestore.js
+     * importa davvero, altrimenti si scarica roba inutile e la vera
+     * resta in fondo alla catena.
+     */
+    const firestore = leggi('src/online/firestore.js');
+    for (const url of attesi) {
+        assert.ok(firestore.includes(url), 'firestore.js non importa piu ' + url);
+    }
 });

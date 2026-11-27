@@ -722,6 +722,17 @@
         lo controlla tests/avvio.test.mjs.
     -->
     <link rel="modulepreload" href="src/main.js">
+    <!--
+        I tre moduli di Firebase arrivano da gstatic e stanno in FONDO alla
+        catena: li importa firestore.js, che e un nipote di main.js. Misurato
+        il 27.11.2026 sul sito vero, telefono su 4G: i nostri moduli
+        finivano a 3,8 s e poi partivano questi tre, uno dopo l altro, fino
+        a 5,0 s. Dichiarati qui partono subito. crossorigin serve: sono
+        moduli di un altra origine.
+    -->
+    <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js" crossorigin>
+    <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js" crossorigin>
+    <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js" crossorigin>
     <link rel="modulepreload" href="src/config/app.config.js">
     <link rel="modulepreload" href="src/core/analytics.js">
     <link rel="modulepreload" href="src/core/persistence.js">
