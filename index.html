@@ -476,8 +476,16 @@
                                 <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" aria-hidden="true"></span>
                                 <span>Gioca nel mondo ora</span>
                             </button>
-                            <!-- La condizione sta accanto alla promessa, prima che la persona tocchi il bottone -->
-                            <p id="findWorldMatchNote" class="zu-micro zu-muted mt-2">Se nessuno è in attesa, giochi contro uno sfidante AI.</p>
+                            <!--
+                                27.11.2026: la riga diceva «Se nessuno è in attesa, giochi contro
+                                uno sfidante AI», e faceva credere che ogni tanto si trovi una
+                                persona vera. Non succede mai: createOnlineRoom viene chiamata solo
+                                con isPrivate=true (src/main.js), quindi nessuna stanza pubblica
+                                esiste e findOrCreateWorldMatch cade sempre sullo sfidante AI.
+                                La verita' sta accanto alla promessa, prima che la persona tocchi
+                                il bottone, e indica la strada vera per giocare con qualcuno.
+                            -->
+                            <p id="findWorldMatchNote" class="zu-micro zu-muted mt-2">Giochi contro uno sfidante AI. Per una persona vera, apri <b>2 Giocatori</b> e invitala con un link.</p>
                         </div>
 
                         <div class="pt-1">
