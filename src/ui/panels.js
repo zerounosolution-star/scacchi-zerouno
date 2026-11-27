@@ -12,6 +12,7 @@ import { canHumanControlCurrentTurn } from '../core/utils.js';
 import { triggerEndOfGame } from './gameover.js';
 import { enterReview } from './review.js';
 import { refreshNamePencils } from './nameedit.js';
+import { refreshBoardControls } from './comandi.js';
 
 /**
  * Scrive un testo solo se e' davvero cambiato.
@@ -259,6 +260,7 @@ export function updatePlayerCardsUI(whiteName, blackName) {
     }
 
     refreshNamePencils();
+    refreshBoardControls();
 }
 
 export function formatSeconds(sec) {

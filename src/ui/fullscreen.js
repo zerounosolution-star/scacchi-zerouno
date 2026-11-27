@@ -23,6 +23,8 @@ export function setupFullscreen() {
         const attivo = Boolean(document.fullscreenElement);
         btn.setAttribute('aria-pressed', attivo ? 'true' : 'false');
         btn.title = attivo ? 'Esci dallo schermo intero' : 'Schermo intero';
+        const etichetta = document.getElementById('fullscreenLabel');
+        if (etichetta) etichetta.textContent = attivo ? 'Esci da schermo intero' : 'Schermo intero';
         const entra = document.getElementById('fullscreenEnterIcon');
         const esci = document.getElementById('fullscreenExitIcon');
         if (entra) entra.classList.toggle('hidden', attivo);

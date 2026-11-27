@@ -33,8 +33,15 @@ export function timeControlById(id) {
         || TIME_CONTROLS[0];
 }
 
-/** Indirizzo pubblico del sito: inviti, PGN firmato, condivisioni. */
-export const SITE_URL = 'https://zerounosolution-star.github.io/scacchi-zerouno/';
+/**
+ * Indirizzo pubblico del sito: inviti, PGN firmato, condivisioni.
+ *
+ * Dal 27 novembre 2026 il gioco sta su un sottodominio nostro. Il
+ * vecchio indirizzo su github.io resta valido: GitHub risponde 301
+ * verso qui e si porta dietro il codice d'invito (?stanza=...), quindi
+ * i link gia' mandati in giro non si rompono.
+ */
+export const SITE_URL = 'https://scacchi.zerounosolution.com/';
 
 /**
  * Statistiche di visita (GoatCounter, senza cookie).

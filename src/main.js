@@ -19,6 +19,9 @@ import { setupSidePanel } from './ui/sidepanel.js';
 import { setupNameEditing } from './ui/nameedit.js';
 import { registerServiceWorker } from './core/update.js';
 import { setupFullscreen } from './ui/fullscreen.js';
+import { setupInstall } from './ui/install.js';
+import { setupImpostazioni } from './ui/impostazioni.js';
+import { refreshBoardControls } from './ui/comandi.js';
 import { setupPromoOverlay } from './ui/promo.js';
 import { initAnalytics } from './core/analytics.js';
 import { pickRandomZeroUnoVideo, loadZeroUnoVideoInModal, triggerEndOfGame, closeGameOverModal } from './ui/gameover.js';
@@ -46,12 +49,26 @@ export function setupEventListeners() {
     });
 
     // Toggle Suoni
-    document.getElementById('soundToggleBtn').addEventListener('click', () => {
-        state.soundEnabled = !state.soundEnabled;
+    /*
+     * La voce dice com'e' adesso, non cosa fa il tocco: a 16 px lo
+     * scambio fra l'altoparlante e l'altoparlante sbarrato non lo vede
+     * nessuno, tanto meno chi ha sessant'anni e il telefono in mano.
+     */
+    function disegnaSuoni() {
+        const btn = document.getElementById('soundToggleBtn');
         document.getElementById('soundOnIcon').classList.toggle('hidden', !state.soundEnabled);
         document.getElementById('soundOffIcon').classList.toggle('hidden', state.soundEnabled);
+        const etichetta = document.getElementById('soundToggleLabel');
+        if (etichetta) etichetta.textContent = state.soundEnabled ? 'Suoni accesi' : 'Suoni spenti';
+        btn.setAttribute('aria-pressed', state.soundEnabled ? 'true' : 'false');
+    }
+
+    document.getElementById('soundToggleBtn').addEventListener('click', () => {
+        state.soundEnabled = !state.soundEnabled;
+        disegnaSuoni();
         showToast(state.soundEnabled ? "Effetti sonori attivati" : "Effetti sonori disattivati");
     });
+    disegnaSuoni();
 
     // Tabs Modalità di Gioco
     const tabButtons = document.querySelectorAll('.mode-tab-btn');
@@ -252,6 +269,9 @@ window.onload = async function () {
     setupAutoFlipToggle();
     setupNameEditing();
     setupFullscreen();
+    setupInstall();
+    setupImpostazioni();
+    refreshBoardControls();   // all'apertura si gioca contro l'AI
     setupPromoOverlay();
     initAnalytics();
 

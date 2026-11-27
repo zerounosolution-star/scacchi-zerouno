@@ -137,7 +137,7 @@ test('anteprima: l\'immagine del link esiste, e\' quella dichiarata e pesa poco'
      * su WhatsApp sparisce o si deforma, e nessuno se ne accorge finche'
      * non manda il link a qualcuno.
      */
-    const SITO = 'https://zerounosolution-star.github.io/scacchi-zerouno/';
+    const SITO = 'https://scacchi.zerounosolution.com/';
     const indirizzo = meta('og:image');
     assert.ok(indirizzo && indirizzo.startsWith(SITO), `og:image deve stare sul sito del gioco: ${indirizzo}`);
     assert.equal(meta('twitter:image'), indirizzo, 'twitter:image e og:image devono essere la stessa immagine');

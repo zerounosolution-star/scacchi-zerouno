@@ -1078,8 +1078,11 @@ select.zu-field { cursor: pointer; appearance: auto; }
     border-radius: 9999px;
     background: var(--accent);
 }
-.zu-net-dot[data-mode="online"] { background: #10B981; }
-.zu-net-dot[data-mode="errore"] { background: #EF4444; }
+/* I colori stanno nella palette: il verde di prima (#10B981) faceva
+   2,16:1 sulla carta ed era invisibile a chi vede poco. Con --ok si
+   arriva a 4,66:1, con --alert a 6,39:1. */
+.zu-net-dot[data-mode="online"] { background: var(--ok); }
+.zu-net-dot[data-mode="errore"] { background: var(--alert); }
 
 /* ============================================================================
    9. BARRE DI SCORRIMENTO
@@ -1369,32 +1372,6 @@ select.zu-field { cursor: pointer; appearance: auto; }
 
 /* Schermo intero nell'angolo della scacchiera: discreto finche' non
    serve, sopra le caselle ma sotto le sovraimpressioni di gioco */
-.zu-fs-board {
-    position: absolute;
-    right: 6px;
-    bottom: 6px;
-    z-index: 10;
-    width: 30px;
-    height: 30px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    border-radius: 8px;
-    background: rgba(18, 17, 15, 0.55);
-    color: var(--frame-ink, #C5A667);
-    border: 1px solid rgba(197, 166, 103, 0.35);
-    cursor: pointer;
-    opacity: 0.65;
-}
-.zu-fs-board:hover,
-.zu-fs-board:focus-visible {
-    opacity: 1;
-    background: rgba(18, 17, 15, 0.8);
-}
-.zu-fs-board svg {
-    width: 16px;
-    height: 16px;
-}
 
 /* Finestre basse: il binario si stringe, cosi' non supera in altezza
    la scacchiera gia' compressa e la pagina non scorre */
@@ -1437,3 +1414,72 @@ select.zu-field { cursor: pointer; appearance: auto; }
         padding-bottom: 24px;
     }
 }
+
+/* ------------------------------------------------------------------ */
+/* IMPOSTAZIONI: la finestrella sotto l'ingranaggio                     */
+/*                                                                      */
+/* 27 novembre 2026. Sul telefono il capo della pagina aveva tre        */
+/* comandi (tema, suoni, video) piu' lo schermo intero sulla scacchiera.*/
+/* Tema, suoni e schermo intero stanno qui dentro: un bottone solo al   */
+/* posto di tre, e la scacchiera resta la sola cosa che chiede          */
+/* attenzione.                                                          */
+/* ------------------------------------------------------------------ */
+
+.zu-pop {
+    position: absolute;
+    right: 0;
+    top: calc(100% + 8px);
+    z-index: 40;
+    width: 234px;
+    padding: 6px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    background: var(--paper);
+    border: 1px solid var(--rule);
+    border-radius: 14px;
+    box-shadow: 0 14px 34px rgba(18, 17, 15, 0.16);
+}
+
+.zu-pop-riga {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 8px;
+}
+
+.zu-pop-riga > span {
+    font-size: 12px;
+    color: var(--ink-2);
+}
+
+.zu-pop-riga .zu-field { width: 100%; }
+
+/* Il tema sta in fondo e si stacca con un filetto: senza, le tre voci
+   erano a 2 px l'una dall'altra e sembravano la stessa cosa. */
+.zu-pop-riga--stacco {
+    margin-top: 6px;
+    padding-top: 10px;
+    border-top: 1px solid var(--rule);
+}
+
+.zu-pop-voce {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    min-height: 44px;
+    padding: 0 8px;
+    border: 0;
+    border-radius: 10px;
+    background: none;
+    color: var(--ink);
+    font-size: 13px;
+    text-align: left;
+    cursor: pointer;
+}
+
+.zu-pop-voce:hover,
+.zu-pop-voce:focus-visible { background: var(--paper-2); }
+
+.zu-pop-voce svg { width: 16px; height: 16px; flex: none; }

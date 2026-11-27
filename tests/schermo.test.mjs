@@ -1,0 +1,216 @@
+/**
+ * TEST DELLO SCHERMO SEMPLIFICATO
+ *
+ *   npm test
+ *
+ * 27 novembre 2026, ordine del titolare: «ci sono tanti bottoni che ti
+ * distraggono, dobbiamo semplificare lo schermo». Contati sul telefono,
+ * sulla prima schermata c'erano dieci comandi.
+ *
+ * Queste prove tengono fermo il taglio deciso quel giorno:
+ *
+ * - nel capo della pagina restano due soli bottoni, l'ingranaggio e
+ *   «Video ZeroUno»;
+ * - tema, suoni e schermo intero stanno dentro la finestrella;
+ * - sotto la scacchiera, contro il computer, restano «Annulla» e
+ *   «Nuova partita»: «Patta» e «Abbandona» solo contro una persona,
+ *   «Ruota» solo in due sullo stesso dispositivo.
+ *
+ * Il guasto da evitare e' il ritorno silenzioso di un bottone nel capo
+ * della pagina, una riga alla volta.
+ */
+
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, existsSync } from 'node:fs';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const radice = join(dirname(fileURLToPath(import.meta.url)), '..');
+const leggi = (percorso) => readFileSync(join(radice, percorso), 'utf8');
+const esiste = (percorso) => existsSync(join(radice, percorso));
+
+const pagina = leggi('index.html');
+const comandi = leggi('src/ui/comandi.js');
+const impostazioni = leggi('src/ui/impostazioni.js');
+const panels = leggi('src/ui/panels.js');
+const stile = leggi('src/css/styles.css');
+const main = leggi('src/main.js');
+
+const testa = pagina.slice(pagina.indexOf('<header'), pagina.indexOf('</header>'));
+const inizioPannello = pagina.indexOf('<div id="settingsPanel"');
+const pannello = inizioPannello < 0
+    ? ''
+    : pagina.slice(inizioPannello, pagina.indexOf('</div>', pagina.indexOf('Schermo intero')));
+
+test("schermo: nel capo della pagina restano due bottoni", () => {
+    const bottoni = [...testa.matchAll(/<button\b[^>]*id="([^"]+)"/g)].map((m) => m[1]);
+    const fuoriDalPannello = bottoni.filter(
+        (id) => !['soundToggleBtn', 'fullscreenBtn'].includes(id)
+    );
+    assert.deepEqual(
+        fuoriDalPannello.sort(),
+        ['openVideoPreviewBtn', 'settingsBtn'],
+        'nel capo della pagina e tornato un bottone'
+    );
+});
+
+test("schermo: in alto nessun bottone pieno ruba la scena alla scacchiera", () => {
+    /*
+     * Scelta del titolare, 27.11.2026. Il bottone del video era
+     * l'unico pieno della pagina: sul telefono, ridotto a un triangolo
+     * bianco su nero, sembrava il tasto per iniziare la partita.
+     * L'icona bronzo su bianco faceva 2,33:1, sotto il minimo di 3:1.
+     */
+    assert.ok(!testa.includes('zu-btn--primary'), 'in alto e tornato un bottone pieno');
+    const video = testa.slice(testa.indexOf('id="openVideoPreviewBtn"'));
+    assert.ok(video.slice(0, 500).includes('zu-btn--outline'), 'il bottone del video non e di contorno');
+    assert.ok(!video.slice(0, 500).includes('text-bronze-400'), 'icona bronzo su bianco: sotto il minimo di contrasto');
+});
+
+test("schermo: tema, suoni e schermo intero stanno nella finestrella", () => {
+    assert.ok(inizioPannello > 0, 'la finestrella non esiste');
+    for (const id of ['boardThemeSelect', 'soundToggleBtn', 'fullscreenBtn']) {
+        assert.ok(pannello.includes(`id="${id}"`), `fuori dalla finestrella: ${id}`);
+    }
+});
+
+test("schermo: la finestrella nasce chiusa e si apre con il bottone", () => {
+    const apertura = pagina.match(/<div id="settingsPanel"[^>]*class="([^"]*)"/);
+    assert.ok(apertura, 'finestrella non trovata');
+    assert.ok(apertura[1].split(/\s+/).includes('hidden'), 'la finestrella nasce aperta');
+    assert.match(testa, /id="settingsBtn"[\s\S]*?aria-expanded="false"/, 'manca aria-expanded sul bottone');
+    assert.match(testa, /aria-controls="settingsPanel"/, 'il bottone non dice quale pannello apre');
+    assert.match(impostazioni, /key === 'Escape'/, 'la finestrella non si chiude con Esc');
+});
+
+test("schermo: ordine della finestrella, prima quello che serve subito", () => {
+    /*
+     * Il tema si sceglie una volta nella vita e occupava il 44% del
+     * pannello, in cima, dove arriva il dito. Lo schermo intero, che
+     * sul telefono ingrandisce la scacchiera, stava per ultimo.
+     */
+    const posto = (ago) => pannello.indexOf(ago);
+    assert.ok(posto('id="fullscreenBtn"') > 0, 'schermo intero non trovato');
+    assert.ok(posto('id="fullscreenBtn"') < posto('id="soundToggleBtn"'), 'lo schermo intero deve venire per primo');
+    assert.ok(posto('id="soundToggleBtn"') < posto('id="boardThemeSelect"'), 'il tema deve stare in fondo');
+    assert.match(pannello, /zu-pop-riga--stacco/, 'manca il filetto di stacco prima del tema');
+    const regola = stile.slice(stile.indexOf('.zu-pop-riga--stacco'));
+    assert.ok(
+        regola.slice(0, regola.indexOf('}')).includes('border-top'),
+        'il filetto di stacco non ha una regola'
+    );
+});
+
+test("schermo: le voci dicono come stanno, non cosa fanno", () => {
+    assert.match(pagina, /id="soundToggleLabel"/, 'la voce dei suoni non ha un nome');
+    assert.match(pagina, /id="fullscreenLabel"/, 'la voce dello schermo intero non ha un nome');
+    assert.match(main, /Suoni accesi.*Suoni spenti/, 'i suoni non dicono se sono accesi');
+    assert.match(main, /aria-pressed/, 'il bottone dei suoni non dice il suo stato');
+    const fullscreen = leggi('src/ui/fullscreen.js');
+    assert.match(fullscreen, /Esci da schermo intero/, 'lo schermo intero non dice come si esce');
+});
+
+test("schermo: i colori del pallino della rete stanno nella palette", () => {
+    /*
+     * Il verde di prima (#10B981) faceva 2,16:1 sulla carta: sotto il
+     * minimo di 3:1. I token di casa fanno 4,66:1 e 6,39:1.
+     */
+    assert.ok(
+        stile.includes('.zu-net-dot[data-mode="online"] { background: var(--ok); }'),
+        'il verde non viene dalla palette'
+    );
+    assert.ok(
+        stile.includes('.zu-net-dot[data-mode="errore"] { background: var(--alert); }'),
+        'il rosso non viene dalla palette'
+    );
+    /*
+     * Solo le righe del pallino della rete: lo stesso verde sul tavolo
+     * scuro (#turnIndicatorDot) fa 6,79:1 e li va bene.
+     */
+    const righeDelPallino = stile.split('\n').filter((r) => r.includes('.zu-net-dot[data-mode='));
+    assert.equal(righeDelPallino.length, 2, 'le righe del pallino non sono due');
+    assert.ok(
+        righeDelPallino.every((r) => !/#[0-9A-Fa-f]{6}/.test(r)),
+        'il pallino usa ancora un colore scritto a mano invece di un token'
+    );
+});
+
+test("schermo: chiudendo la finestrella il fuoco non si perde", () => {
+    assert.ok(
+        impostazioni.includes('pannello.contains(document.activeElement)'),
+        'il fuoco puo finire sul body quando la finestrella si chiude'
+    );
+});
+
+test("schermo: la scacchiera non porta piu il bottone dello schermo intero", () => {
+    assert.ok(!/zu-fs-board/.test(pagina), 'il bottone sulla scacchiera e tornato');
+});
+
+test("schermo: Patta e Abbandona solo contro una persona", () => {
+    assert.match(comandi, /const inDue = state\.gameMode === 'local'/, 'manca la regola del due giocatori');
+    assert.match(
+        comandi,
+        /const controUnaPersona = inDue \|\| state\.gameMode === 'online'/,
+        'manca la regola della partita contro una persona'
+    );
+    assert.match(comandi, /mostra\('comandiPersona', controUnaPersona\)/, 'Patta e Abbandona non seguono la regola');
+    assert.match(comandi, /mostra\('flipBoardBtn', inDue\)/, 'Ruota non segue la regola');
+    assert.match(pagina, /id="comandiPersona"/, 'la riga di Patta e Abbandona non ha un identificativo');
+});
+
+test("schermo: Annulla e Nuova partita non si nascondono mai", () => {
+    assert.ok(!/undoMoveBtn/.test(comandi), 'Annulla viene nascosto');
+    assert.ok(!/newGameQuickBtn/.test(comandi), 'Nuova partita viene nascosta');
+});
+
+test("schermo: i comandi si rinfrescano a ogni cambio di partita", () => {
+    assert.match(panels, /import \{ refreshBoardControls \} from '\.\/comandi\.js';/, 'panels non conosce i comandi');
+    assert.match(panels, /\n\s*refreshBoardControls\(\);/, 'i comandi non si rinfrescano con i posti al tavolo');
+    assert.match(main, /\n\s*setupImpostazioni\(\);/, 'la finestrella non viene accesa');
+    assert.match(main, /\n\s*refreshBoardControls\(\);/, 'i comandi non partono gia sistemati');
+});
+
+/* ------------------------------------------------------------------ */
+/* L'indirizzo di casa                                                 */
+/* ------------------------------------------------------------------ */
+
+test("dominio: il gioco sta sul sottodominio di ZeroUno", () => {
+    /*
+     * 27 novembre 2026. Chi installa il gioco se lo porta a casa con
+     * l'indirizzo di quel momento, e la sua copia resta attaccata a
+     * quello: il dominio va messo a posto PRIMA della pubblicazione
+     * con il bottone «Installa», non dopo.
+     *
+     * Il file CNAME tiene scritto l'indirizzo dentro il progetto.
+     * Attenzione a non fidarsene: con la pubblicazione da GitHub
+     * Actions (upload-pages-artifact piu' deploy-pages, il nostro
+     * caso) la guida di GitHub dice che il file viene ignorato e non
+     * serve. Quello che vale davvero e' il dominio salvato in
+     * Settings > Pages, e quello resta da un rilascio all'altro.
+     * Letto da SEO sulla guida di GitHub il 27.11.2026.
+     */
+    const cname = leggi('CNAME').trim();
+    assert.equal(cname, 'scacchi.zerounosolution.com', 'il CNAME non punta al sottodominio');
+
+    const config = leggi('src/config/app.config.js');
+    assert.ok(
+        config.includes("SITE_URL = 'https://scacchi.zerounosolution.com/'"),
+        'SITE_URL non e il sottodominio'
+    );
+
+    assert.ok(!pagina.includes('zerounosolution-star.github.io'), 'nella pagina c e ancora il vecchio indirizzo');
+    assert.ok(pagina.includes('<link rel="canonical" href="https://scacchi.zerounosolution.com/">'), 'manca indirizzo ufficiale');
+
+    /*
+     * Fino al 9 dicembre 2026 il gioco sta fuori dall'indice: si sta
+     * misurando come esce il nome «ZeroUno» su Google e la proprieta'
+     * di Search Console e' di tipo Dominio. Niente sitemap in questo
+     * periodo: mandare a Google un indirizzo con il noindex produce
+     * solo avvisi. Il canonical invece vale dal primo giorno.
+     */
+    assert.ok(pagina.includes('<meta name="robots" content="noindex">'), 'manca il noindex');
+    assert.ok(!esiste('sitemap.xml'), 'la mappa non va mandata finche c e il noindex');
+    assert.ok(!esiste('robots.txt') || !leggi('robots.txt').includes('Disallow'),
+        'nessun Disallow: Google deve poter leggere il noindex');
+});

@@ -96,6 +96,13 @@ export function triggerEndOfGame(outcomeTitle, outcomeSubtitle = 'Partita Conclu
     loadZeroUnoVideoInModal(randomVideo);
 
     document.getElementById('gameOverModal').classList.remove('hidden');
+
+    /*
+     * La fascia dell'installazione aspetta qui: chi ha appena giocato
+     * una partita ha un motivo per tenersi il gioco, chi e' appena
+     * arrivato no. Vedi ui/install.js.
+     */
+    window.dispatchEvent(new Event('zu:partita-finita'));
 }
 
 export function closeGameOverModal() {

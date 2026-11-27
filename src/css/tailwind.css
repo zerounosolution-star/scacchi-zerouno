@@ -775,6 +775,10 @@ video {
   display: grid;
 }
 
+.contents {
+  display: contents;
+}
+
 .hidden {
   display: none;
 }
@@ -837,10 +841,6 @@ video {
 
 .w-9 {
   width: 2.25rem;
-}
-
-.w-\[92px\] {
-  width: 92px;
 }
 
 .w-full {
@@ -1326,12 +1326,12 @@ video {
     height: 14rem;
   }
 
-  .sm\:w-\[148px\] {
-    width: 148px;
-  }
-
   .sm\:w-auto {
     width: auto;
+  }
+
+  .sm\:flex-1 {
+    flex: 1 1 0%;
   }
 
   .sm\:grid-cols-2 {
@@ -1374,11 +1374,6 @@ video {
 
   .sm\:p-7 {
     padding: 1.75rem;
-  }
-
-  .sm\:px-3 {
-    padding-left: 0.75rem;
-    padding-right: 0.75rem;
   }
 
   .sm\:px-4 {

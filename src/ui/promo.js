@@ -1,10 +1,10 @@
 /**
  * L'ANNUNCIO DI BENVENUTO: UN VIDEO DEI CANALI DI CASA
  *
- * All'apertura del gioco parte un video pescato a caso dai due canali
- * (ZeroUno Solution e Agjensi Okazione), muto, dentro una carta con la
- * X ben visibile. Chiudere ferma il video: X, Esc, tocco fuori dalla
- * carta o Gioca subito.
+ * All'apertura del gioco parte un video pescato a caso fra gli Short
+ * di ZeroUno Solution, muto, dentro una carta con la X ben visibile.
+ * Chiudere ferma il video: X, Esc, tocco fuori dalla carta o Gioca
+ * subito.
  *
  * Non compare quando si arriva da un link d'invito (?stanza=...):
  * chi sta entrando in una partita con un amico non va fermato.
