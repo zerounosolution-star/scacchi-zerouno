@@ -31,3 +31,6 @@ _tmp_*
 
 # Configurazione Firebase con la chiave: resta solo sul computer
 /firebase.config.js
+
+# Cartella costruita dalla pubblicazione (strumenti/prepara-sito.mjs)
+_sito/

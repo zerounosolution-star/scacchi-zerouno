@@ -435,17 +435,36 @@ collegata: per questo l'ascolto della lobby e' limitato a
 
 ## Pubblicazione
 
-**Firebase Hosting**
+Il gioco vive su **https://scacchi.zerounosolution.com** dal 27 novembre 2026.
 
-```bash
-firebase deploy --only hosting
-```
+Si pubblica **da solo**, a ogni `git push` su `main`, con
+[`.github/workflows/pubblica-il-sito.yml`](.github/workflows/pubblica-il-sito.yml)
+(sorgente di Pages: «GitHub Actions», non un ramo). Il flusso, in ordine:
+ricostruisce il foglio di Tailwind, fa girare `npm test` e si ferma se una prova
+fallisce, prepara con `strumenti/prepara-sito.mjs` una cartella `_sito` con i
+**soli file del gioco**, ci scrive dentro `firebase.config.js` con la chiave presa
+dai Secrets, e pubblica quella cartella.
 
-**GitHub Pages**: caricare il repository su GitHub e attivare Pages sul ramo
-principale, cartella radice. Il sito risponde su `https://<utente>.github.io/<repo>/`.
+Due cose da sapere.
 
-In entrambi i casi serve HTTPS, altrimenti l'installazione come applicazione
-(PWA) non viene proposta.
+**Sul sito va solo il gioco.** Fino al 27 novembre 2026 si pubblicava tutto il
+repository: sul sito rispondevano anche questo README, le note di sicurezza,
+`package.json`, le regole di Firestore e la cartella delle prove. Adesso la lista
+di cosa esce sta in `strumenti/prepara-sito.mjs` e `tests/pubblicazione.test.mjs`
+blocca la pubblicazione se rientra un file di casa o se ne manca uno che il
+service worker promette.
+
+**Il vecchio indirizzo.** `https://zerounosolution-star.github.io/scacchi-zerouno/`
+risponde 301 verso il dominio nuovo e si porta dietro il codice d'invito. Chi
+aveva pero' gia' giocato ha in casa la dispensa vecchia, che serve la pagina
+senza passare dalla rete e quindi non vede il 301: per quelle persone c'e' un
+ponte dentro `firebase.config.js`, l'unico file che passa sempre dalla rete.
+Toglie la dispensa vecchia e porta la persona sul dominio nuovo.
+
+Se un giorno si cambia indirizzo di nuovo: **prima** il DNS, **poi** il dominio in
+Settings → Pages. Al contrario il sito resta staccato finche' il DNS non risponde.
+
+Serve HTTPS, altrimenti l'installazione come applicazione (PWA) non viene proposta.
 
 ---
 

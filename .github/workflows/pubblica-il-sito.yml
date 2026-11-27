@@ -99,17 +99,52 @@ jobs:
       - name: I test devono passare
         run: npm test
 
+      - name: Prepara la cartella da pubblicare
+        run: |
+          node strumenti/prepara-sito.mjs _sito
+          echo "Sul sito vanno solo i file del gioco: niente note, niente prove." >> "$GITHUB_STEP_SUMMARY"
+
       - name: Scrivi la configurazione Firebase
         env:
           CHIAVE: ${{ secrets.FIREBASE_API_KEY }}
         run: |
-          cat > firebase.config.js <<'INTESTAZIONE'
+          cat > _sito/firebase.config.js <<'INTESTAZIONE'
           /**
            * Scritto dalla pubblicazione automatica, non sta nel repository.
            * La chiave arriva dal secret FIREBASE_API_KEY.
+           *
+           * PONTE PER CHI AVEVA GIA' GIOCATO (27 novembre 2026).
+           * Chi ha giocato prima del passaggio a scacchi.zerounosolution.com
+           * ha in casa la dispensa del vecchio indirizzo. Quella dispensa
+           * serve la pagina senza passare dalla rete, quindi non vede il 301,
+           * e il service worker non si aggiorna piu' perche' anche sw.js
+           * adesso risponde con un rimando. L'unico file che passa sempre
+           * dalla rete e' questo, e per questo il ponte sta qui dentro:
+           * toglie la dispensa vecchia e porta la persona sul dominio nuovo,
+           * con il suo codice d'invito. Sul dominio nuovo non fa niente.
            */
           INTESTAZIONE
-          cat >> firebase.config.js <<FINE
+          cat >> _sito/firebase.config.js <<'PONTE'
+          if (location.hostname === 'zerounosolution-star.github.io') {
+              const destinazione = 'https://scacchi.zerounosolution.com/' + location.search + location.hash;
+              try {
+                  if (navigator.serviceWorker) {
+                      const registrazioni = await navigator.serviceWorker.getRegistrations();
+                      await Promise.all(registrazioni.map((r) => r.unregister()));
+                  }
+                  if (window.caches) {
+                      const nomi = await caches.keys();
+                      await Promise.all(nomi.map((n) => caches.delete(n)));
+                  }
+              } catch (err) {
+                  // Se la pulizia non riesce si va avanti lo stesso: meglio
+                  // sul nuovo indirizzo con una dispensa vecchia che fermi.
+              }
+              location.replace(destinazione);
+          }
+
+          PONTE
+          cat >> _sito/firebase.config.js <<FINE
           export const FIREBASE_CONFIG = {
               apiKey: "$CHIAVE",
               authDomain: "scacchi-zerouno.firebaseapp.com",
@@ -119,7 +154,7 @@ jobs:
               appId: "1:23108543498:web:bea77cdafe6e4948a86bf3"
           };
           FINE
-          node --check firebase.config.js
+          node --check _sito/firebase.config.js
           echo "Configurazione scritta e sintassi verificata."
 
       - name: Prepara GitHub Pages
@@ -128,7 +163,7 @@ jobs:
       - name: Impacchetta il sito
         uses: actions/upload-pages-artifact@v5
         with:
-          path: .
+          path: _sito
 
       - name: Pubblica
         id: rilascio

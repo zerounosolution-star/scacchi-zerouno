@@ -4,13 +4,17 @@
   "description": "Scacchiera di ZeroUno Solution: partite contro l'intelligenza artificiale, in due sullo stesso dispositivo o contro altre persone.",
   "lang": "it",
   "dir": "ltr",
+  "id": "./index.html",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
   "orientation": "any",
   "background_color": "#FAF7F2",
   "theme_color": "#1C1B18",
-  "categories": ["games", "education"],
+  "categories": [
+    "games",
+    "education"
+  ],
   "icons": [
     {
       "src": "assets/icons/icon-192.png",
