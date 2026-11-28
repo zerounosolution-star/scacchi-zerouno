@@ -4,8 +4,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    <title>Scacchi ZeroUno — Atelier Scacchistico Internazionale</title>
-    <meta name="description" content="Scacchiera online di ZeroUno Solution: gioca contro l'intelligenza artificiale, in due sullo stesso dispositivo o contro altre persone. Regole FIDE complete, notazione algebrica, orologi.">
+    <title>Scacchi contro il computer o in due | Scacchi ZeroUno</title>
+    <meta name="description" content="Gioca gratis agli scacchi di ZeroUno Solution, senza registrazione: contro il computer o in due, sullo stesso schermo o online con un amico.">
     <meta name="theme-color" content="#1C1B18">
     <meta name="author" content="ZeroUno Solution">
 
@@ -82,7 +82,11 @@
 
             <!-- Marchio -->
             <div class="flex items-center gap-3 min-w-0">
-                <div class="hidden sm:flex w-9 h-9 shrink-0 rounded-lg bg-anthracite-900 items-center justify-center border border-bronze-500/40" aria-hidden="true">
+                <!-- Il quadratino «01» e decorativo (aria-hidden). Fra 640 e 700 px si
+                     accendeva insieme alle etichette dei bottoni di destra e lasciava al
+                     nome solo 55 px: il link «ZeroUno Solution», che ne vuole 100, veniva
+                     tagliato. Da 1280 px in su c e spazio per tutti e due. -->
+                <div class="hidden xl:flex w-9 h-9 shrink-0 rounded-lg bg-anthracite-900 items-center justify-center border border-bronze-500/40" aria-hidden="true">
                     <span class="font-serif text-xl font-semibold tracking-tighter text-bronze-400">01</span>
                 </div>
                 <div class="min-w-0">
@@ -90,13 +94,23 @@
                         <h1 class="font-serif text-[17px] sm:text-2xl font-semibold tracking-tight text-anthracite-900 leading-none truncate">
                             Scacchi ZeroUno
                         </h1>
-                        <span class="hidden lg:inline-block zu-tag bg-ivory-100 text-anthracite-800 border border-ivory-200">
-                            World Edition
-                        </span>
                     </div>
-                    <p class="zu-micro zu-muted hidden xl:block mt-0.5 whitespace-nowrap truncate">
-                        Atelier Scacchistico Internazionale &bull;
-                        <a href="https://youtube.com/@zerounosolution?si=lG3MRDl_C2orWerj" target="_blank" rel="noopener noreferrer" class="text-bronze-600 hover:underline font-medium">@zerounosolution</a>
+                    <p class="zu-micro zu-muted mt-0.5 xl:truncate">
+                        <!--
+                            La frase lunga si accende solo a xl. Misurato il 28.11.2026 su
+                            browser vero: per starci servono circa 985 px di finestra, non 640.
+                            Fra 640 e 1000 px il paragrafo veniva tagliato fino a 340 px e il
+                            nome dell'azienda spariva del tutto. Attenzione: getBoundingClientRect
+                            dice che il link c'e' anche quando overflow:hidden lo nasconde; il
+                            controllo giusto e' scrollWidth meno clientWidth.
+                            «truncate» vale solo da xl: sotto, la riga va a capo invece di
+                            tagliare, se no a 320 px si leggeva «ZeroUno S...».
+                            whitespace-nowrap tiene il nome su una riga sola.
+                            La sottolineatura non e' decorazione: il bronzo contro il grigio
+                            accanto fa 1,39:1, sotto il 3:1 che serve quando il colore e'
+                            l'unico segno che quello e' un link (WCAG G183).
+                        -->
+                        <span class="hidden xl:inline">Scacchi contro il computer o in due &middot; </span>un progetto di <a href="https://zerounosolution.com/" target="_blank" rel="noopener" class="text-bronze-600 underline underline-offset-2 decoration-[1px] whitespace-nowrap inline-block py-[5px] -my-[5px] font-medium">ZeroUno Solution<span class="zu-sr"> (si apre in una scheda nuova)</span></a>
                     </p>
                 </div>
             </div>
@@ -542,7 +556,7 @@
                             <h2 id="channelBlockTitle" class="zu-eyebrow">Fine partita ZeroUno</h2>
                             <p class="zu-note mt-1.5">
                                 A ogni partita conclusa parte un video dal canale
-                                <a href="https://youtube.com/@zerounosolution?si=lG3MRDl_C2orWerj" target="_blank" rel="noopener noreferrer" class="text-bronze-600 hover:underline font-medium">@zerounosolution</a>.
+                                <a href="https://www.youtube.com/@zerounosolution" target="_blank" rel="noopener noreferrer" class="text-bronze-600 hover:underline font-medium">@zerounosolution</a>.
                             </p>
                         </div>
                         <button id="triggerEndVideoTestBtn" type="button" class="zu-btn zu-btn--outline zu-btn--sm shrink-0">
@@ -595,12 +609,12 @@
             </div>
 
             <div class="mt-3 flex items-center justify-between gap-3">
-                <a id="promoVideoLink" href="https://www.youtube.com/@ZeroUnoSolution" target="_blank" rel="noopener noreferrer"
+                <a id="promoVideoLink" href="https://www.youtube.com/@zerounosolution" target="_blank" rel="noopener noreferrer"
                    class="zu-small truncate min-w-0 text-ivory-100 hover:text-white hover:underline"
                    title="Apri questo video su YouTube">
                     <span id="promoVideoTitle">Video del canale ZeroUno</span>
                 </a>
-                <a id="promoSubscribeBtn" href="https://www.youtube.com/@ZeroUnoSolution?sub_confirmation=1" target="_blank" rel="noopener noreferrer"
+                <a id="promoSubscribeBtn" href="https://www.youtube.com/@zerounosolution?sub_confirmation=1" target="_blank" rel="noopener noreferrer"
                    class="zu-btn zu-btn--accent zu-btn--sm shrink-0">
                     Iscriviti
                 </a>
@@ -638,7 +652,7 @@
             <div class="mb-5">
                 <div class="flex items-center justify-between gap-3 mb-2.5">
                     <span id="currentChannelEyebrow" class="zu-eyebrow truncate">Video di fine partita</span>
-                    <a id="subscribeChannelBtn" href="https://www.youtube.com/@ZeroUnoSolution?sub_confirmation=1" target="_blank" rel="noopener noreferrer" class="zu-btn zu-btn--accent zu-btn--sm shrink-0">
+                    <a id="subscribeChannelBtn" href="https://www.youtube.com/@zerounosolution?sub_confirmation=1" target="_blank" rel="noopener noreferrer" class="zu-btn zu-btn--accent zu-btn--sm shrink-0">
                         Iscriviti al canale
                     </a>
                 </div>
@@ -656,7 +670,7 @@
                 </div>
 
                 <div class="mt-3 flex items-center justify-between gap-3">
-                    <a id="directVideoYoutubeLink" href="https://www.youtube.com/@ZeroUnoSolution" target="_blank" rel="noopener noreferrer"
+                    <a id="directVideoYoutubeLink" href="https://www.youtube.com/@zerounosolution" target="_blank" rel="noopener noreferrer"
                        class="zu-small truncate min-w-0 text-ivory-100 hover:text-white hover:underline"
                        title="Apri questo video su YouTube">
                         <span id="currentZeroUnoVideoTitle">ZeroUno Solution — Pillola Tecnologica</span>
@@ -702,7 +716,7 @@
                 <a href="https://creativecommons.org/licenses/by-sa/3.0/deed.it" target="_blank" rel="noopener noreferrer" class="hover:underline">CC BY-SA 3.0</a>.
                 Colori e linee adattati.
             </span>
-            <a href="https://youtube.com/@zerounosolution?si=lG3MRDl_C2orWerj" target="_blank" rel="noopener noreferrer" class="text-bronze-600 hover:underline font-medium">
+            <a href="https://www.youtube.com/@zerounosolution" target="_blank" rel="noopener noreferrer" class="text-bronze-600 hover:underline font-medium">
                 YouTube: @zerounosolution
             </a>
         </div>

@@ -52,10 +52,10 @@ export const SITE_URL = 'https://scacchi.zerounosolution.com/';
 export const GOATCOUNTER_CODE = null;
 
 /** Canale YouTube collegato al progetto. */
-export const YOUTUBE_CHANNEL_URL = 'https://youtube.com/@zerounosolution';
+export const YOUTUBE_CHANNEL_URL = 'https://www.youtube.com/@zerounosolution';
 
 /** Lo stesso canale, ma col prompt di iscrizione gia' aperto. */
-export const YOUTUBE_SUBSCRIBE_URL = 'https://youtube.com/@zerounosolution?sub_confirmation=1';
+export const YOUTUBE_SUBSCRIBE_URL = 'https://www.youtube.com/@zerounosolution?sub_confirmation=1';
 
 /**
  * Configurazione del progetto Firebase.

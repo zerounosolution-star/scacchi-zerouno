@@ -12,7 +12,7 @@
 export const CHANNELS = {
     zerouno: {
         nome: 'ZeroUno Solution',
-        url: 'https://www.youtube.com/@ZeroUnoSolution'
+        url: 'https://www.youtube.com/@zerounosolution'
     }
 };
 
