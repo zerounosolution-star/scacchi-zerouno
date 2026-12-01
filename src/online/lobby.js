@@ -79,7 +79,77 @@ export function visibleLobbyRooms(rooms, myUid, now) {
             whiteUid: room.whiteUid,
             whiteName: displayName(room.whiteName),
             isPrivate: room.isPrivate === true,
-            createdAt: room.createdAt
+            createdAt: room.createdAt,
+            // Ultimo segno di vita di chi aspetta: senza, vale la data di creazione
+            updatedAt: Number.isFinite(room.updatedAt) ? room.updatedAt : room.createdAt
         }))
         .sort((a, b) => b.createdAt - a.createdAt);
+}
+
+/* ------------------------------------------------------------------ */
+/* Giocare con il mondo: in quale stanza entrare                       */
+/* ------------------------------------------------------------------ */
+
+/** Ogni quanto chi aspetta nella sala da' un segno di vita. */
+export const MATCH_HEARTBEAT_MS = 20 * 1000;
+
+/**
+ * Oltre questo silenzio una stanza in attesa si considera abbandonata:
+ * chi ha chiuso il telefono senza annullare non deve far aspettare
+ * nessuno. Tre segni di vita mancati, piu' un margine.
+ */
+export const MATCH_ALIVE_MS = 75 * 1000;
+
+/**
+ * La stanza pubblica in cui entrare per giocare con una persona.
+ *
+ * Funzione pura: riceve la sala gia' ripulita da visibleLobbyRooms() e
+ * restituisce la stanza scelta, oppure null.
+ *
+ * - Mai una stanza privata e mai la propria.
+ * - Solo stanze vive: l'ultimo segno di vita (updatedAt) e' recente.
+ *   «visto» porta, per ogni stanza, l'ora (del NOSTRO orologio) in cui
+ *   abbiamo visto cambiare il suo updatedAt: copre chi ha l'orologio del
+ *   telefono indietro, che altrimenti sembrerebbe sempre vecchio.
+ * - Fra le vive, chi aspetta da piu' tempo.
+ * - Se chi cerca ha gia' aperto una stanza sua (due persone che cercano
+ *   nello stesso momento ne aprono due), entra solo in una stanza nata
+ *   PRIMA della sua. Tutti e due guardano gli stessi due numeri, quindi
+ *   decidono la stessa cosa: entra chi e' arrivato dopo, e si incontrano.
+ *
+ * @param {Array} rooms        stanze da visibleLobbyRooms()
+ * @param {string|null} myUid
+ * @param {number} now         Date.now()
+ * @param {{myRoom?: {id: string, createdAt: number}|null, visto?: Object}} [opzioni]
+ * @returns {object|null}
+ */
+export function pickRoomToJoin(rooms, myUid, now, { myRoom = null, visto = {} } = {}) {
+    if (!Array.isArray(rooms)) return null;
+
+    const viva = (room) => {
+        const ultimo = Math.max(
+            Number.isFinite(room.updatedAt) ? room.updatedAt : 0,
+            Number.isFinite(room.createdAt) ? room.createdAt : 0,
+            Number.isFinite(visto[room.id]) ? visto[room.id] : 0
+        );
+        return now - ultimo <= MATCH_ALIVE_MS;
+    };
+
+    const nataPrima = (room) => {
+        if (!myRoom) return true;
+        if (room.id === myRoom.id) return false;
+        if (room.createdAt !== myRoom.createdAt) return room.createdAt < myRoom.createdAt;
+        return room.id < myRoom.id;
+    };
+
+    const candidate = rooms.filter((room) =>
+        room
+        && room.isPrivate !== true
+        && room.whiteUid !== myUid
+        && isValidRoomCode(room.id)
+        && viva(room)
+        && nataPrima(room));
+
+    candidate.sort((a, b) => (a.createdAt - b.createdAt) || (a.id < b.id ? -1 : 1));
+    return candidate[0] || null;
 }

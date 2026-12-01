@@ -54,7 +54,7 @@ test("pubblicazione: niente note, niente prove, niente package.json", () => {
 
 test("pubblicazione: c'e' tutto quello che serve a giocare", () => {
     for (const serve of ['index.html', 'manifest.webmanifest', 'sw.js', 'CNAME',
-        join('src', 'main.js'), join('src', 'css', 'tailwind.css'),
+        join('src', 'main.js'), join('src', 'css', 'styles.css'),
         join('assets', 'icons', 'icon-192.png'), join('assets', 'vendor', 'tone-14.8.49.js')]) {
         assert.ok(existsSync(join(uscita, serve)), 'manca dal pacchetto: ' + serve);
     }

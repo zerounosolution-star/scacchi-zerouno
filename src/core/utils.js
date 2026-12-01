@@ -97,6 +97,8 @@ export function savePlayerNickname(name) {
 
 export function canHumanControlCurrentTurn() {
     if (state.matchEnded) return false;
+    // Nel menu la scacchiera e' ferma: prima si sceglie come giocare
+    if (state.vista === 'menu') return false;
     // Chi guarda una partita altrui non muove i pezzi di nessuno
     if (state.gameMode === 'online' && state.spectator) return false;
     const currentTurn = chess.turn();

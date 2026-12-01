@@ -16,6 +16,15 @@
 let eraControllata = false;
 
 /*
+ * Com'era la pagina APPENA aperta. Alla primissima visita non c'e' un
+ * service worker: quello che si installa e' il primo, non una versione
+ * nuova. Fino al 1.12.2026 la fascia compariva lo stesso, a chi entrava
+ * per la prima volta: «Nuova versione disponibile», a qualcuno che non
+ * aveva mai visto quella vecchia.
+ */
+const controllataAllApertura = 'serviceWorker' in navigator && Boolean(navigator.serviceWorker.controller);
+
+/*
  * L'ascolto parte QUI, all'importazione del modulo, non dentro la
  * registrazione: il service worker nuovo puo' prendere il controllo
  * prima di window.onload, e un ascoltatore attaccato tardi perde
@@ -77,7 +86,7 @@ export function registerServiceWorker() {
                 const nuovo = reg.installing;
                 if (!nuovo) return;
                 nuovo.addEventListener('statechange', () => {
-                    if (nuovo.state === 'activated' && navigator.serviceWorker.controller) {
+                    if (nuovo.state === 'activated' && controllataAllApertura && navigator.serviceWorker.controller) {
                         showUpdateBanner();
                     }
                 });

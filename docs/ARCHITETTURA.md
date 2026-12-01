@@ -75,6 +75,10 @@ core/state.js ──────────────┘ (crea l'istanza del 
         ├── ui/review.js, ui/moveinput.js, ui/keyboard.js
         ├── ui/orientation.js    (gira la scacchiera; QUANDO lo decide
         │                         game/autoflip.js, che non tocca la pagina)
+        ├── ui/schermi.js, ui/fogli.js, ui/sostegno.js, ui/condividi.js,
+        │   ui/attesa.js         (menu e partita, fogli, sostegno, condividi,
+        │                         riquadro d'attesa)
+        ├── game/esito.js        (la frase di fine partita: pura)
         ├── game/modes.js
         └── online/firestore.js  (usa online/lobby.js, online/sync.js e
                 ▲                 online/invite.js, che non toccano ne'
@@ -410,15 +414,17 @@ l'ha scritto un'altra persona. Tre regole, tutte coperte da
 | Cambiare la notazione accettata quando si scrive | `src/engine/notation.js` |
 | Cambiare quanto pesa un termine della valutazione | `src/engine/search.js`, costanti in cima |
 | Aggiungere un modulo | `src/...` **e** la lista `APP_SHELL` in `sw.js` |
-| Aggiungere una classe Tailwind nella pagina o in un modulo | scriverla, poi `npm run css` (ricostruisce `src/css/tailwind.css`) |
-| Cambiare colori o caratteri del tema Tailwind | `tailwind/tailwind.config.js`, poi `npm run css` |
+| Cambiare un colore, un carattere o una misura dell'interfaccia | `src/css/styles.css`: i token sono in cima (`:root`), con i contrasti misurati |
+| Cambiare le parole o i profili del foglio del sostegno | `index.html` (#supportSheet) e `src/ui/sostegno.js` |
+| Cambiare dopo quanto la ricerca nel mondo propone il computer | `src/ui/attesa.js`, `ATTESA_PRIMA_DI_PROPORRE_MS` |
+| Cambiare come si sceglie la stanza nel mondo | `src/online/lobby.js`, `pickRoomToJoin` e le due costanti `MATCH_*` |
 | Aggiornare Tone.js | sostituire il file in `assets/vendor/` e l'impronta in `tests/pagina.test.mjs` |
 
 ## Limiti noti
 
 - Restano tre cose prese da fuori a ogni visita: i caratteri (Google Fonts), il
   programma di Firebase per il gioco online (dal sito di Google, versione
-  fissata) e i video (YouTube). Tailwind e Tone.js invece stanno nel progetto.
+  fissata) e i video (YouTube). Tone.js invece sta nel progetto, e Tailwind non c'e' piu' (1.12.2026).
 - `sw.js` non ha versionamento automatico: dopo una modifica ai file va
   alzato `CACHE_VERSION` a mano. Che tutti i moduli siano nella lista lo
   controlla un test, la versione no.

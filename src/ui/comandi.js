@@ -13,7 +13,7 @@
  * resta per chi la vuole ferma.
  *
  * Quindi:
- * - Annulla e Nuova partita: sempre.
+ * - Annulla e Nuova partita: sempre, tranne online (dal 1.12.2026).
  * - Patta e Abbandona: solo quando dall'altra parte c'e' una persona
  *   (in due sullo stesso dispositivo, oppure online).
  * - Ruota: solo in due sullo stesso dispositivo.
@@ -35,6 +35,15 @@ export function refreshBoardControls() {
     const controUnaPersona = inDue || state.gameMode === 'online';
 
     mostra('flipBoardBtn', inDue);
+
+    /*
+     * Online (1.12.2026): una mossa non si ritira e una partita nuova non
+     * si apre a meta' di quella con un'altra persona. Restano Patta e
+     * Abbandona; per uscire c'e' «Menu», che chiede prima.
+     */
+    const online = state.gameMode === 'online';
+    mostra('undoMoveBtn', !online);
+    mostra('newGameQuickBtn', !online);
 
     /*
      * Si nascondono i due bottoni E la riga che li contiene.

@@ -17,7 +17,7 @@ export const APP_ID = 'scacchi-zerouno-world';
  * secondi nel finale, quando le mosse sono tante e semplici.
  */
 export const TIME_CONTROLS = [
-    { id: 'rapid-10', label: '10 minuti, senza incremento', seconds: 600, incrementSeconds: 0 },
+    { id: 'rapid-10', label: '10 minuti, senza secondi in più', seconds: 600, incrementSeconds: 0 },
     { id: 'rapid-10-5', label: '10 minuti + 5 secondi a mossa', seconds: 600, incrementSeconds: 5 },
     { id: 'blitz-5-3', label: '5 minuti + 3 secondi a mossa', seconds: 300, incrementSeconds: 3 },
     { id: 'blitz-3-2', label: '3 minuti + 2 secondi a mossa', seconds: 180, incrementSeconds: 2 }

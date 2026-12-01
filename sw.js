@@ -15,16 +15,16 @@
  * - partite online, statistiche e configurazione con la chiave: sempre
  *   dalla rete, mai dalla dispensa.
  *
- * Dal 20 novembre 2026 Tailwind e Tone.js non arrivano piu' da siti
- * esterni: sono file del progetto come gli altri, e stanno nella lista
- * qui sotto.
+ * Tone.js e' un file del progetto come gli altri e sta nella lista qui
+ * sotto. Tailwind non c'e' piu' dal 1.12.2026: il foglio di stile e'
+ * scritto a mano.
  *
  * ATTENZIONE: dopo aver modificato i file del progetto, alzare
  * CACHE_VERSION, altrimenti i visitatori abituali continuano a vedere
  * la versione vecchia fino alla scadenza della cache del browser.
  */
 
-const CACHE_VERSION = 'v34';
+const CACHE_VERSION = 'v35';
 const CACHE_NAME = `scacchi-zerouno-${CACHE_VERSION}`;
 
 /** File indispensabili per giocare senza rete. */
@@ -39,7 +39,6 @@ const APP_SHELL = [
     './src/main.js',
     './src/config/app.config.js',
     './src/css/styles.css',
-    './src/css/tailwind.css',
     './src/core/state.js',
     './src/core/sound.js',
     './src/core/utils.js',
@@ -48,7 +47,6 @@ const APP_SHELL = [
     './src/core/persistence.js',
     './src/data/pieces.js',
     './src/data/videos.js',
-    './src/data/challengers.js',
     './src/engine/chess-engine.js',
     './src/engine/search.js',
     './src/engine/ai.js',
@@ -63,13 +61,17 @@ const APP_SHELL = [
     './src/ui/install.js',
     './src/ui/impostazioni.js',
     './src/ui/comandi.js',
-    './src/ui/promo.js',
-    './src/ui/sidepanel.js',
     './src/ui/orientation.js',
     './src/ui/review.js',
     './src/ui/panels.js',
     './src/ui/gameover.js',
     './src/game/modes.js',
+    './src/game/esito.js',
+    './src/ui/fogli.js',
+    './src/ui/sostegno.js',
+    './src/ui/condividi.js',
+    './src/ui/attesa.js',
+    './src/ui/schermi.js',
     './src/game/autoflip.js',
     './src/online/firestore.js',
     './src/online/invite.js',

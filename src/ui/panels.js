@@ -9,7 +9,8 @@ import { PIECE_SVGS } from '../data/pieces.js';
 import { TIME_CONTROLS, timeControlById } from '../config/app.config.js';
 import { chess, state } from '../core/state.js';
 import { canHumanControlCurrentTurn } from '../core/utils.js';
-import { triggerEndOfGame } from './gameover.js';
+import { concludiPartita } from './gameover.js';
+import { MOTIVI } from '../game/esito.js';
 import { enterReview } from './review.js';
 import { refreshNamePencils } from './nameedit.js';
 import { refreshBoardControls } from './comandi.js';
@@ -83,12 +84,28 @@ export function updateStatusAndHistoryUI() {
         selBadge.textContent = '';
     }
 
-    if (!state.matchEnded) {
+    // Mentre si aspetta un avversario il titolo lo scrive ui/attesa.js
+    const inAttesa = Boolean(document.body && document.body.dataset.attesa);
+
+    if (inAttesa) {
+        dot.dataset.state = 'waiting';
+    } else if (!state.matchEnded) {
+        /*
+         * «Tocca a te», non «Turno del Bianco»: chi gioca non deve ricordarsi
+         * il suo colore. Il colore resta dove le persone sono due allo
+         * stesso schermo, o per chi guarda. (master-designer, 1.12.2026)
+         */
+        const controIlComputer = state.gameMode === 'ai' || state.gameMode === 'world-challenger';
+        let chiTocca = `Tocca al ${turnLabel}`;
+        if ((controIlComputer || state.gameMode === 'online') && !state.spectator) {
+            if (turn === state.playerColor) chiTocca = 'Tocca a te';
+            else chiTocca = controIlComputer ? 'Tocca al computer' : 'Tocca all\'avversario';
+        }
         if (chess.in_check()) {
-            setText(headline, `Scacco al Re! Turno del ${turnLabel}`);
+            setText(headline, `Scacco! ${chiTocca}`);
             headline.dataset.state = 'check';
         } else {
-            setText(headline, `Turno del ${turnLabel}`);
+            setText(headline, chiTocca);
             headline.dataset.state = 'turn';
         }
 
@@ -103,8 +120,8 @@ export function updateStatusAndHistoryUI() {
             if (usesTouch()) {
                 // La casa scelta la dice gia' l'etichetta a destra: qui solo cosa fare
                 setText(banner, casa
-                    ? 'Tocca una casa evidenziata'
-                    : 'Tocca un pezzo, poi la casa dove va');
+                    ? 'Scegli una casa evidenziata'
+                    : 'Scegli un pezzo, poi la casa dove va');
             } else {
                 setText(banner, casa
                     ? `Casa ${casa} selezionata — Clicca sulla casella evidenziata per muovere`
@@ -112,11 +129,11 @@ export function updateStatusAndHistoryUI() {
             }
         } else {
             dot.dataset.state = 'waiting';
-            setText(banner, `L'avversario (${turnLabel}) sta pensando la mossa...`);
+            setText(banner, controIlComputer ? 'Il computer sta pensando…' : 'Aspetta la sua mossa');
         }
     } else {
         dot.dataset.state = 'over';
-        setText(banner, 'Partita conclusa — Guarda il video ZeroUno o avvia una Nuova Partita');
+        setText(banner, 'Partita finita');
     }
 
     // Cronologia mosse in notazione algebrica
@@ -205,7 +222,7 @@ export function updateCapturedMaterialUI() {
     const topPiecePrefix = bottomIsWhite ? 'w' : 'b';
 
     const renderMiniPieces = (arr, prefix) =>
-        arr.map(t => `<span class="w-4 h-4 inline-block">${PIECE_SVGS[prefix + t.toUpperCase()] || ''}</span>`).join('');
+        arr.map(t => `<span>${PIECE_SVGS[prefix + t.toUpperCase()] || ''}</span>`).join('');
 
     document.getElementById('bottomCapturedPieces').innerHTML = renderMiniPieces(bottomCaptures, bottomPiecePrefix);
     document.getElementById('topCapturedPieces').innerHTML = renderMiniPieces(topCaptures, topPiecePrefix);
@@ -331,12 +348,12 @@ export function startMatchTimers() {
         if (chess.turn() === 'w') {
             state.whiteTimeSeconds--;
             if (state.whiteTimeSeconds <= 0) {
-                triggerEndOfGame('Tempo Scaduto — Vittoria del Nero', 'Il tempo a disposizione del Bianco è terminato');
+                concludiPartita({ vincitore: 'b', motivo: MOTIVI.tempo });
             }
         } else {
             state.blackTimeSeconds--;
             if (state.blackTimeSeconds <= 0) {
-                triggerEndOfGame('Tempo Scaduto — Vittoria del Bianco', 'Il tempo a disposizione del Nero è terminato');
+                concludiPartita({ vincitore: 'w', motivo: MOTIVI.tempo });
             }
         }
         renderTimersUI();

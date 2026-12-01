@@ -16,14 +16,14 @@ import { GOATCOUNTER_CODE } from '../config/app.config.js';
 
 /** Bottone -> nome dell'evento, come appare nel pannello GoatCounter. */
 const EVENTI = {
-    startAiMatchBtn: 'gioca-contro-ai',
     startLocalMatchBtn: 'gioca-in-due',
     findWorldMatchBtn: 'gioca-nel-mondo',
     createPrivateRoomBtn: 'stanza-creata',
     joinRoomByCodeBtn: 'stanza-entrata-col-codice',
     shareInviteBtn: 'invito-mandato',
     challengeFriendBtn: 'sfida-amico-copiata',
-    promoSubscribeBtn: 'iscriviti-da-annuncio',
+    shareAppBtn: 'condividi-aperto',
+    supportPlayBtn: 'sostegno-avanti',
     subscribeChannelBtn: 'iscriviti-da-fine-partita',
     fullscreenBtn: 'schermo-intero'
 };

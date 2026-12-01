@@ -43,29 +43,24 @@ const pannello = inizioPannello < 0
     ? ''
     : pagina.slice(inizioPannello, pagina.indexOf('</div>', pagina.indexOf('Schermo intero')));
 
-test("schermo: nel capo della pagina restano due bottoni", () => {
+test("schermo: nel capo della pagina restano tre tasti, e uno solo durante la partita", () => {
+    /*
+     * 27.11.2026: impostazioni e video. 1.12.2026: il video sta a fine
+     * partita, in alto arrivano «Condividi» (in ogni schermata) e «Menu»
+     * (solo durante la partita, per tornare alle scelte).
+     */
     const bottoni = [...testa.matchAll(/<button\b[^>]*id="([^"]+)"/g)].map((m) => m[1]);
-    const fuoriDalPannello = bottoni.filter(
-        (id) => !['soundToggleBtn', 'fullscreenBtn'].includes(id)
-    );
-    assert.deepEqual(
-        fuoriDalPannello.sort(),
-        ['openVideoPreviewBtn', 'settingsBtn'],
-        'nel capo della pagina e tornato un bottone'
-    );
+    const fuoriDalPannello = bottoni.filter((id) => !['soundToggleBtn', 'fullscreenBtn'].includes(id));
+    assert.deepEqual(fuoriDalPannello.sort(), ['menuBtn', 'settingsBtn', 'shareAppBtn'], 'nel capo della pagina e cambiato un bottone');
+    assert.match(testa, /id="menuBtn"[^>]*class="[^"]*zu-solo-partita/, 'il tasto Menu deve esserci solo durante la partita');
 });
 
 test("schermo: in alto nessun bottone pieno ruba la scena alla scacchiera", () => {
     /*
-     * Scelta del titolare, 27.11.2026. Il bottone del video era
-     * l'unico pieno della pagina: sul telefono, ridotto a un triangolo
-     * bianco su nero, sembrava il tasto per iniziare la partita.
-     * L'icona bronzo su bianco faceva 2,33:1, sotto il minimo di 3:1.
+     * Scelta del titolare, 27.11.2026: in alto niente bottoni pieni, che
+     * sul telefono sembravano il tasto per iniziare la partita.
      */
-    assert.ok(!testa.includes('zu-btn--primary'), 'in alto e tornato un bottone pieno');
-    const video = testa.slice(testa.indexOf('id="openVideoPreviewBtn"'));
-    assert.ok(video.slice(0, 500).includes('zu-btn--outline'), 'il bottone del video non e di contorno');
-    assert.ok(!video.slice(0, 500).includes('text-bronze-400'), 'icona bronzo su bianco: sotto il minimo di contrasto');
+    assert.ok(!/zu-btn--primario|zu-btn--primary|zu-btn--accent/.test(testa), 'in alto e tornato un bottone pieno');
 });
 
 test("schermo: tema, suoni e schermo intero stanno nella finestrella", () => {
@@ -159,9 +154,15 @@ test("schermo: Patta e Abbandona solo contro una persona", () => {
     assert.match(pagina, /id="comandiPersona"/, 'la riga di Patta e Abbandona non ha un identificativo');
 });
 
-test("schermo: Annulla e Nuova partita non si nascondono mai", () => {
-    assert.ok(!/undoMoveBtn/.test(comandi), 'Annulla viene nascosto');
-    assert.ok(!/newGameQuickBtn/.test(comandi), 'Nuova partita viene nascosta');
+test("schermo: Annulla e Nuova partita si nascondono solo online", () => {
+    /*
+     * 1.12.2026: con un'altra persona una mossa non si ritira e una
+     * partita nuova non si apre a meta'. Contro il computer e in due
+     * restano sempre.
+     */
+    assert.match(comandi, /mostra\('undoMoveBtn', !online\)/, 'Annulla si nasconde anche fuori dall online');
+    assert.match(comandi, /mostra\('newGameQuickBtn', !online\)/, 'Nuova partita si nasconde anche fuori dall online');
+    assert.match(comandi, /const online = state\.gameMode === 'online';/);
 });
 
 test("schermo: i comandi si rinfrescano a ogni cambio di partita", () => {

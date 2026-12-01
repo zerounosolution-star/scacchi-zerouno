@@ -42,15 +42,15 @@ test('service worker: ci sono anche pagina, manifesto e icone', () => {
     }
 });
 
-test('service worker: Tailwind e Tone.js stanno nella dispensa come file di casa', () => {
+test('service worker: Tone.js sta nella dispensa, e Tailwind non c\'e\' piu\'', () => {
     /*
-     * Fino al 20 novembre 2026 arrivavano da siti esterni e il service
-     * worker li metteva da parte a modo suo. Ora sono file del progetto:
-     * senza di loro nella lista la pagina, senza rete, perde
-     * l'impaginazione e i suoni.
+     * Tone.js e' un file del progetto: senza nella lista, senza rete il
+     * gioco perde i suoni. Tailwind e' stato tolto il 1.12.2026: il
+     * foglio di stile e' uno solo, scritto a mano.
      */
-    assert.ok(serviceWorker.includes("'./src/css/tailwind.css'"), 'manca il foglio di Tailwind costruito');
     assert.ok(serviceWorker.includes("'./assets/vendor/tone-14.8.49.js'"), 'manca la copia di Tone.js');
+    assert.ok(serviceWorker.includes("'./src/css/styles.css'"), 'manca il foglio di stile');
+    assert.ok(!/tailwind/i.test(serviceWorker.replace(/Tailwind non c'e' piu'/g, '')), 'sw.js nomina ancora Tailwind');
     assert.ok(!/cdn\.tailwindcss\.com|cdnjs\.cloudflare\.com/.test(serviceWorker), 'sw.js nomina ancora un sito esterno');
 });
 

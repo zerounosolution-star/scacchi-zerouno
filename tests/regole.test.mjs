@@ -43,7 +43,7 @@ test('regole: ogni campo che il gioco scrive e\' fra quelli ammessi', () => {
     // I campi scritti dal gioco: l'oggetto della stanza nuova e ogni updateDoc
     const scritti = new Set();
     const blocchi = [gioco.match(/const initialData = \{([\s\S]*?)\n    \};/)[1]];
-    for (const [, corpo] of gioco.matchAll(/updateDoc\(matchDocRef, \{([\s\S]*?)\}\);/g)) blocchi.push(corpo);
+    for (const [, corpo] of gioco.matchAll(/updateDoc\((?:matchDocRef|stanzaRef\([^)]*\)), \{([\s\S]*?)\}\);/g)) blocchi.push(corpo);
     assert.ok(blocchi.length >= 4, 'non trovo le scritture del gioco: il test non sta guardando niente');
     for (const blocco of blocchi) {
         for (const [, campo] of blocco.matchAll(/^\s*([a-zA-Z]+)\s*:/gm)) scritti.add(campo);

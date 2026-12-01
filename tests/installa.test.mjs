@@ -75,7 +75,11 @@ test("installa: la riga di testo ha una larghezza massima", () => {
      * largo; la regola di mestiere e 45-75. La classe zu-note ferma a
      * 56ch. zu-block, invece, da sola non applica nessuno stile.
      */
-    assert.match(fascia, /id="installText" class="zu-note"/, 'il testo non usa zu-note');
+    const stile = readFileSync(join(radice, 'src/css/styles.css'), 'utf8');
+    const regola = stile.slice(stile.indexOf('#installText {'), stile.indexOf('}', stile.indexOf('#installText {')));
+    const misura = regola.match(/max-width: (\d+)ch/);
+    assert.ok(misura, 'il testo della fascia non ha una larghezza massima');
+    assert.ok(Number(misura[1]) >= 45 && Number(misura[1]) <= 75, 'larghezza fuori dalla misura di mestiere (45-75 caratteri)');
     assert.ok(!/zu-block/.test(fascia), 'zu-block da sola non applica nessuno stile');
 });
 

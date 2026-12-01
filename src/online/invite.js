@@ -30,3 +30,23 @@ export function inviteLink(siteUrl, code) {
 export function inviteMessage(link) {
     return `${INVITE_TEXT} ${link}`;
 }
+
+/* ------------------------------------------------------------------ */
+/* Far conoscere il gioco, e WhatsApp                                   */
+/* ------------------------------------------------------------------ */
+
+/** La frase per far conoscere il gioco, senza una partita da aprire. */
+export const GAME_SHARE_TEXT = 'Gioca a scacchi con me su Scacchi ZeroUno: è gratis e non serve registrarsi.';
+
+/** Il messaggio per far conoscere il gioco: la frase piu' l'indirizzo. */
+export function gameShareMessage(siteUrl) {
+    return `${GAME_SHARE_TEXT} ${siteUrl}`;
+}
+
+/**
+ * Il link che apre WhatsApp con il messaggio gia' scritto: chi lo tocca
+ * sceglie solo a chi mandarlo. Funziona dal telefono e da WhatsApp Web.
+ */
+export function whatsappLink(testo) {
+    return `https://wa.me/?text=${encodeURIComponent(String(testo ?? ''))}`;
+}

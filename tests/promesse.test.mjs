@@ -4,21 +4,23 @@
  *   npm test
  *
  * 27 novembre 2026. Sotto «Gioca nel mondo ora» c'era scritto «Se nessuno
- * e' in attesa, giochi contro uno sfidante AI». Faceva credere che ogni
- * tanto si trovi una persona vera.
+ * e' in attesa, giochi contro uno sfidante AI»: faceva credere che ogni
+ * tanto si trovasse una persona vera, e non succedeva mai (nessuna
+ * stanza pubblica nasceva). La riga fu corretta per dire la verita'.
  *
- * Non succede mai, e il codice lo dimostra: l'unica chiamata a
- * `createOnlineRoom` passa `true`, quindi ogni stanza nasce privata;
- * `findOrCreateWorldMatch` cerca solo stanze con `!r.isPrivate`, non ne
- * trova mai una, e finisce sempre su `startWorldChallengerMatch`.
- *
- * Il guasto da evitare e' il ritorno della promessa falsa, in qualunque
- * forma: basta una riscrittura distratta del testo.
+ * 1 dicembre 2026. Adesso la persona vera si trova davvero: chi sceglie
+ * «Online con il mondo» entra nella stanza di chi aspetta, o ne apre una
+ * pubblica e aspetta lui. Le promesse da tenere ferme diventano:
+ * - la stanza pubblica nasce solo dalla ricerca nel mondo, e l'invito a
+ *   un amico resta privato;
+ * - se nessuno arriva, il gioco lo dice e propone il computer, senza
+ *   spacciarlo per una persona;
+ * - il computer si chiama computer: niente nomi di persone inventate.
  */
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, existsSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -28,37 +30,33 @@ const leggi = (percorso) => readFileSync(join(radice, percorso), 'utf8');
 const pagina = leggi('index.html');
 const main = leggi('src/main.js');
 const firestore = leggi('src/online/firestore.js');
+const attesa = leggi('src/ui/attesa.js');
+const modes = leggi('src/game/modes.js');
 
-test("promesse: nessuna stanza pubblica puo' nascere", () => {
-    /*
-     * Se un giorno qualcuno aggiunge un bottone che crea una stanza
-     * pubblica, la riga sotto «Gioca nel mondo ora» torna vera e questa
-     * prova deve essere rivista insieme al testo. Finche' l'unica
-     * chiamata passa true, il testo deve dire la verita' di oggi.
-     */
-    const chiamate = [...main.matchAll(/createOnlineRoom\(([^)]*)\)/g)].map((m) => m[1].trim());
-    assert.deepEqual(chiamate, ['true'], 'createOnlineRoom non e piu chiamata solo con true: rivedere il testo del Mondiale');
-    assert.match(firestore, /!r\.isPrivate/, 'la ricerca della stanza non filtra piu le private');
+test("promesse: la stanza pubblica nasce solo dalla ricerca nel mondo", () => {
+    const aperture = [...firestore.matchAll(/apriStanza\(([^)]*)\)/g)].map((m) => m[1].trim());
+    assert.ok(aperture.includes('false'), 'la ricerca nel mondo non apre piu una stanza pubblica');
+    assert.ok(aperture.every((a) => ['isPrivate', 'false', 'Boolean(isPrivate'].includes(a)), 'apriStanza chiamata in un modo nuovo: ' + aperture.join(', '));
+
+    const pubblica = firestore.slice(firestore.indexOf('async function apriStanzaPubblica'), firestore.indexOf('export async function findOrCreateWorldMatch'));
+    assert.match(pubblica, /apriStanza\(false\)/, 'la stanza pubblica nasce altrove');
+
+    // L'invito a un amico resta privato
+    assert.match(main, /createOnlineRoom\(true\)/, 'l invito a un amico non e piu privato');
+    assert.ok(!/createOnlineRoom\(false\)/.test(main), 'qualcuno apre stanze pubbliche fuori dalla ricerca');
 });
 
-test("promesse: sotto «Gioca nel mondo ora» non si promette una persona", () => {
-    const inizio = pagina.indexOf('id="findWorldMatchNote"');
-    assert.ok(inizio > 0, 'la riga sotto il bottone non esiste piu');
-    const riga = pagina.slice(inizio, pagina.indexOf('</p>', inizio));
-
-    assert.ok(!/nessuno/i.test(riga), 'e tornata la promessa «se nessuno e in attesa»');
-    assert.match(riga, /sfidante AI/, 'la riga non dice che l avversario e l AI');
-    assert.match(riga, /persona vera/, 'la riga non dice come si gioca con una persona vera');
-    assert.match(riga, /2 Giocatori/, 'la riga non indica dove si invita una persona');
+test("promesse: se nessuno arriva, il gioco lo dice e propone il computer", () => {
+    assert.match(attesa, /non c\\'è nessuno libero/, 'manca la frase onesta quando nessuno arriva');
+    assert.match(attesa, /ATTESA_PRIMA_DI_PROPORRE_MS = 30 \* 1000/, 'il tempo prima di proporre il computer e cambiato');
+    assert.match(pagina, /id="playAiInsteadBtn"[^>]*>Gioca contro il computer</, 'manca la proposta del computer');
+    assert.match(pagina, /id="keepSearchingBtn"[^>]*>Continua a cercare</, 'manca la scelta di aspettare ancora');
+    // La scelta del menu dice «una persona collegata adesso»: non promette che ci sia sempre
+    assert.match(pagina, /Con una persona collegata adesso/, 'la scelta Online promette altro');
 });
 
-test("promesse: il contatore della sala conta solo le persone vere", () => {
-    assert.match(firestore, /persone in attesa/, 'il contatore non parla di persone');
-    const conteggio = firestore.slice(firestore.indexOf('const realRooms'));
-    assert.match(
-        conteggio.slice(0, 200),
-        /state\.availableWaitingRooms\.length/,
-        'il contatore somma anche gli sfidanti AI'
-    );
-    assert.match(firestore, /tag: 'AI'/, 'gli sfidanti AI non sono piu etichettati AI nella lista');
+test("promesse: il computer si chiama computer", () => {
+    assert.ok(!existsSync(join(radice, 'src/data/challengers.js')), 'sono tornati gli sfidanti con nomi di persona');
+    assert.ok(!/WORLD_CHALLENGERS|startWorldChallengerMatch/.test(modes + main + firestore), 'qualcuno usa ancora gli sfidanti con nomi di persona');
+    assert.match(modes, /`Computer · \$\{LEVEL_NAMES/, 'l avversario non si chiama piu «Computer»');
 });

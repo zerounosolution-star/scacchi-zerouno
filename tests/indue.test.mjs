@@ -77,7 +77,7 @@ test('in due: la mossa mette in coda la rotazione, e l\'annulla la rimette a pos
     assert.ok(salva > 0 && gira > salva, 'dopo la mossa la rotazione va messa in coda, dopo il salvataggio');
 
     const avvio = leggi('src/main.js');
-    const annulla = avvio.slice(avvio.indexOf("getElementById('undoMoveBtn')"), avvio.indexOf("getElementById('drawGameBtn')"));
+    const annulla = avvio.slice(avvio.indexOf("su('undoMoveBtn'"), avvio.indexOf("su('drawGameBtn'"));
     assert.ok(annulla.includes('alignLocalBoardNow();'), 'dopo «Annulla» la scacchiera deve tornare da chi muove');
 });
 
@@ -110,50 +110,47 @@ test('invito: il messaggio e\' la frase piu\' il link, e niente altro', () => {
 /* La pagina: una linguetta per giocare in due                          */
 /* ------------------------------------------------------------------ */
 
-const linguettaInDue = pezzo('id="tabPanelLocal"', 'id="tabPanelOnline"');
-const linguettaMondo = pezzo('id="tabPanelOnline"', '</section>');
-const attesa = pezzo('id="matchmakingOverlay"', '<!-- Giocatore in basso -->');
+const paginaAmico = pezzo('data-pagina="amico"', '<!-- ================= LA PARTITA');
+const attesa = pezzo('id="matchmakingOverlay"', '<!-- Chi siede in basso -->');
 
-test('pagina: giocare in due sta tutto in una linguetta', () => {
+test('pagina: giocare con un amico sta tutto in una pagina del menu', () => {
     for (const id of ['startLocalMatchBtn', 'localAutoFlipToggle', 'localTimeControlSelect',
         'createPrivateRoomBtn', 'joinRoomCodeInput', 'joinRoomByCodeBtn']) {
-        assert.ok(linguettaInDue.includes(`id="${id}"`), `${id} deve stare nella linguetta «2 Giocatori»`);
+        assert.ok(paginaAmico.includes(`id="${id}"`), `${id} deve stare nella pagina «Con un amico»`);
     }
-    // Una cosa in un posto solo: niente doppioni nella sala mondiale
-    for (const id of ['createPrivateRoomBtn', 'joinRoomCodeInput', 'joinRoomByCodeBtn']) {
-        assert.ok(!linguettaMondo.includes(`id="${id}"`), `${id} non va ripetuto nella sala mondiale`);
-    }
-    assert.ok(linguettaMondo.includes('id="findWorldMatchBtn"'));
+    // L'invito con un link viene prima: e' la strada che si cercava e non si trovava
+    assert.ok(paginaAmico.indexOf('id="createPrivateRoomBtn"') < paginaAmico.indexOf('id="startLocalMatchBtn"'));
 });
 
 test('pagina: la rotazione automatica parte accesa', () => {
-    const spunta = linguettaInDue.match(/<input id="localAutoFlipToggle"[^>]*>/);
+    const spunta = paginaAmico.match(/<input id="localAutoFlipToggle"[^>]*>/);
     assert.ok(spunta, 'spunta non trovata');
     assert.match(spunta[0], /type="checkbox"/);
     assert.match(spunta[0], /\bchecked\b/);
 });
 
-test('pagina: chi aspetta l\'amico ha un bottone solo da premere', () => {
-    assert.ok(attesa.includes('id="shareInviteBtn"'), 'manca il bottone che manda il link');
+test('pagina: chi aspetta l\'amico ha una cosa sola da fare, mandargli il link', () => {
+    const invito = attesa.slice(attesa.indexOf('zu-attesa__azioni zu-solo-invito'), attesa.indexOf('</div>', attesa.indexOf('zu-attesa__azioni zu-solo-invito')));
+    assert.match(invito, /id="inviteWhatsappLink"/, 'manca WhatsApp');
+    assert.match(invito, /id="shareInviteBtn"/, 'manca la seconda strada (altre app o copia)');
+    assert.equal([...invito.matchAll(/<(a|button)\b/g)].length, 2, 'nell invito: WhatsApp e altre app, niente altro');
     assert.ok(attesa.includes('id="waitingRoomCodeDisplay"'), 'il codice resta leggibile per chi lo detta a voce');
     assert.ok(attesa.includes('id="cancelMatchmakingBtn"'));
-    const bottoni = [...attesa.matchAll(/<button\b/g)].length;
-    assert.equal(bottoni, 2, 'nel riquadro d\'attesa: manda il link e annulla, nient\'altro');
 });
 
 test('pagina: tolto quello che non serviva a nessuno', () => {
-    // L'identificativo tecnico non aveva nessuna funzione nel gioco
-    for (const id of ['userIdDisplay', 'copyUserIdBtn', 'copyWaitingCodeBtn', 'instantWorldOpponentBtn']) {
+    for (const id of ['userIdDisplay', 'copyUserIdBtn', 'copyWaitingCodeBtn', 'instantWorldOpponentBtn',
+        'tabPanelAi', 'tabPanelLocal', 'tabPanelOnline', 'openRoomsList', 'promoOverlay', 'collapseSalaBtn', 'openVideoPreviewBtn']) {
         assert.ok(!pagina.includes(`id="${id}"`), `${id} e' tornato nella pagina`);
     }
 });
 
 test('pagina: sul telefono la mossa scritta non occupa una riga', () => {
-    const campo = pagina.indexOf('id="notationMoveInput"');
-    const riga = pagina.lastIndexOf('<div class="', campo);
-    const classi = pagina.slice(riga, pagina.indexOf('>', riga));
-    assert.match(classi, /\bhidden\b/, 'nascosta sotto la soglia del telefono');
-    assert.match(classi, /\bsm:flex\b/, 'visibile dal tablet in su, dove c\'e\' una tastiera');
+    const stile = leggi('src/css/styles.css');
+    assert.match(pagina, /<div class="zu-mossa-scritta">[\s\S]{0,400}id="notationMoveInput"/, 'il campo non sta nel suo contenitore');
+    assert.match(stile, /\.zu-mossa-scritta \{ display: none;/, 'sul telefono il campo si vede');
+    const largo = stile.slice(stile.indexOf('@media (min-width: 900px)'));
+    assert.match(largo, /\.zu-mossa-scritta \{ display: block; \}/, 'sul computer il campo non compare');
 });
 
 /* ------------------------------------------------------------------ */

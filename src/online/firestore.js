@@ -1,29 +1,38 @@
 /**
  * MULTIPLAYER IN TEMPO REALE (FIREBASE FIRESTORE)
  *
- * Connessione, autenticazione anonima, lobby, creazione e ingresso
- * nelle stanze, sincronizzazione delle mosse.
+ * Connessione, autenticazione anonima, sala, stanze, mosse.
+ *
+ * Due modi di giocare con una persona:
+ * - con un amico: una stanza PRIVATA e un link da mandargli
+ *   (createOnlineRoom(true), poi ui/attesa.js mostra l'invito);
+ * - con il mondo: findOrCreateWorldMatch(). Se qualcuno aspetta gia' nella
+ *   sala si entra nella sua stanza; se no se ne apre una PUBBLICA e si
+ *   aspetta, dando un segno di vita ogni venti secondi. Fino al 1.12.2026
+ *   la stanza pubblica non nasceva mai, e chi sceglieva «il mondo» finiva
+ *   sempre contro il computer: adesso due persone che cercano si trovano.
  *
  * Senza configurazione Firebase (firebase.config.js nella radice, tenuto
- * fuori da git) questo modulo non si connette e l'applicazione resta in
- * modalita' locale.
+ * fuori da git) questo modulo non si connette e il gioco resta locale.
  */
 
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
 import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
 import { doc, getDoc, setDoc, updateDoc, deleteDoc, onSnapshot, collection, getFirestore, query, orderBy, limit } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 import { ZeroUnoChessEngine } from '../engine/chess-engine.js';
-import { WORLD_CHALLENGERS } from '../data/challengers.js';
 import { APP_ID, loadFirebaseConfig, LOBBY_MAX_ROOMS } from '../config/app.config.js';
 import { chess, state } from '../core/state.js';
 import { playChessSound } from '../core/sound.js';
-import { showToast, getPlayerNickname } from '../core/utils.js';
-import { renderBoard, scrollBoardIntoView } from '../ui/board.js';
+import { showToast, getPlayerNickname, getStoredNickname } from '../core/utils.js';
+import { renderBoard } from '../ui/board.js';
 import { updatePlayerCardsUI, startMatchTimers, applyClockIncrement } from '../ui/panels.js';
-import { checkAndHandleGameOver, triggerEndOfGame } from '../ui/gameover.js';
-import { startWorldChallengerMatch } from '../game/modes.js';
-import { visibleLobbyRooms, displayName, isValidRoomCode } from './lobby.js';
+import { checkAndHandleGameOver, concludiPartita } from '../ui/gameover.js';
+import { mostraInvito, mostraRicerca, nascondiAttesa } from '../ui/attesa.js';
+import { chiudiSostegno } from '../ui/sostegno.js';
+import { vaiAllaPartita } from '../ui/schermi.js';
+import { visibleLobbyRooms, displayName, isValidRoomCode, pickRoomToJoin, MATCH_HEARTBEAT_MS } from './lobby.js';
 import { findMoveToFen } from './sync.js';
+import { vincitoreDaTitolo } from '../game/esito.js';
 
 /*
  * REGOLA DI QUESTO MODULO: tutto cio' che arriva da Firestore o
@@ -38,38 +47,47 @@ function shortText(value, fallback) {
     return value.trim().slice(0, 80);
 }
 
+/** Il percorso di una stanza nel database. */
+function stanzaRef(code) {
+    return doc(state.db, 'artifacts', APP_ID, 'public', 'data', 'chess_matches', code);
+}
+
 /**
- * Mostra lo stato reale della connessione nell'intestazione.
+ * Lo stato della rete, scritto dentro la scelta «Online con il mondo»:
+ * si legge proprio dove serve saperlo.
  *
  * @param {'online'|'locale'|'errore'} mode
- * @param {string} label  Testo mostrato accanto al pallino.
  */
-function setNetworkStatus(mode, label) {
+function setNetworkStatus(mode) {
     const netDot = document.getElementById('networkDot');
     const netText = document.getElementById('networkText');
     if (!netDot || !netText) return;
 
-    netDot.className = 'zu-net-dot';
+    const testi = {
+        online: 'Con una persona collegata adesso',
+        locale: 'Serve la connessione a internet',
+        errore: 'Adesso non raggiungibile: riprova tra poco'
+    };
     netDot.dataset.mode = mode;
-    netText.textContent = label;
+    netText.textContent = testi[mode] || testi.locale;
+}
+
+/** Vero quando si puo' giocare online. */
+export function onlinePronto() {
+    return Boolean(state.currentUser && state.db);
 }
 
 /**
  * Avvia Firebase, se il progetto e' configurato.
  *
- * Senza configurazione l'applicazione resta giocabile in locale:
- * lo stato della rete lo dichiara apertamente invece di fingere
- * una sala mondiale che non esiste.
+ * Senza configurazione il gioco resta giocabile in locale e lo dice nella
+ * scelta «Online con il mondo» invece di fingere una sala che non esiste.
  */
 export async function initFirebase() {
-    // La lobby mostra subito gli sfidanti AI, cosi' e' giocabile da subito
-    renderGlobalLobbyUI();
-
-    // La configurazione sta fuori da git: puo' non esserci.
     const firebaseConfig = await loadFirebaseConfig();
 
     if (!firebaseConfig) {
-        setNetworkStatus('locale', 'Modalita Locale');
+        setNetworkStatus('locale');
         return;
     }
 
@@ -84,26 +102,37 @@ export async function initFirebase() {
         onAuthStateChanged(state.auth, (user) => {
             state.currentUser = user;
             if (user) {
-                setNetworkStatus('online', 'Rete Mondiale Attiva');
+                setNetworkStatus('online');
                 subscribeToGlobalLobby();
                 joinRoomFromInviteLink();
             }
         });
     } catch (err) {
         console.error('Errore inizializzazione Firebase:', err);
-        setNetworkStatus('errore', 'Rete non raggiungibile');
+        setNetworkStatus('errore');
     }
+
+    /* Chi chiude la pagina mentre aspetta toglie la sua stanza dalla sala */
+    window.addEventListener('pagehide', () => {
+        if (state.currentMatchId && !state.matchEnded) cleanupActiveOnlineMatch();
+    });
 }
 
 /*
- * Il link d'invito: ?stanza=CODICE.
+ * L'invito: ?stanza=CODICE.
  *
- * Chi riceve l'invito non deve scrivere niente: apre il link, l'accesso
- * anonimo parte, e appena la rete e' pronta si entra nella stanza.
- * Il parametro viene tolto dall'indirizzo subito, cosi' una ricarica
- * non riprova a entrare in una stanza ormai finita.
+ * Chi riceve il link non deve scrivere niente. Il parametro si toglie
+ * dall'indirizzo subito, cosi' una ricarica non riprova a entrare in una
+ * stanza ormai finita. Prima di entrare, chi gioca vede il foglio del
+ * sostegno (lo decide main.js con setAlInvito): poi entra.
  */
 let inviteConsumed = false;
+let alInvito = null;
+
+/** main.js decide cosa fare prima di entrare dall'invito. */
+export function setAlInvito(fn) {
+    alInvito = typeof fn === 'function' ? fn : null;
+}
 
 function joinRoomFromInviteLink() {
     if (inviteConsumed) return;
@@ -131,22 +160,34 @@ function joinRoomFromInviteLink() {
         return;
     }
 
-    showToast(`Invito ricevuto: entro nella stanza ${code}`);
-    joinOnlineMatchById(code);
+    const entra = () => joinOnlineMatchById(code);
+    if (alInvito) alInvito(entra);
+    else entra();
 }
 
+/* ------------------------------------------------------------------ */
+/* La sala                                                              */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Per ogni stanza: l'ultimo updatedAt visto, e quando (col NOSTRO
+ * orologio) lo abbiamo visto cambiare. Serve a riconoscere chi da' segni
+ * di vita anche se l'orologio del suo telefono e' indietro.
+ */
+const ultimoValore = new Map();
+const visto = {};
+
 export function subscribeToGlobalLobby() {
-    if (!state.currentUser || !state.db) return;
+    if (!onlinePronto()) return;
     if (state.lobbyUnsubscribe) state.lobbyUnsubscribe();
 
     const matchesColRef = collection(state.db, 'artifacts', APP_ID, 'public', 'data', 'chess_matches');
 
     /*
      * Ogni documento consegnato dall'ascolto costa una lettura a ogni
-     * persona collegata alla lobby. Il limite tiene i consumi dentro il
-     * piano gratuito di Firestore. `orderBy` su un solo campo usa un
-     * indice automatico: non serve crearne uno a mano in console.
-     * Lo stato della stanza si filtra poi in memoria.
+     * persona collegata. Il limite tiene i consumi dentro il piano
+     * gratuito di Firestore. `orderBy` su un solo campo usa un indice
+     * automatico. Lo stato della stanza si filtra poi in memoria.
      */
     const lobbyQuery = query(matchesColRef, orderBy('createdAt', 'desc'), limit(LOBBY_MAX_ROOMS));
 
@@ -158,98 +199,124 @@ export function subscribeToGlobalLobby() {
                 const data = docSnap.data();
                 if (data) received.push({ ...data, id: docSnap.id });
             });
-            /*
-             * Cosa si mostra lo decide lobby.js: stanze in attesa, recenti,
-             * non private (tranne la propria), con nome e codice ripuliti.
-             */
+
+            const adesso = Date.now();
+            for (const room of received) {
+                const prima = ultimoValore.get(room.id);
+                if (prima !== undefined && prima !== room.updatedAt) visto[room.id] = adesso;
+                ultimoValore.set(room.id, room.updatedAt);
+            }
+
             const myUid = state.currentUser ? state.currentUser.uid : null;
-            state.availableWaitingRooms = visibleLobbyRooms(received, myUid, Date.now());
-            renderGlobalLobbyUI();
+            state.availableWaitingRooms = visibleLobbyRooms(received, myUid, adesso);
+
+            // Chi sta cercando prova subito: magari e' appena arrivato qualcuno
+            if (ricerca) tentaAbbinamento();
         },
         (err) => {
-            console.error("Errore lettura lobby globale:", err);
+            console.error('Errore lettura sala:', err);
         }
     );
 }
 
-export function renderGlobalLobbyUI() {
-    const listEl = document.getElementById('openRoomsList');
-    const badgeEl = document.getElementById('openRoomsCountBadge');
-    if (!listEl || !badgeEl) return;
+/* ------------------------------------------------------------------ */
+/* Giocare con il mondo                                                 */
+/* ------------------------------------------------------------------ */
 
-    // Il contatore dice solo la verita': conta le persone reali in attesa.
-    // Gli sfidanti internazionali sono avversari AI e restano elencati a parte.
-    const realRooms = state.availableWaitingRooms.length;
-    badgeEl.textContent = realRooms === 1 ? '1 persona in attesa' : `${realRooms} persone in attesa`;
+/**
+ * La ricerca in corso, o null.
+ * { stanza: {id, createdAt} | null, battito, occupato }
+ */
+let ricerca = null;
 
-    listEl.replaceChildren();
+function fermaBattito() {
+    if (ricerca && ricerca.battito) clearInterval(ricerca.battito);
+    if (ricerca) ricerca.battito = null;
+}
 
-    // 1. Stanze create da altri utenti reali su Firebase
-    state.availableWaitingRooms.forEach((room) => {
-        const isOwnRoom = Boolean(state.currentUser && room.whiteUid === state.currentUser.uid);
-        listEl.appendChild(buildLobbyRow({
-            kind: 'human',
-            live: true,
-            name: displayName(room.whiteName),
-            metas: [`Stanza #${room.id}`],
-            buttonLabel: isOwnRoom ? 'In attesa…' : 'Entra Ora',
-            onClick: () => {
-                if (!isOwnRoom) joinOnlineMatchById(room.id);
-            }
-        }));
+/** Ferma la ricerca senza toccare la stanza (ci pensa chi chiama). */
+function fermaRicerca() {
+    fermaBattito();
+    ricerca = null;
+}
+
+/** Il segno di vita: cambia updatedAt, cosi' chi guarda la sala sa che ci sei. */
+async function batti(code) {
+    if (!ricerca || !ricerca.stanza || ricerca.stanza.id !== code) return;
+    try {
+        await updateDoc(stanzaRef(code), { updatedAt: Date.now() });
+    } catch (err) {
+        // Se la stanza non c'e' piu' (qualcuno e' entrato e l'ha chiusa) va bene cosi'
+    }
+}
+
+/** Se nella sala c'e' qualcuno che aspetta, ci si entra. */
+async function tentaAbbinamento() {
+    if (!ricerca || ricerca.occupato || !onlinePronto()) return false;
+
+    const room = pickRoomToJoin(state.availableWaitingRooms, state.currentUser.uid, Date.now(), {
+        myRoom: ricerca.stanza,
+        visto
     });
+    if (!room) return false;
 
-    // 2. Sfidanti internazionali: avversari AI, sempre pronti a giocare
-    WORLD_CHALLENGERS.forEach((challenger) => {
-        listEl.appendChild(buildLobbyRow({
-            kind: 'ai',
-            name: challenger.name,
-            tag: 'AI',
-            metas: [challenger.country, `(${challenger.elo})`],
-            buttonLabel: 'Sfida Ora',
-            quiet: true,
-            onClick: () => {
-                startWorldChallengerMatch(challenger);
-                scrollBoardIntoView();
-            }
-        }));
-    });
+    ricerca.occupato = true;
+    const entrato = await joinOnlineMatchById(room.id, { soloSeLibera: true, dalMondo: true });
+    if (entrato) return true;
+
+    // Qualcuno e' entrato prima di noi: se la ricerca continua, si riapre una stanza nostra
+    if (ricerca) {
+        ricerca.occupato = false;
+        if (!ricerca.stanza) await apriStanzaPubblica();
+    }
+    return false;
+}
+
+async function apriStanzaPubblica() {
+    const creata = await apriStanza(false);
+    if (!creata || !ricerca) return false;
+    ricerca.stanza = creata;
+    fermaBattito();
+    ricerca.battito = setInterval(() => batti(creata.id), MATCH_HEARTBEAT_MS);
+    return true;
 }
 
 /**
- * Una riga della sala, costruita pezzo per pezzo.
+ * «Online con il mondo».
  *
- * Ogni scritta entra con textContent: il nome di una stanza lo sceglie
- * chi la crea, e non deve mai poter diventare codice nella pagina di
- * chi guarda la sala.
+ * @returns {Promise<'trovato'|'attesa'|false>} trovato: si gioca subito;
+ *          attesa: la nostra stanza e' nella sala; false: niente rete.
  */
-function buildLobbyRow({ kind, live = false, name, tag = null, metas = [], buttonLabel, quiet = false, onClick }) {
-    const span = (className, text) => {
-        const el = document.createElement('span');
-        el.className = className;
-        if (text !== undefined) el.textContent = text;
-        return el;
-    };
+export async function findOrCreateWorldMatch() {
+    if (!onlinePronto()) {
+        showToast('Per giocare online serve la connessione a internet. Intanto puoi giocare contro il computer.');
+        return false;
+    }
 
-    const row = document.createElement('div');
-    row.className = 'zu-lobby-row';
-    row.dataset.kind = kind;
+    await cleanupActiveOnlineMatch();
+    ricerca = { stanza: null, battito: null, occupato: false };
+    state.onlinePrivata = false;
+    vaiAllaPartita();
+    mostraRicerca();
 
-    const main = span('zu-lobby-main');
-    if (live) main.appendChild(span('zu-lobby-live'));
-    main.appendChild(span('zu-lobby-name', name));
-    if (tag) main.appendChild(span('zu-lobby-tag', tag));
-    metas.forEach((meta) => main.appendChild(span('zu-lobby-meta', meta)));
+    if (await tentaAbbinamento()) return 'trovato';
+    if (!ricerca) return false;
 
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = quiet ? 'zu-lobby-btn zu-lobby-btn--quiet' : 'zu-lobby-btn';
-    button.textContent = buttonLabel;
-    button.addEventListener('click', onClick);
+    if (!(await apriStanzaPubblica())) {
+        fermaRicerca();
+        nascondiAttesa();
+        showToast('Adesso non riesco a cercare un avversario. Riprova tra poco.');
+        return false;
+    }
 
-    row.append(main, button);
-    return row;
+    // Un'altra occhiata: qualcuno potrebbe aver aperto nello stesso istante
+    tentaAbbinamento();
+    return 'attesa';
 }
+
+/* ------------------------------------------------------------------ */
+/* Le stanze                                                            */
+/* ------------------------------------------------------------------ */
 
 export function generateRoomCode() {
     const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -260,30 +327,15 @@ export function generateRoomCode() {
     return code;
 }
 
-export async function findOrCreateWorldMatch() {
-    // Se c'è una stanza reale aperta su Firebase da un altro utente, unisciti subito
-    if (state.currentUser && state.db) {
-        const openRoom = state.availableWaitingRooms.find(r => r.whiteUid !== state.currentUser.uid && !r.isPrivate);
-        if (openRoom) {
-            await joinOnlineMatchById(openRoom.id);
-            return;
-        }
-    }
-    // Altrimenti avvia immediatamente una partita contro uno sfidante internazionale così la scacchiera è subito giocabile col mouse
-    startWorldChallengerMatch();
-}
+/**
+ * Apre una stanza in attesa, a nome di chi gioca (col Bianco).
+ * @returns {Promise<{id: string, createdAt: number}|null>}
+ */
+async function apriStanza(isPrivate) {
+    if (!onlinePronto()) return null;
 
-export async function createOnlineRoom(isPrivate = false) {
-    if (!state.currentUser || !state.db) {
-        showToast("Connettiti alla rete per creare una stanza online");
-        return;
-    }
-
-    cleanupActiveOnlineMatch();
     const roomCode = generateRoomCode();
-    const myName = displayName(getPlayerNickname());
-
-    const matchDocRef = doc(state.db, 'artifacts', APP_ID, 'public', 'data', 'chess_matches', roomCode);
+    const adesso = Date.now();
     const initialData = {
         status: 'waiting',
         isPrivate: isPrivate,
@@ -292,80 +344,110 @@ export async function createOnlineRoom(isPrivate = false) {
         lastFrom: null,
         lastTo: null,
         whiteUid: state.currentUser.uid,
-        whiteName: myName,
+        whiteName: displayName(getPlayerNickname()),
         blackUid: null,
         // Corto: i nomi a schermo si fermano a 22 caratteri, e questo si legge nella fascia
         blackName: 'In attesa…',
         winnerTitle: null,
         winnerSubtitle: null,
-        createdAt: Date.now(),
-        updatedAt: Date.now()
+        createdAt: adesso,
+        updatedAt: adesso
     };
 
     try {
-        await setDoc(matchDocRef, initialData);
-        state.currentMatchId = roomCode;
-        state.gameMode = 'online';
-        state.spectator = false;
-        state.playerColor = 'w';
-        state.boardOrientation = 'w';
-
-        // Anche chi crea parte pulito: vale il reset di chi entra
-        state.matchEnded = false;
-        startMatchTimers();
-
-        document.getElementById('waitingRoomCodeDisplay').textContent = roomCode;
-        document.getElementById('matchmakingOverlay').classList.remove('hidden');
-        document.getElementById('gameModePill').textContent = `Stanza #${roomCode}`;
-
-        listenToActiveMatch(roomCode);
-        // Niente avviso a comparsa: il riquadro sulla scacchiera dice gia' cosa fare
-        scrollBoardIntoView();
+        await setDoc(stanzaRef(roomCode), initialData);
     } catch (e) {
-        console.error("Errore creazione stanza:", e);
-        showToast("Errore nella creazione della stanza online");
+        console.error('Errore creazione stanza:', e);
+        return null;
     }
+
+    chess.reset();
+    state.lastMoveSquares = { from: null, to: null };
+    state.currentMatchId = roomCode;
+    state.gameMode = 'online';
+    state.spectator = false;
+    state.playerColor = 'w';
+    state.boardOrientation = 'w';
+    state.matchEnded = false;
+    startMatchTimers();
+    renderBoard();
+
+    document.getElementById('gameModePill').textContent = isPrivate ? `Stanza #${roomCode}` : 'Online';
+    listenToActiveMatch(roomCode);
+    return { id: roomCode, createdAt: adesso };
 }
 
-export async function joinOnlineMatchById(roomCodeInput) {
-    if (!state.currentUser || !state.db) {
-        showToast("Servizio online non attivo");
-        return;
+/** «Invita con un link»: una stanza privata e il riquadro dell'invito. */
+export async function createOnlineRoom(isPrivate = true) {
+    if (!onlinePronto()) {
+        showToast('Per invitare un amico serve la connessione a internet.');
+        return false;
+    }
+
+    await cleanupActiveOnlineMatch();
+    state.onlinePrivata = Boolean(isPrivate);
+    vaiAllaPartita();
+    const creata = await apriStanza(Boolean(isPrivate));
+    if (!creata) {
+        showToast('Adesso non riesco ad aprire la stanza. Riprova tra poco.');
+        return false;
+    }
+    if (isPrivate) mostraInvito(creata.id);
+    return true;
+}
+
+/**
+ * Entra in una stanza col suo codice.
+ *
+ * @param {string} roomCodeInput
+ * @param {object} [opzioni]
+ * @param {boolean} [opzioni.soloSeLibera]  se la stanza e' gia' piena non si guarda: si rinuncia
+ * @param {boolean} [opzioni.dalMondo]      arriva dalla ricerca nel mondo (niente avvisi superflui)
+ * @returns {Promise<boolean>} vero se si e' dentro
+ */
+export async function joinOnlineMatchById(roomCodeInput, { soloSeLibera = false, dalMondo = false } = {}) {
+    if (!onlinePronto()) {
+        showToast('Per entrare in una partita online serve la connessione a internet.');
+        return false;
     }
 
     const code = String(roomCodeInput || '').trim().toUpperCase();
     if (!isValidRoomCode(code)) {
-        showToast("Inserisci un codice stanza valido");
-        return;
+        showToast('Questo codice non va: controlla le lettere e riprova.');
+        return false;
     }
 
     // Rientrare nella stanza in cui si e' gia' la farebbe cancellare
     if (code === state.currentMatchId) {
         showToast(`Sei già nella stanza #${code}`);
-        return;
+        return true;
     }
 
     try {
-        const matchDocRef = doc(state.db, 'artifacts', APP_ID, 'public', 'data', 'chess_matches', code);
+        const matchDocRef = stanzaRef(code);
         const snap = await getDoc(matchDocRef);
 
         if (!snap.exists()) {
-            showToast(`Stanza #${code} non trovata`);
-            return;
+            if (!dalMondo) showToast(`La partita #${code} non c'è più: chiedi un invito nuovo.`);
+            return false;
         }
 
         const data = snap.data();
+        const libera = !data.blackUid || data.blackUid === state.currentUser.uid;
+        if (soloSeLibera && (data.status !== 'waiting' || !libera)) return false;
+
         const myName = displayName(getPlayerNickname());
 
-        cleanupActiveOnlineMatch();
+        await cleanupActiveOnlineMatch({ tieniRicerca: dalMondo });
         state.currentMatchId = code;
         state.gameMode = 'online';
         state.spectator = false;
+        state.onlinePrivata = data.isPrivate === true;
 
         if (data.whiteUid === state.currentUser.uid) {
             state.playerColor = 'w';
             state.boardOrientation = 'w';
-        } else if (!data.blackUid || data.blackUid === state.currentUser.uid) {
+        } else if (libera) {
             state.playerColor = 'b';
             state.boardOrientation = 'b';
             await updateDoc(matchDocRef, {
@@ -379,32 +461,40 @@ export async function joinOnlineMatchById(roomCodeInput) {
             state.spectator = true;
             state.playerColor = 'w';
             state.boardOrientation = 'w';
-            showToast(`Stai osservando la partita #${code}`);
+            showToast(`Stai guardando la partita #${code}`);
         }
 
         /*
          * Chi entra parte da uno stato PULITO. Senza questo reset si
-         * ereditavano matchEnded e orologi della partita precedente:
-         * scacchiera bloccata per sempre dopo una partita AI conclusa,
-         * o tempo scaduto spurio con l'orologio vecchio ancora vivo.
+         * ereditavano matchEnded e orologi della partita precedente.
          */
+        chess.reset();
+        state.lastMoveSquares = { from: null, to: null };
         state.matchEnded = false;
         startMatchTimers();
 
+        // Dentro: la ricerca nel mondo e' finita
+        fermaRicerca();
+        nascondiAttesa();
+        chiudiSostegno();
+
         document.getElementById('gameModePill').textContent = `Online #${code}`;
+        vaiAllaPartita();
         listenToActiveMatch(code);
-        scrollBoardIntoView();
+        return true;
     } catch (e) {
-        console.error("Errore ingresso stanza:", e);
-        showToast("Impossibile entrare nella stanza specificata");
+        console.error('Errore ingresso stanza:', e);
+        if (!dalMondo) showToast('Non riesco a entrare in questa partita: forse è già cominciata.');
+        return false;
     }
 }
 
 export function listenToActiveMatch(roomCode) {
-    if (!state.currentUser || !state.db) return;
+    if (!onlinePronto()) return;
     if (state.activeMatchUnsubscribe) state.activeMatchUnsubscribe();
 
-    const matchDocRef = doc(state.db, 'artifacts', APP_ID, 'public', 'data', 'chess_matches', roomCode);
+    const matchDocRef = stanzaRef(roomCode);
+    let iniziata = false;
 
     state.activeMatchUnsubscribe = onSnapshot(
         matchDocRef,
@@ -416,30 +506,42 @@ export function listenToActiveMatch(roomCode) {
             const whiteName = displayName(data.whiteName, 'Bianco');
             const blackName = displayName(data.blackName, 'In attesa…');
 
-            // Se il secondo giocatore si è unito, chiudiamo l'overlay di attesa
-            if (data.status === 'active') {
-                const overlay = document.getElementById('matchmakingOverlay');
-                if (!overlay.classList.contains('hidden')) {
-                    overlay.classList.add('hidden');
+            // E' arrivato l'avversario: via il riquadro d'attesa, si gioca
+            if (data.status === 'active' && !iniziata) {
+                iniziata = true;
+                const aspettavoIo = state.playerColor === 'w' && !state.spectator;
+                fermaRicerca();
+                nascondiAttesa();
+                chiudiSostegno();
+                if (aspettavoIo) {
                     state.matchEnded = false;
                     startMatchTimers();
-                    showToast(`Sfida iniziata: ${whiteName} vs ${blackName}`, 'gold');
+                    showToast(`È arrivato ${blackName}: tocca a te, hai il Bianco.`, 'gold');
                 }
             }
 
-            // Aggiorna i nomi dei giocatori
-            updatePlayerCardsUI(whiteName, blackName);
+            const io = state.currentUser ? state.currentUser.uid : null;
+            /*
+             * Il proprio nome: «Tu» finche' non se ne sceglie uno. Prima
+             * compariva «Giocatore_UTEN (Tu)», un nome da macchina che
+             * nessuno ha scelto (master-designer, 1.12.2026). Se il nome
+             * si cambia a partita iniziata, qui resta quello nuovo;
+             * l'avversario continua a vedere quello scritto nella stanza.
+             */
+            const nomeScelto = getStoredNickname();
+            const tu = (nome, uid) => {
+                if (!uid || uid !== io || state.spectator) return nome;
+                return nomeScelto ? `${displayName(nomeScelto)} (Tu)` : 'Tu';
+            };
+            updatePlayerCardsUI(tu(whiteName, data.whiteUid), tu(blackName, data.blackUid));
 
             // Sincronizza la posizione sulla scacchiera tramite FEN
             if (typeof data.fen === 'string' && data.fen && data.fen !== chess.fen()) {
                 /*
                  * Prima si cerca la MOSSA che porta alla posizione ricevuta e
                  * la si gioca: cosi' restano la lista delle mosse, i pezzi
-                 * catturati, la patta per ripetizione e l'orologio, che parte
-                 * solo a storia non vuota. Caricare la posizione nuda li
-                 * azzerava a ogni mossa dell'avversario. Si carica cosi'
-                 * com'e' solo se nessuna mossa ci arriva (ingresso a partita
-                 * iniziata, scacchiere disallineate).
+                 * catturati, la patta per ripetizione e l'orologio. Si carica
+                 * la posizione nuda solo se nessuna mossa ci arriva.
                  */
                 const opponentMove = findMoveToFen(chess.fen(), data.fen);
                 const played = opponentMove ? chess.move(opponentMove) : null;
@@ -465,16 +567,16 @@ export function listenToActiveMatch(roomCode) {
                 renderBoard();
             }
 
-            // Se la partita è stata dichiarata conclusa (es. abbandono o patta concordata)
+            // Partita chiusa dall'altra parte (abbandono, patta d'accordo)
             if (data.status === 'finished' && !state.matchEnded) {
-                triggerEndOfGame(
-                    shortText(data.winnerTitle, 'Partita Conclusa'),
-                    shortText(data.winnerSubtitle, 'Match Internazionale Terminato')
-                );
+                concludiPartita({
+                    vincitore: vincitoreDaTitolo(data.winnerTitle),
+                    motivo: shortText(data.winnerSubtitle, 'Partita finita')
+                });
             }
         },
         (err) => {
-            console.error("Errore sincronizzazione partita:", err);
+            console.error('Errore sincronizzazione partita:', err);
         }
     );
 }
@@ -482,20 +584,13 @@ export function listenToActiveMatch(roomCode) {
 /**
  * Dichiara finita la partita online sul documento condiviso, cosi'
  * anche l'avversario vede il risultato. Fuori dall'online non fa nulla.
- *
- * Nata da un bug vero: i bottoni Patta e Abbandona usavano doc() e
- * updateDoc() direttamente in main.js, dove quelle funzioni non sono
- * mai state importate. La patta online lanciava ReferenceError e non
- * succedeva niente; la resa falliva in silenzio e l'avversario non
- * veniva mai avvisato.
  */
 export async function finishOnlineMatch(title, subtitle) {
-    if (!(state.gameMode === 'online' && state.currentMatchId && state.currentUser && state.db)) return;
+    if (!(state.gameMode === 'online' && state.currentMatchId && onlinePronto())) return;
     // Chi guarda non chiude la partita di altri
     if (state.spectator) return;
     try {
-        const matchDocRef = doc(state.db, 'artifacts', APP_ID, 'public', 'data', 'chess_matches', state.currentMatchId);
-        await updateDoc(matchDocRef, {
+        await updateDoc(stanzaRef(state.currentMatchId), {
             status: 'finished',
             winnerTitle: title,
             winnerSubtitle: subtitle,
@@ -506,11 +601,17 @@ export async function finishOnlineMatch(title, subtitle) {
     }
 }
 
+/** Vero durante una partita online con un'altra persona gia' seduta. */
+export function partitaOnlineInCorso() {
+    const attesa = document.getElementById('matchmakingOverlay');
+    const aspetta = Boolean(attesa && !attesa.classList.contains('hidden'));
+    return state.gameMode === 'online' && Boolean(state.currentMatchId) && !state.matchEnded && !state.spectator && !aspetta;
+}
+
 export async function syncOnlineMove(moveObj) {
-    if (!state.currentUser || !state.db || !state.currentMatchId) return;
+    if (!onlinePronto() || !state.currentMatchId) return;
     try {
-        const matchDocRef = doc(state.db, 'artifacts', APP_ID, 'public', 'data', 'chess_matches', state.currentMatchId);
-        await updateDoc(matchDocRef, {
+        await updateDoc(stanzaRef(state.currentMatchId), {
             fen: chess.fen(),
             pgn: chess.pgn(),
             lastFrom: moveObj.from,
@@ -518,21 +619,28 @@ export async function syncOnlineMove(moveObj) {
             updatedAt: Date.now()
         });
     } catch (e) {
-        console.error("Errore invio mossa:", e);
+        console.error('Errore invio mossa:', e);
         /*
-         * Senza avviso chi gioca crede che la mossa sia arrivata.
-         * Qui non si arriva quando manca la rete: in quel caso Firestore
-         * tiene la mossa da parte e la manda al ritorno della linea, senza
-         * errore. Si arriva quando il server la rifiuta: stanza cancellata,
-         * partita gia' chiusa, limite del giorno. Per questo l'avviso non
-         * parla di connessione.
+         * Qui non si arriva quando manca la rete (Firestore tiene la mossa
+         * da parte e la manda al ritorno della linea). Si arriva quando il
+         * server la rifiuta: stanza cancellata, partita gia' chiusa.
          */
         showToast('Mossa non arrivata all\'avversario: la partita si è interrotta.');
     }
 }
 
-export async function cleanupActiveOnlineMatch() {
-    document.getElementById('matchmakingOverlay').classList.add('hidden');
+/**
+ * Lascia la stanza attuale: smette di ascoltarla e, se era nostra e
+ * ancora in attesa, la toglie dalla sala.
+ *
+ * @param {object} [opzioni]
+ * @param {boolean} [opzioni.tieniRicerca]  chi sta entrando in un'altra stanza dalla ricerca
+ */
+export async function cleanupActiveOnlineMatch({ tieniRicerca = false } = {}) {
+    nascondiAttesa();
+    if (!tieniRicerca) fermaRicerca();
+    else fermaBattito();
+
     if (state.activeMatchUnsubscribe) {
         state.activeMatchUnsubscribe();
         state.activeMatchUnsubscribe = null;
@@ -540,19 +648,18 @@ export async function cleanupActiveOnlineMatch() {
 
     /*
      * La stanza vecchia si dimentica SUBITO, prima di ogni attesa di
-     * rete. Chi chiama questa funzione non la aspetta e imposta subito
-     * la stanza nuova: azzerando lo stato alla fine, dopo le attese, si
-     * cancellava il codice della stanza NUOVA, e da li' in poi le mosse
-     * non partivano piu' verso l'avversario (seconda partita online
-     * della stessa visita).
+     * rete. Chi chiama questa funzione puo' impostare subito la stanza
+     * nuova: azzerando lo stato alla fine, dopo le attese, si cancellava
+     * il codice della stanza NUOVA, e le mosse non partivano piu'.
      */
     const previousMatchId = state.currentMatchId;
     state.currentMatchId = null;
     state.spectator = false;
+    if (ricerca) ricerca.stanza = null;
 
-    if (previousMatchId && state.currentUser && state.db) {
+    if (previousMatchId && onlinePronto()) {
         try {
-            const matchDocRef = doc(state.db, 'artifacts', APP_ID, 'public', 'data', 'chess_matches', previousMatchId);
+            const matchDocRef = stanzaRef(previousMatchId);
             const snap = await getDoc(matchDocRef);
             if (snap.exists() && snap.data().status === 'waiting' && snap.data().whiteUid === state.currentUser.uid) {
                 await deleteDoc(matchDocRef);

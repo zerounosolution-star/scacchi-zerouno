@@ -31,6 +31,13 @@ const pagina = leggi('index.html');
 const config = leggi('src/config/app.config.js');
 const video = leggi('src/data/videos.js');
 const testata = pagina.slice(pagina.indexOf('<header'), pagina.indexOf('</header>'));
+const stile = leggi('src/css/styles.css');
+/** Il corpo della prima regola con quel selettore, nel foglio di stile. */
+function regola(selettore) {
+    const i = stile.indexOf(selettore + ' {');
+    assert.ok(i >= 0, 'regola non trovata: ' + selettore);
+    return stile.slice(i, stile.indexOf('}', i));
+}
 
 test("testata: niente edizioni inventate", () => {
     assert.ok(!/World Edition/i.test(pagina), 'e tornata la targhetta «World Edition»');
@@ -55,11 +62,11 @@ test("testata: il nome dell'azienda e un link al sito, anche dal telefono", () =
      * telefono l'hover non esiste, quindi la sottolineatura deve essere
      * sempre accesa, non solo al passaggio del mouse.
      */
-    assert.match(link, /\bunderline\b/, 'il link non e piu sottolineato: sul telefono non si capisce che e un link');
-    assert.ok(!/hover:underline/.test(link), 'la sottolineatura non puo dipendere dall hover');
+    assert.match(link, /class="zu-firma__link"/, 'il link ha perso il suo stile');
+    assert.match(regola('.zu-firma__link'), /text-decoration: underline/, 'il link non e piu sottolineato: sul telefono non si capisce che e un link');
 
     /* Il nome dell'azienda non si spezza in due righe. */
-    assert.match(link, /whitespace-nowrap/, 'il nome dell azienda puo spezzarsi a meta');
+    assert.match(regola('.zu-firma__link'), /white-space: nowrap/, 'il nome dell azienda puo spezzarsi a meta');
     assert.ok(!/nofollow/.test(link), 'il link al sito di casa non deve avere nofollow');
 
     /*
@@ -94,7 +101,8 @@ test("canale: nessun codice di condivisione negli indirizzi", () => {
 
 test("canale: un solo modo di scrivere l'indirizzo, con www e minuscolo", () => {
     const tutti = [pagina, config, video].join('\n').match(/https:\/\/[a-z.]*youtube\.com\/@[A-Za-z]+/g) || [];
-    assert.ok(tutti.length >= 8, 'troppo pochi link al canale: la prova non sta guardando niente');
+    // Dal 1.12.2026 il canale e' linkato meno volte (niente doppioni): bastano sei per guardare davvero
+    assert.ok(tutti.length >= 6, 'troppo pochi link al canale: la prova non sta guardando niente');
     const sbagliati = [...new Set(tutti)].filter((u) => u !== 'https://www.youtube.com/@zerounosolution');
     assert.deepEqual(sbagliati, [], 'indirizzi scritti in un altro modo: ' + sbagliati.join(', '));
 });
@@ -106,40 +114,28 @@ test("canale: «?sub_confirmation=1» solo dove serve a iscriversi", () => {
 
 test("testata: la riga non taglia mai il nome dell'azienda", () => {
     /*
-     * 28.11.2026. Primo tentativo: frase lunga da `sm` (640 px) e
-     * `truncate` sempre. Misurato su browser vero, il paragrafo veniva
-     * tagliato di 340 px a 640, di 212 a 768 e di 20 a 960: fra 640 e
-     * 1000 px il link «ZeroUno Solution» spariva del tutto. A 320 px si
-     * leggeva «ZeroUno S...».
-     *
-     * Perche' non me ne ero accorto: getBoundingClientRect restituisce
-     * il riquadro del link anche quando il genitore ha overflow:hidden
-     * e lo nasconde. Il controllo giusto e' scrollWidth meno clientWidth.
-     *
-     * Due regole che tengono in piedi la correzione:
-     * - la frase lunga si accende solo a `xl` (servono ~985 px);
-     * - `truncate` vale solo da `xl`: sotto, la riga va a capo.
+     * 28.11.2026: con la frase lunga accesa troppo presto il link spariva
+     * fra 640 e 1000 px, e a 320 px si leggeva «ZeroUno S...».
+     * 1.12.2026, foglio scritto a mano: la frase lunga (.zu-firma__lunga)
+     * si accende solo da 1280 px, e la riga non ha niente che tagli.
      */
-    const riga = testata.slice(testata.indexOf('un progetto di') - 1200, testata.indexOf('un progetto di'));
-    assert.match(riga, /class="hidden xl:inline"/, 'la frase lunga si accende troppo presto: sotto gli 985 px taglia il link');
-
-    const inizio = testata.lastIndexOf('<p', testata.indexOf('un progetto di'));
-    const tagP = testata.slice(inizio, testata.indexOf('>', inizio));
-    assert.ok(!/(^|\s)truncate/.test(tagP), 'truncate sempre acceso: sui telefoni stretti taglia il nome invece di andare a capo');
-    assert.match(tagP, /xl:truncate/, 'manca xl:truncate');
+    assert.match(testata, /<span class="zu-firma__lunga">Scacchi contro il computer o in due/, 'la frase lunga non sta nel suo pezzo');
+    assert.match(regola('.zu-firma__lunga'), /display: none/, 'la frase lunga e accesa sempre');
+    const largo = stile.slice(stile.indexOf('@media (min-width: 1280px)'));
+    assert.match(largo.slice(0, 200), /\.zu-firma__lunga \{ display: inline; \}/, 'la frase lunga si accende troppo presto');
+    assert.ok(!/overflow: hidden|text-overflow|white-space: nowrap/.test(regola('.zu-firma')), 'la riga taglia invece di andare a capo');
 });
 
 test("testata: il link si puo' toccare col dito", () => {
     /*
-     * Il testo e' alto 15 px. SC 2.5.8 esenta i link dentro una frase,
-     * ma con `inline-block py-[5px] -my-[5px]` l'area toccabile sale a
-     * circa 27 px senza spostare niente: misurato, il paragrafo resta
-     * alto 16,8 px.
+     * Il testo e' alto 12 px. Con un riempimento verticale di 6 px e un
+     * margine negativo uguale, l'area da toccare sale a circa 28 px senza
+     * spostare niente (WCAG 2.5.8 chiede 24).
      */
-    const link = testata.slice(testata.indexOf('un progetto di')).slice(0, 500);
-    assert.match(link, /inline-block/, 'senza inline-block il riempimento verticale non allarga niente');
-    assert.match(link, /py-\[5px\]/, 'manca il riempimento che allarga il bersaglio');
-    assert.match(link, /-my-\[5px\]/, 'senza il margine negativo la testata si alza');
+    const r = regola('.zu-firma__link');
+    assert.match(r, /display: inline-block/, 'senza inline-block il riempimento verticale non allarga niente');
+    assert.match(r, /padding: 6px 0/, 'manca il riempimento che allarga il bersaglio');
+    assert.match(r, /margin: -6px 0/, 'senza il margine negativo la testata si alza');
 });
 
 test("testata: chi usa un lettore di schermo sa che si apre una scheda nuova", () => {

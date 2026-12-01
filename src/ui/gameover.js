@@ -1,43 +1,40 @@
 /**
  * FINE PARTITA E VIDEO DEL CANALE
  *
- * Riconosce matto, stallo, patta e tempo scaduto, poi apre la
- * finestra di fine partita con un video del canale ZeroUno.
+ * Riconosce matto, stallo, patta e tempo scaduto, poi apre il foglio di
+ * fine partita: la frase grande detta a chi ha giocato («Hai vinto!»,
+ * «Hai perso», «Patta», oppure «Vince il Bianco» in due sullo stesso
+ * schermo: vedi game/esito.js), il perche', «Gioca ancora» e un video del
+ * canale ZeroUno.
  */
 
 import { ZEROUNO_VIDEOS, CHANNELS } from '../data/videos.js';
 import { chess, state } from '../core/state.js';
 import { clearSavedMatch } from '../core/persistence.js';
 import { playChessSound } from '../core/sound.js';
+import { titoloEsito, tonoEsito, MOTIVI } from '../game/esito.js';
+import { apriFoglio, chiudiFoglio } from './fogli.js';
 
 export function checkAndHandleGameOver() {
     if (!chess.game_over()) return false;
 
-    let title = 'Partita Conclusa';
-    let subtitle = 'Risultato Ufficiale';
+    let vincitore = null;
+    let motivo = MOTIVI.patta;
 
     if (chess.in_checkmate()) {
-        const winner = chess.turn() === 'w' ? 'Nero' : 'Bianco';
-        title = `Scacco Matto — Vittoria del ${winner}`;
-        subtitle = 'Vittoria per Scacco Matto';
+        vincitore = chess.turn() === 'w' ? 'b' : 'w';
+        motivo = MOTIVI.matto;
     } else if (chess.in_stalemate()) {
-        title = 'Patta per Stallo';
-        subtitle = 'Nessuna mossa legale disponibile';
+        motivo = MOTIVI.stallo;
     } else if (chess.insufficient_material()) {
-        title = 'Patta per Materiale Insufficiente';
-        subtitle = 'Impossibile dare scacco matto con i pezzi rimasti';
+        motivo = MOTIVI.materiale;
     } else if (chess.in_threefold_repetition()) {
-        title = 'Patta per Ripetizione';
-        subtitle = 'La stessa posizione e\' comparsa tre volte';
+        motivo = MOTIVI.ripetizione;
     } else if (chess.halfMoves >= 100) {
-        title = 'Patta per la Regola delle 50 Mosse';
-        subtitle = '50 mosse senza catture e senza mosse di pedone';
-    } else if (chess.in_draw()) {
-        title = 'Partita Patta';
-        subtitle = 'Equilibrio perfetto sulla scacchiera';
+        motivo = MOTIVI.cinquanta;
     }
 
-    triggerEndOfGame(title, subtitle);
+    concludiPartita({ vincitore, motivo });
     return true;
 }
 
@@ -70,14 +67,25 @@ export function loadZeroUnoVideoInModal(videoObj) {
      */
     if (iframe) iframe.src = `https://www.youtube.com/embed/${videoObj.id}?autoplay=1&mute=1&rel=0&playsinline=1&modestbranding=1`;
     const canale = CHANNELS[videoObj.channel] || CHANNELS.zerouno;
-    const eyebrow = document.getElementById('currentChannelEyebrow');
-    if (eyebrow) eyebrow.textContent = `${canale.nome} • Video di fine partita`;
     const subscribe = document.getElementById('subscribeChannelBtn');
     if (subscribe) subscribe.href = `${canale.url}?sub_confirmation=1`;
     if (directLink) directLink.href = `https://www.youtube.com/watch?v=${videoObj.id}`;
 }
 
-export function triggerEndOfGame(outcomeTitle, outcomeSubtitle = 'Partita Conclusa') {
+/** Chiudendo il foglio il video si ferma, audio compreso. */
+function fermaVideo() {
+    const iframe = document.getElementById('zeroUnoYoutubeIframe');
+    if (iframe) iframe.src = '';
+}
+
+/**
+ * La partita e' finita.
+ *
+ * @param {object} esito
+ * @param {'w'|'b'|null} esito.vincitore  null per la patta
+ * @param {string} esito.motivo            il perche', in parole di chi gioca (MOTIVI)
+ */
+export function concludiPartita({ vincitore = null, motivo = MOTIVI.patta } = {}) {
     // Partita finita: non c'e' piu' niente da riprendere
     clearSavedMatch();
 
@@ -85,17 +93,22 @@ export function triggerEndOfGame(outcomeTitle, outcomeSubtitle = 'Partita Conclu
     if (state.timerInterval) clearInterval(state.timerInterval);
     playChessSound('end');
 
+    const chi = { gameMode: state.gameMode, playerColor: state.playerColor, spectator: state.spectator, vincitore };
+    const titolo = titoloEsito(chi);
+
     const headline = document.getElementById('gameStatusHeadline');
-    headline.textContent = outcomeTitle;
-    headline.dataset.state = 'over';
+    if (headline) {
+        headline.textContent = titolo;
+        headline.dataset.state = 'over';
+    }
 
-    document.getElementById('modalOutcomeTitle').textContent = outcomeTitle;
-    document.getElementById('modalOutcomeSubtitle').textContent = outcomeSubtitle;
+    const titoloEl = document.getElementById('modalOutcomeTitle');
+    titoloEl.textContent = titolo;
+    titoloEl.dataset.esito = tonoEsito(chi);
+    document.getElementById('modalOutcomeSubtitle').textContent = motivo;
 
-    const randomVideo = pickRandomZeroUnoVideo();
-    loadZeroUnoVideoInModal(randomVideo);
-
-    document.getElementById('gameOverModal').classList.remove('hidden');
+    loadZeroUnoVideoInModal(pickRandomZeroUnoVideo());
+    apriFoglio('gameOverModal', { fuoco: 'modalPlayAgainBtn', alChiudere: fermaVideo });
 
     /*
      * La fascia dell'installazione aspetta qui: chi ha appena giocato
@@ -106,8 +119,5 @@ export function triggerEndOfGame(outcomeTitle, outcomeSubtitle = 'Partita Conclu
 }
 
 export function closeGameOverModal() {
-    const modal = document.getElementById('gameOverModal');
-    const iframe = document.getElementById('zeroUnoYoutubeIframe');
-    iframe.src = ''; // Ferma l'audio del video alla chiusura della modale
-    modal.classList.add('hidden');
+    chiudiFoglio('gameOverModal');
 }

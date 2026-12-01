@@ -206,7 +206,7 @@ export function renderBoard() {
  * e' gia' in vista (schermi larghi) non succede niente.
  */
 export function scrollBoardIntoView() {
-    const tavolo = document.querySelector('.zu-table');
+    const tavolo = document.querySelector('.zu-tavolo');
     if (tavolo === null) return;
     if (tavolo.getBoundingClientRect().top >= 0) return;
 

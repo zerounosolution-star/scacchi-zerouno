@@ -1,61 +1,1284 @@
 /* ============================================================================
-   SCACCHI ZEROUNO — SISTEMA VISIVO
-   ----------------------------------------------------------------------------
-   Direzione: "il tavolo e il taccuino".
-   La scacchiera e i due giocatori vivono su un'unica superficie scura (il
-   tavolo): e' l'unico punto focale della pagina. Tutto il resto — modalita',
-   notazione, canale — e' un taccuino tipografico su avorio, senza cornici,
-   separato solo da filetti. Una sola cosa pesa, le altre accompagnano.
+   SCACCHI ZEROUNO — SISTEMA VISIVO (1 dicembre 2026)
 
-   SCALA TIPOGRAFICA (dichiarata, non improvvisata)
-     display   Cormorant 600  34 px (26 su telefono)  lh 1.08
-     titolo    Cormorant 600  26 px (21 su telefono)  lh 1.15
-     sezione   Cormorant 600  19 px                   lh 1.2
-     occhiello Inter 600      11 px  maiuscolo, tracking .16em
-     corpo     Inter 400      14 px                   lh 1.55
-     piccolo   Inter 400      13 px                   lh 1.5
-     micro     Inter 500      12 px                   lh 1.4
-     orologio  JetBrains 500  30 px (24 su telefono)  tabular
-     notazione JetBrains 500  13 px                   lh 1.6
+   Direzione: «il tavolo di sera». Tutto quello che non e' la partita sta
+   al buio, la scacchiera e' l'unica cosa chiara: e' li' che va l'occhio.
+   Si gioca soprattutto dal telefono, sul divano o a un tavolo, spesso di
+   sera: un fondo scuro e caldo non abbaglia e fa risaltare le case.
 
-   PALETTE (hex dichiarati, contrasti misurati in rapporto al fondo)
-     fondo pagina   #FAF7F2    tavolo       #1C1B18   fascia  #2A2825
-     inchiostro     #1C1B18    secondario   #57534E   (7.14:1 su avorio)
-     bronzo testo   #84633B    (5.13:1 su avorio)
-     bronzo accento #C5A667    (7.40:1 su antracite — testo scuro sopra: 8.11:1)
-     avorio su scuro#F2ECE1    (14.65:1)  secondario #D3C5AC (10.13:1)
-     allarme        #A51D1D    (7.04:1 su avorio)
-     conferma       #047857    (5.13:1 su avorio)
+   Richiesta del titolare: «semplifica il sistema, rendilo semplice e
+   intuitivo per tutti; grafica seria e curata nei minimi dettagli».
 
-   GRIGLIA: base 4. Raggi: 4 / 10 / 16 / pieno. Nessun quarto raggio.
+   PALETTE (hex dichiarati; contrasti misurati sul fondo --bg)
+     --bg        #11100E  fondo della pagina
+     --surface   #1C1A17  pannelli e fogli
+     --surface-2 #25221E  bottoni secondari, righe del menu al passaggio
+     --text      #F2ECE1  testo            16.4:1 su --bg
+     --text-2    #B9B0A3  testo secondario  9.0:1 su --bg, 8.1:1 su --surface
+     --text-3    #918A7E  note piccole      5.6:1 su --bg, 5.0:1 su --surface
+     --accent    #C9A86B  bronzo: un'azione principale per schermata
+     --accent-ink #17140F testo sul bronzo   9.0:1
+   TIPOGRAFIA
+     Cormorant Garamond 600 per i titoli (22 / 28 / 40 px),
+     Inter per tutto il resto (13 / 15 / 17 px), JetBrains Mono solo per
+     orologi e notazione (sono misure, non decorazione).
+   GRIGLIA: base 4. Raggi: 8 / 12 / 20. Bersaglio minimo 44 px.
+   MOVIMENTO: uno solo, il foglio che sale. Niente altro si muove da solo.
    ========================================================================= */
 
 :root {
-    /* --- superfici e inchiostri ------------------------------------------ */
-    --paper: #FAF7F2;
-    --paper-2: #F2ECE1;
-    --rule: #E5DCCB;
-    --rule-strong: #D3C5AC;
-    --ink: #1C1B18;
-    --ink-2: #57534E;
-    --ink-on-dark: #F2ECE1;
-    --ink-on-dark-2: #D3C5AC;
-    --table: #1C1B18;
-    --table-band: #2A2825;
-    --table-well: #12110F;
-    --accent: #C5A667;
-    --accent-ink: #84633B;
-    --accent-line: #9E7B4F;
-    --alert: #A51D1D;
-    --ok: #047857;
+    --bg: #11100E;
+    --bg-2: #161411;
+    --surface: #1C1A17;
+    --surface-2: #25221E;
+    --surface-3: #2F2B26;
+    --line: rgba(242, 236, 225, 0.09);
+    --line-2: rgba(242, 236, 225, 0.17);
+    --text: #F2ECE1;
+    --text-2: #B9B0A3;
+    --text-3: #918A7E;
+    --accent: #C9A86B;
+    --accent-2: #DCBD84;
+    --accent-ink: #17140F;
+    --accent-soft: rgba(201, 168, 107, 0.13);
+    --accent-line: rgba(201, 168, 107, 0.55);
+    --danger: #E07A6E;
+    --danger-soft: rgba(224, 122, 110, 0.12);
+    --alert: var(--danger);
+    --ok: #63C08F;
+    --focus: #E8CE96;
+    --whatsapp: #15803D;       /* bianco sopra: 5.02:1 */
+    --whatsapp-2: #137A3E;     /* al passaggio: 5.41:1 */
 
-    /* --- misure ---------------------------------------------------------- */
-    --r-sm: 4px;
-    --r-md: 10px;
-    --r-lg: 16px;
+    --r-sm: 8px;
+    --r-md: 12px;
+    --r-lg: 20px;
     --tap: 44px;
-    --frame: 22px;
+    --frame: 18px;
+    --testata: 60px;
 
+    --ombra-1: 0 1px 2px rgba(0, 0, 0, 0.4), 0 10px 28px -12px rgba(0, 0, 0, 0.55);
+    --ombra-2: 0 2px 8px rgba(0, 0, 0, 0.45), 0 30px 80px -20px rgba(0, 0, 0, 0.7);
+    --esce: cubic-bezier(0.22, 1, 0.36, 1);
+
+    /* Nomi del foglio precedente, ancora usati dalla parte della scacchiera */
+    --ink-2: var(--text-2);
+    --paper-2: var(--surface-3);
+    --rule-strong: var(--line-2);
+    --r-pill: 999px;
+
+    color-scheme: dark;
+}
+
+@media (min-width: 900px) {
+    :root { --testata: 68px; --frame: 22px; }
+}
+
+/* ============================================================================
+   1. BASE
+   ========================================================================= */
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html { -webkit-text-size-adjust: 100%; }
+
+body {
+    margin: 0;
+    min-height: 100vh;
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+    font-size: 15px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    caret-color: var(--accent);
+    -webkit-tap-highlight-color: transparent;
+}
+
+::selection { background: rgba(201, 168, 107, 0.32); color: var(--text); }
+
+h1, h2, h3, p { margin: 0; }
+
+button, input, select { font: inherit; color: inherit; }
+
+button { cursor: pointer; }
+
+a {
+    color: var(--accent-2);
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 3px;
+}
+a:hover { color: var(--text); }
+
+img, svg { display: block; }
+
+.hidden { display: none !important; }
+
+:focus { outline: none; }
+:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+    border-radius: var(--r-sm);
+}
+
+.zu-sr {
+    position: absolute;
+    width: 1px; height: 1px;
+    padding: 0; margin: -1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+    border: 0;
+}
+
+/* Icone: un solo disegno, tratto 1,8, angoli tondi. */
+.zu-ico {
+    width: 20px;
+    height: 20px;
+    flex: none;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+/* ============================================================================
+   2. CONTROLLI
+   ========================================================================= */
+
+.zu-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 48px;
+    padding: 0 20px;
+    border: 1px solid transparent;
+    border-radius: var(--r-md);
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 1.2;
+    text-align: center;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, transform 0.12s ease;
+}
+.zu-btn:active { transform: scale(0.98); }
+.zu-btn .zu-ico { width: 18px; height: 18px; }
+
+.zu-btn--primario { background: var(--accent); color: var(--accent-ink); }
+.zu-btn--primario:hover { background: var(--accent-2); color: var(--accent-ink); }
+
+.zu-btn--secondario { background: var(--surface-2); border-color: var(--line-2); color: var(--text); }
+.zu-btn--secondario:hover { background: var(--surface-3); border-color: var(--accent-line); color: var(--text); }
+
+.zu-btn--quieto {
+    min-height: var(--tap);
+    padding: 0 12px;
+    background: transparent;
+    color: var(--text-2);
+    font-weight: 500;
+}
+.zu-btn--quieto:hover { color: var(--text); background: rgba(242, 236, 225, 0.05); }
+
+.zu-btn--whatsapp { background: var(--whatsapp); color: #FFFFFF; }
+.zu-btn--whatsapp:hover { background: var(--whatsapp-2); color: #FFFFFF; }
+
+.zu-btn--pieno { display: flex; width: 100%; }
+/* WhatsApp quando non e' l'azione principale: il verde del marchio sull'icona (7,98:1) */
+#shareWhatsappLink .zu-ico { color: #25D366; }
+
+/* I tasti della testata: icona, con l'etichetta dove c'e' spazio. */
+.zu-tasto {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-width: var(--tap);
+    height: var(--tap);
+    padding: 0 10px;
+    border: 1px solid var(--line);
+    border-radius: var(--r-md);
+    background: transparent;
+    color: var(--text-2);
+    font-size: 14px;
+    font-weight: 500;
+    transition: color 0.16s ease, border-color 0.16s ease, background-color 0.16s ease;
+}
+.zu-tasto:hover { color: var(--text); border-color: var(--line-2); background: rgba(242, 236, 225, 0.04); }
+.zu-tasto[aria-expanded="true"] { color: var(--text); border-color: var(--accent-line); }
+.zu-tasto__etichetta { display: none; }
+
+.zu-campo {
+    width: 100%;
+    min-height: 48px;
+    padding: 10px 14px;
+    border: 1px solid var(--line-2);
+    border-radius: var(--r-md);
+    background: var(--bg-2);
+    color: var(--text);
+    font-size: 16px; /* sotto i 16 px Safari ingrandisce la pagina al tocco */
+}
+.zu-campo::placeholder { color: var(--text-3); }
+.zu-campo:hover { border-color: rgba(242, 236, 225, 0.26); }
+.zu-campo:focus-visible { border-color: var(--accent); outline-offset: 1px; }
+select.zu-campo {
+    appearance: none;
+    padding-right: 40px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23B9B0A3' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 14px center;
+    background-size: 16px;
+    cursor: pointer;
+}
+select.zu-campo option { background: var(--surface); color: var(--text); }
+
+.zu-etichetta {
+    display: block;
+    margin-bottom: 8px;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--text-2);
+}
+
+/* Spunta con la sua scritta: tutta la riga si tocca. */
+.zu-check {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: var(--tap);
+    font-size: 15px;
+    color: var(--text);
+    cursor: pointer;
+}
+.zu-check input {
+    flex: none;
+    width: 20px;
+    height: 20px;
+    margin: 0;
+    accent-color: var(--accent);
+    cursor: pointer;
+}
+
+/* Scelta a pulsanti (colore dei pezzi): un gruppo di radio vestito da segmenti. */
+.zu-segmenti {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 4px;
+    padding: 4px;
+    margin: 0;
+    border: 1px solid var(--line);
+    border-radius: var(--r-md);
+    background: var(--bg-2);
+}
+.zu-segmenti legend { padding: 0; }
+.zu-segmento { position: relative; }
+.zu-segmento input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+.zu-segmento span {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    border-radius: var(--r-sm);
+    font-size: 15px;
+    font-weight: 500;
+    color: var(--text-2);
+    transition: background-color 0.16s ease, color 0.16s ease;
+}
+.zu-segmento input:checked + span { background: var(--surface-3); color: var(--text); box-shadow: inset 0 0 0 1px var(--line-2); }
+.zu-segmento input:focus-visible + span { outline: 2px solid var(--focus); outline-offset: 1px; }
+
+/* Una riga che si apre: per cio' che serve di rado. */
+.zu-piu > summary {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    min-height: var(--tap);
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--text-2);
+    cursor: pointer;
+    list-style: none;
+}
+.zu-piu > summary::-webkit-details-marker { display: none; }
+.zu-piu > summary::before {
+    content: '';
+    width: 6px;
+    height: 6px;
+    border-right: 1.5px solid currentColor;
+    border-bottom: 1.5px solid currentColor;
+    transform: rotate(-45deg);
+    transition: transform 0.16s ease;
+}
+.zu-piu[open] > summary::before { transform: rotate(45deg); }
+.zu-piu > summary:hover { color: var(--text); }
+
+/* ============================================================================
+   3. TESTATA
+   ========================================================================= */
+
+.zu-testata {
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    background: rgba(17, 16, 14, 0.94);
+    border-bottom: 1px solid var(--line);
+}
+.zu-testata__riga {
+    max-width: 1320px;
+    height: var(--testata);
+    margin: 0 auto;
+    padding: 0 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.zu-marchio { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.zu-marchio__icona { width: 32px; height: 32px; flex: none; border-radius: 8px; }
+.zu-marchio__testo { min-width: 0; }
+.zu-marchio__nome {
+    font-family: 'Cormorant Garamond', Georgia, serif;
+    font-size: 21px;
+    font-weight: 600;
+    line-height: 1.05;
+    letter-spacing: -0.005em;
+    color: var(--text);
+    white-space: nowrap;
+}
+.zu-firma {
+    margin-top: 2px;
+    font-size: 12px;
+    line-height: 1.35;
+    color: var(--text-3);
+}
+.zu-firma__lunga { display: none; }
+/* Il nome dell'azienda e' un link: sottolineato sempre, perche' sul
+   telefono il passaggio del mouse non esiste. Bersaglio alto 28 px senza
+   spostare la riga (WCAG 2.5.8 chiede 24). */
+.zu-firma__link {
+    display: inline-block;
+    padding: 6px 0;
+    margin: -6px 0;
+    color: var(--text-2);
+    white-space: nowrap;
+    text-decoration: underline;
+    text-decoration-color: var(--accent-line);
+}
+.zu-firma__link:hover { color: var(--text); text-decoration-color: var(--accent); }
+
+.zu-strumenti { display: flex; align-items: center; gap: 6px; flex: none; }
+
+/* Il tasto «Menu» c'e' solo durante la partita. */
+body[data-vista="menu"] .zu-solo-partita { display: none !important; }
+
+/* Impostazioni: la finestrella sotto l'ingranaggio */
+.zu-impostazioni { position: relative; }
+.zu-pop {
+    position: absolute;
+    right: 0;
+    top: calc(100% + 8px);
+    z-index: 40;
+    width: min(300px, calc(100vw - 24px));
+    padding: 8px;
+    background: var(--surface);
+    border: 1px solid var(--line-2);
+    border-radius: var(--r-md);
+    box-shadow: var(--ombra-2);
+}
+.zu-pop__campo { padding: 8px 8px 10px; }
+/* Il filetto che separa i comandi di tutti i giorni da quelli che si scelgono una volta */
+.zu-pop__nota { margin: -4px 0 8px; font-size: 12px; line-height: 1.4; color: var(--text-3); }
+.zu-pop-riga--stacco { border-top: 1px solid var(--line); margin-top: 6px; padding-top: 14px; }
+.zu-pop-voce {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    min-height: var(--tap);
+    padding: 0 10px;
+    border: 0;
+    border-radius: var(--r-sm);
+    background: transparent;
+    color: var(--text);
+    font-size: 14px;
+    text-align: left;
+}
+.zu-pop-voce:hover { background: var(--surface-2); }
+.zu-pop-voce .zu-ico { color: var(--text-2); }
+
+/* ============================================================================
+   4. IMPAGINAZIONE: il tavolo e il pannello
+   ========================================================================= */
+
+.zu-app {
+    flex: 1;
+    width: 100%;
+    max-width: 1320px;
+    margin: 0 auto;
+    padding: 8px 8px 24px;
+}
+
+.zu-tavolo { width: 100%; margin: 0 auto; }
+
+/* I due posti al tavolo, sopra e sotto la scacchiera */
+.zu-posto {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 56px;
+    padding: 6px 4px;
+}
+.zu-posto__chi { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.zu-posto__nomi { min-width: 0; }
+.zu-posto__riga { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.zu-posto__nome {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.zu-posto__extra { display: flex; align-items: center; gap: 8px; min-height: 18px; margin-top: 2px; }
+
+#topPlayerAvatar, #bottomPlayerAvatar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    width: 34px;
+    height: 34px;
+    border-radius: 9px;
+    font-family: 'Cormorant Garamond', Georgia, serif;
+    font-size: 17px;
+    font-weight: 700;
+}
+#topPlayerAvatar[data-color="w"], #bottomPlayerAvatar[data-color="w"] { background: #EFE9DF; color: #1C1A17; }
+#topPlayerAvatar[data-color="b"], #bottomPlayerAvatar[data-color="b"] { background: #0B0A09; color: var(--text); box-shadow: inset 0 0 0 1px var(--line-2); }
+
+#topPlayerBadge, #bottomPlayerBadge { font-size: 13px; color: var(--text-3); }
+#topCapturedPieces, #bottomCapturedPieces { display: flex; align-items: center; }
+#topCapturedPieces span, #bottomCapturedPieces span { display: inline-block; width: 16px; height: 16px; margin-right: -3px; }
+#topMaterialDiff, #bottomMaterialDiff { font-size: 12px; font-weight: 600; color: var(--text-2); }
+
+#topTimerBox, #bottomTimerBox {
+    flex: none;
+    min-width: 92px;
+    padding: 6px 12px;
+    border-radius: var(--r-sm);
+    background: var(--surface);
+    border: 1px solid var(--line);
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
+    font-variant-numeric: tabular-nums;
+    font-size: 22px;
+    font-weight: 500;
+    line-height: 1.2;
+    text-align: center;
+    color: var(--text-3);
+    transition: background-color 0.2s ease, color 0.2s ease;
+}
+#topTimerBox[data-active="1"], #bottomTimerBox[data-active="1"] { background: var(--text); color: var(--accent-ink); border-color: var(--text); }
+#topTimerBox[data-low="1"][data-active="1"], #bottomTimerBox[data-low="1"][data-active="1"] { background: var(--danger); border-color: var(--danger); color: #1B0B09; }
+
+.zu-name-edit {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    flex: none;
+    border: 0;
+    border-radius: var(--r-sm);
+    background: transparent;
+    color: var(--text-3);
+}
+.zu-name-edit:hover { color: var(--text); background: var(--surface-2); }
+.zu-name-input {
+    width: 160px;
+    min-height: 32px;
+    padding: 4px 8px;
+    border: 1px solid var(--accent);
+    border-radius: var(--r-sm);
+    background: var(--bg-2);
+    color: var(--text);
+    font-size: 15px;
+}
+
+/* Nel menu i posti non servono: la scacchiera aspetta e basta. */
+body[data-vista="menu"] .zu-posto,
+body[data-vista="menu"] .zu-partita { display: none; }
+body[data-vista="partita"] .zu-menu { display: none; }
+
+/* ============================================================================
+   5. IL MENU: tre strade, scritte grandi
+   ========================================================================= */
+
+.zu-menu {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--r-lg);
+    box-shadow: var(--ombra-1);
+}
+.zu-menu__pagina { padding: 20px 16px 16px; }
+.zu-menu__pagina[hidden] { display: none; }
+
+.zu-titolo {
+    font-family: 'Cormorant Garamond', Georgia, serif;
+    font-size: 28px;
+    font-weight: 600;
+    line-height: 1.1;
+    letter-spacing: -0.01em;
+    color: var(--text);
+}
+.zu-titolo:focus-visible { outline: none; }
+.zu-sottotitolo { margin-top: 4px; font-size: 14px; color: var(--text-2); }
+
+.zu-menu__testa { display: flex; align-items: center; gap: 4px; margin: -6px 0 16px -8px; }
+.zu-indietro {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: var(--tap);
+    height: var(--tap);
+    flex: none;
+    border: 0;
+    border-radius: var(--r-md);
+    background: transparent;
+    color: var(--text-2);
+}
+.zu-indietro:hover { color: var(--text); background: var(--surface-2); }
+
+.zu-scelte { display: flex; flex-direction: column; gap: 8px; margin-top: 16px; }
+
+/* Una scelta del menu: icona, cosa si fa, perche', freccia. */
+.zu-scelta {
+    display: grid;
+    grid-template-columns: 44px minmax(0, 1fr) 20px;
+    align-items: center;
+    gap: 14px;
+    width: 100%;
+    min-height: 72px;
+    padding: 12px 14px;
+    border: 1px solid var(--line);
+    border-radius: var(--r-md);
+    background: var(--bg-2);
+    color: var(--text);
+    text-align: left;
+    transition: background-color 0.16s ease, border-color 0.16s ease, transform 0.12s ease;
+}
+.zu-scelta:hover { background: var(--surface-2); border-color: var(--line-2); }
+.zu-scelta:active { transform: scale(0.99); }
+.zu-scelta__icona {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+    background: var(--accent-soft);
+    color: var(--accent);
+}
+.zu-scelta__icona .zu-ico { width: 22px; height: 22px; }
+.zu-scelta__testo { min-width: 0; }
+.zu-scelta__nome { display: block; font-size: 17px; font-weight: 600; line-height: 1.25; }
+.zu-scelta__perche { display: block; margin-top: 2px; font-size: 14px; line-height: 1.35; color: var(--text-2); }
+.zu-scelta__freccia { color: var(--text-3); }
+.zu-scelta--riprendi { border-color: var(--accent-line); background: var(--accent-soft); }
+.zu-scelta--riprendi .zu-scelta__icona { background: var(--accent); color: var(--accent-ink); }
+
+/* Lo stato della rete vive dentro la scelta «Online»: un pallino sull'icona del mondo */
+.zu-scelta__icona--rete { position: relative; }
+.zu-scelta__icona--rete .zu-net-dot { position: absolute; top: 6px; right: 6px; width: 9px; height: 9px; box-shadow: 0 0 0 2px var(--bg-2); }
+.zu-net-dot {
+    display: inline-block;
+    width: 7px;
+    height: 7px;
+    flex: none;
+    border-radius: 50%;
+    background: var(--text-3);
+}
+.zu-net-dot[data-mode="online"] { background: var(--ok); }
+.zu-net-dot[data-mode="errore"] { background: var(--alert); }
+
+.zu-gruppo { margin-top: 18px; }
+.zu-gruppo:first-of-type { margin-top: 0; }
+.zu-gruppo__titolo { margin: 22px 0 10px; font-size: 13px; font-weight: 500; color: var(--text-2); }
+
+/* I tre livelli: ognuno avvia la partita */
+.zu-livelli { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.zu-livello {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    min-height: 88px;
+    padding: 12px 6px;
+    /* Dall'alto: i tre titoli stanno alla stessa altezza anche se una descrizione va a capo */
+    justify-content: flex-start;
+    border: 1px solid var(--line-2);
+    border-radius: var(--r-md);
+    background: var(--surface-2);
+    color: var(--text);
+    text-align: center;
+    transition: background-color 0.16s ease, border-color 0.16s ease, transform 0.12s ease;
+}
+.zu-livello:hover { border-color: var(--accent); background: var(--surface-3); }
+.zu-livello:active { transform: scale(0.98); }
+.zu-livello strong { font-size: 16px; font-weight: 600; }
+.zu-livello span { font-size: 13px; line-height: 1.3; color: var(--text-2); }
+.zu-livello__pallini { display: flex; gap: 3px; margin-bottom: 4px; }
+.zu-livello__pallini i { width: 6px; height: 6px; border-radius: 50%; background: var(--line-2); }
+.zu-livello__pallini i.on { background: var(--accent); }
+
+.zu-codice { display: flex; gap: 8px; margin-top: 8px; }
+.zu-codice .zu-campo { font-family: 'JetBrains Mono', ui-monospace, monospace; text-transform: uppercase; letter-spacing: 0.08em; }
+
+/* ============================================================================
+   6. LA PARTITA: stato, comandi, mosse
+   ========================================================================= */
+
+.zu-partita { padding: 4px 4px 0; }
+
+.zu-stato { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 10px; padding: 8px 4px 4px; }
+#turnIndicatorDot {
+    width: 9px;
+    height: 9px;
+    flex: none;
+    margin-top: 9px;
+    border-radius: 50%;
+    background: var(--text-3);
+}
+#turnIndicatorDot[data-state="you"] { background: var(--ok); }
+#turnIndicatorDot[data-state="waiting"] { background: var(--accent); animation: zu-pulsa 1.6s ease-in-out infinite; }
+#turnIndicatorDot[data-state="review"] { background: var(--focus); }
+@keyframes zu-pulsa { 50% { opacity: 0.35; } }
+
+.zu-stato__testi { flex: 1; min-width: 0; }
+#gameStatusHeadline {
+    font-family: 'Cormorant Garamond', Georgia, serif;
+    font-size: 24px;
+    font-weight: 600;
+    line-height: 1.15;
+    color: var(--text);
+}
+#gameStatusHeadline[data-state="check"] { color: var(--danger); }
+#gameStatusHeadline[data-state="over"] { color: var(--accent-2); }
+#mouseInstructionBanner { margin-top: 2px; font-size: 15px; color: var(--text-2); }
+#selectedSquareIndicator { font-size: 12px; color: var(--text-3); }
+/* Sul telefono la modalita' la dice gia' la fascia dell'avversario */
+#gameModePill {
+    display: none;
+    flex: none;
+    margin-top: 4px;
+    padding: 4px 10px;
+    border: 1px solid var(--line-2);
+    border-radius: var(--r-pill);
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--text-2);
+    white-space: nowrap;
+}
+
+/* I comandi: solo quelli che servono in quella partita (ui/comandi.js) */
+.zu-comandi { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 0 4px; }
+.zu-comandi__persona { display: contents; }
+.zu-comando {
+    display: inline-flex;
+    flex: 1 1 0;
+    min-width: 96px;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    min-height: 60px;
+    padding: 8px 6px;
+    border: 1px solid var(--line);
+    border-radius: var(--r-md);
+    background: var(--surface);
+    color: var(--text-2);
+    font-size: 13px;
+    font-weight: 500;
+    transition: color 0.16s ease, background-color 0.16s ease, border-color 0.16s ease;
+}
+.zu-comando:hover { color: var(--text); background: var(--surface-2); border-color: var(--line-2); }
+.zu-comando--attenzione:hover { color: var(--danger); border-color: rgba(224, 122, 110, 0.45); background: var(--danger-soft); }
+
+/* La mossa scritta: solo dove c'e' una tastiera */
+.zu-mossa-scritta { display: none; margin-top: 12px; }
+.zu-move-input {
+    width: 100%;
+    min-height: var(--tap);
+    padding: 8px 12px;
+    border: 1px solid var(--line-2);
+    border-radius: var(--r-md);
+    background: var(--bg-2);
+    color: var(--text);
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
+    font-size: 14px;
+}
+.zu-move-input::placeholder { color: var(--text-3); }
+
+/* Le mosse: sul telefono si aprono a richiesta */
+.zu-mosse {
+    margin-top: 12px;
+    border: 1px solid var(--line);
+    border-radius: var(--r-md);
+    background: var(--surface);
+}
+.zu-mosse > summary {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 48px;
+    padding: 0 14px;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--text);
+    cursor: pointer;
+    list-style: none;
+}
+.zu-mosse > summary::-webkit-details-marker { display: none; }
+.zu-mosse > summary::after {
+    content: '';
+    margin-left: auto;
+    width: 7px;
+    height: 7px;
+    border-right: 1.5px solid var(--text-2);
+    border-bottom: 1.5px solid var(--text-2);
+    transform: rotate(45deg);
+    transition: transform 0.16s ease;
+}
+.zu-mosse[open] > summary::after { transform: rotate(-135deg); }
+#moveCounterBadge {
+    padding: 2px 8px;
+    border-radius: var(--r-pill);
+    background: var(--surface-2);
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
+    font-size: 12px;
+    font-weight: 400;
+    color: var(--text-2);
+}
+.zu-mosse__corpo { padding: 0 8px 8px; }
+.zu-mosse__barra { display: flex; justify-content: flex-end; gap: 4px; padding: 0 4px 6px; }
+#moveHistoryContainer { max-height: 220px; overflow-y: auto; }
+#moveHistoryEmpty {
+    padding: 20px 12px;
+    font-size: 13px;
+    text-align: center;
+    color: var(--text-3);
+}
+#moveHistoryTable { width: 100%; border-collapse: collapse; }
+#moveHistoryTable thead th {
+    padding: 4px 8px 6px;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    text-align: left;
+    color: var(--text-3);
+}
+#moveHistoryTable thead th:first-child { width: 40px; }
+#moveHistoryBody tr { border-top: 1px solid var(--line); }
+.zu-move-number {
+    padding: 2px 8px;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
+    font-size: 12px;
+    color: var(--text-3);
+}
+.zu-move-cell { padding: 2px 4px; }
+.zu-move {
+    width: 100%;
+    min-height: 34px;
+    padding: 4px 8px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
+    font-size: 14px;
+    text-align: left;
+    color: var(--text);
+}
+.zu-move:hover { background: var(--surface-2); }
+.zu-move.is-last { background: var(--accent-soft); color: var(--accent-2); }
+.zu-move.is-reviewing { background: var(--accent); color: var(--accent-ink); }
+
+/* ============================================================================
+   7. SOPRA LA SCACCHIERA: attesa dell'amico e ricerca nel mondo
+   ========================================================================= */
+
+.zu-attesa {
+    position: absolute;
+    inset: 0;
+    z-index: 20;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    padding: 20px;
+    border-radius: 12px;
+    background: rgba(13, 12, 10, 0.95);
+    text-align: center;
+}
+.zu-attesa__giro {
+    width: 36px;
+    height: 36px;
+    border: 2px solid var(--accent);
+    border-top-color: transparent;
+    border-radius: 50%;
+    animation: zu-gira 1s linear infinite;
+}
+@keyframes zu-gira { to { transform: rotate(360deg); } }
+.zu-attesa__titolo {
+    font-family: 'Cormorant Garamond', Georgia, serif;
+    font-size: 28px;
+    font-weight: 600;
+    line-height: 1.1;
+    color: var(--text);
+}
+.zu-attesa__testo { max-width: 30ch; font-size: 14px; color: var(--text-2); }
+.zu-attesa__azioni { display: flex; flex-direction: column; gap: 8px; width: min(100%, 280px); }
+.zu-attesa__codice { font-size: 13px; color: var(--text-3); }
+#waitingRoomCodeDisplay {
+    margin-left: 6px;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
+    font-size: 15px;
+    letter-spacing: 0.14em;
+    color: var(--accent-2);
+}
+.zu-attesa__tempo { font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 14px; color: var(--text-3); }
+/* Nell'invito c'e' una cosa sola da fare, e dopo trenta secondi di ricerca
+   ci sono due scelte: il giro che aspetta non serve, e ruberebbe spazio */
+.zu-attesa[data-modo="invito"] .zu-attesa__giro,
+.zu-attesa[data-scaduta="1"] .zu-attesa__giro { display: none; }
+.zu-attesa { overflow-y: auto; gap: 10px; }
+
+/* Mentre si aspetta, sotto la scacchiera non c'e' niente da fare */
+body[data-attesa] .zu-comandi,
+body[data-attesa] .zu-mosse,
+body[data-attesa] .zu-mossa-scritta,
+body[data-attesa] #mouseInstructionBanner,
+body[data-attesa] #turnIndicatorDot { display: none; }
+@media (max-width: 899.98px) {
+    /* Sul telefono il riquadro sulla scacchiera dice gia' tutto */
+    body[data-attesa] .zu-stato { display: none; }
+}
+
+.zu-attesa[data-modo="invito"] .zu-solo-cerca,
+.zu-attesa[data-modo="cerca"] .zu-solo-invito { display: none !important; }
+
+/* ============================================================================
+   8. I FOGLI: sostegno, condivisione, fine partita
+   Sul telefono salgono dal basso, sul computer stanno al centro.
+   ========================================================================= */
+
+.zu-velo {
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    background: rgba(8, 7, 6, 0.72);
+    animation: zu-velo-entra 0.2s ease both;
+}
+@keyframes zu-velo-entra { from { opacity: 0; } }
+
+.zu-foglio {
+    position: relative;
+    width: 100%;
+    max-width: 520px;
+    max-height: 92vh;
+    max-height: 92dvh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 24px 20px calc(20px + env(safe-area-inset-bottom));
+    background: var(--surface);
+    border: 1px solid var(--line-2);
+    border-bottom: 0;
+    border-radius: 22px 22px 0 0;
+    box-shadow: var(--ombra-2);
+    animation: zu-foglio-sale 0.32s var(--esce) both;
+}
+@keyframes zu-foglio-sale { from { transform: translateY(24px); opacity: 0; } }
+
+.zu-foglio__chiudi {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: var(--tap);
+    height: var(--tap);
+    border: 0;
+    border-radius: var(--r-md);
+    background: transparent;
+    color: var(--text-3);
+}
+.zu-foglio__chiudi:hover { color: var(--text); background: var(--surface-2); }
+
+.zu-foglio__titolo {
+    padding-right: 40px;
+    font-family: 'Cormorant Garamond', Georgia, serif;
+    font-size: 30px;
+    font-weight: 600;
+    line-height: 1.1;
+    letter-spacing: -0.01em;
+    color: var(--text);
+}
+.zu-foglio__testo { margin-top: 10px; font-size: 15px; line-height: 1.55; color: var(--text-2); max-width: 46ch; }
+.zu-foglio__azioni { display: flex; flex-direction: column; gap: 8px; margin-top: 22px; }
+.zu-foglio__nota { margin-top: 12px; font-size: 13px; color: var(--text-3); }
+
+/* Il sostegno: i quattro social, ognuno col suo colore */
+.zu-social-griglia { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 20px; }
+.zu-social {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 64px;
+    padding: 10px 12px;
+    border: 1px solid var(--line);
+    border-radius: var(--r-md);
+    background: var(--bg-2);
+    color: var(--text);
+    text-decoration: none;
+    transition: border-color 0.16s ease, background-color 0.16s ease, transform 0.12s ease;
+}
+.zu-social:hover { border-color: var(--line-2); background: var(--surface-2); color: var(--text); }
+.zu-social:active { transform: scale(0.98); }
+.zu-social__marchio {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    flex: none;
+    border-radius: 11px;
+    color: #FFFFFF;
+}
+.zu-social__marchio svg { width: 22px; height: 22px; fill: currentColor; }
+.zu-social__testi { min-width: 0; }
+.zu-social__nome { display: block; font-size: 15px; font-weight: 600; line-height: 1.2; }
+.zu-social__chi { display: block; font-size: 13px; color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.zu-social__fatto { display: none; margin-left: auto; color: var(--ok); }
+.zu-social[data-visitato="1"] .zu-social__fatto { display: block; }
+
+.zu-social--instagram .zu-social__marchio { background: radial-gradient(circle at 30% 107%, #FDF497 0%, #FD5949 45%, #D6249F 60%, #285AEB 90%); }
+.zu-social--facebook .zu-social__marchio { background: #0866FF; }
+.zu-social--youtube .zu-social__marchio { background: #FF0033; }
+.zu-social--tiktok .zu-social__marchio { background: #010101; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14), -2px -2px 0 -1px rgba(37, 244, 238, 0.85), 2px 2px 0 -1px rgba(254, 44, 85, 0.85); }
+
+/* Fine partita */
+.zu-esito { text-align: left; }
+#modalOutcomeTitle {
+    font-family: 'Cormorant Garamond', Georgia, serif;
+    font-size: 40px;
+    font-weight: 600;
+    line-height: 1.05;
+    letter-spacing: -0.015em;
+    color: var(--text);
+}
+#modalOutcomeTitle[data-esito="vinto"] { color: var(--accent-2); }
+#modalOutcomeSubtitle { margin-top: 6px; font-size: 15px; color: var(--text-2); }
+
+.zu-video { margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--line); }
+.zu-video__testa { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+.zu-video__titolo { font-size: 14px; font-weight: 600; color: var(--text); }
+.zu-video__schermo { position: relative; width: 100%; aspect-ratio: 16 / 9; overflow: hidden; border-radius: var(--r-md); background: #000; border: 1px solid var(--line); }
+.zu-video__schermo iframe { width: 100%; height: 100%; border: 0; }
+.zu-video__piede { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 8px; }
+#directVideoYoutubeLink { min-width: 0; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: 13px; line-height: 1.4; color: var(--text-2); }
+
+/* Condividi */
+.zu-link-pronto {
+    margin-top: 16px;
+    padding: 12px 14px;
+    border: 1px solid var(--line);
+    border-radius: var(--r-md);
+    background: var(--bg-2);
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
+    font-size: 13px;
+    color: var(--text-2);
+    overflow-wrap: anywhere;
+}
+
+/* ============================================================================
+   9. FASCIA DELL'INSTALLAZIONE, NOTIFICHE, PIEDE
+   ========================================================================= */
+
+.zu-installa {
+    max-width: 1320px;
+    margin: 8px auto 0;
+    padding: 0 8px;
+}
+.zu-installa__riga {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 12px;
+    border: 1px solid var(--accent-line);
+    border-radius: var(--r-md);
+    background: var(--accent-soft);
+}
+.zu-installa__icona { width: 40px; height: 40px; flex: none; border-radius: 10px; }
+#installText { flex: 1; min-width: 0; max-width: 60ch; font-size: 14px; color: var(--text); }
+.zu-installa__azioni { display: flex; gap: 6px; flex: none; }
+
+#toastContainer {
+    position: fixed;
+    left: 12px;
+    right: 12px;
+    bottom: calc(16px + env(safe-area-inset-bottom));
+    z-index: 60;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    pointer-events: none;
+}
+.zu-toast {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    max-width: 420px;
+    padding: 12px 16px;
+    border: 1px solid var(--line-2);
+    border-radius: var(--r-md);
+    background: #2A2621;
+    color: var(--text);
+    font-size: 14px;
+    box-shadow: var(--ombra-2);
+    transition: opacity 0.3s ease, transform 0.3s ease;
+}
+.zu-toast[data-tone="gold"] { border-color: var(--accent-line); }
+.zu-toast-dot { width: 7px; height: 7px; flex: none; border-radius: 50%; background: var(--accent); }
+
+.zu-update-banner {
+    position: fixed;
+    left: 12px;
+    right: 12px;
+    bottom: calc(16px + env(safe-area-inset-bottom));
+    z-index: 70;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    max-width: 460px;
+    margin: 0 auto;
+    padding: 10px 10px 10px 16px;
+    border: 1px solid var(--accent-line);
+    border-radius: var(--r-md);
+    background: var(--surface);
+    color: var(--text);
+    font-size: 14px;
+    box-shadow: var(--ombra-2);
+}
+.zu-update-banner .zu-btn { min-height: 40px; padding: 0 14px; }
+
+.zu-piede {
+    border-top: 1px solid var(--line);
+    padding: 24px 16px calc(24px + env(safe-area-inset-bottom));
+}
+.zu-piede__riga {
+    max-width: 1320px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+    text-align: center;
+}
+.zu-piede__social { display: flex; align-items: center; gap: 6px; }
+.zu-piede__seguici { margin-right: 6px; font-size: 13px; font-weight: 500; color: var(--text-2); }
+.zu-piede__social a {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: var(--tap);
+    height: var(--tap);
+    border-radius: var(--r-md);
+    color: var(--text-2);
+}
+.zu-piede__social a:hover { color: var(--text); background: var(--surface-2); }
+.zu-piede__social svg { width: 20px; height: 20px; fill: currentColor; }
+.zu-piede__crediti { max-width: 70ch; font-size: 12px; line-height: 1.6; color: var(--text-3); }
+.zu-piede__crediti a { color: var(--text-2); }
+
+/* Barre di scorrimento nei colori del tavolo */
+* { scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; }
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--line-2); border-radius: 999px; }
+::-webkit-scrollbar-thumb:hover { background: var(--accent-line); }
+
+/* ============================================================================
+   10. TELEFONO: il menu e' un foglio che sale sopra la scacchiera
+   ========================================================================= */
+
+@media (max-width: 899.98px) {
+    body[data-vista="menu"] .zu-app { padding-bottom: 0; }
+
+    body[data-vista="menu"] .zu-menu {
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        z-index: 25;
+        max-height: calc(100dvh - var(--testata) - 96px);
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        border-radius: 22px 22px 0 0;
+        border-bottom: 0;
+        padding-bottom: env(safe-area-inset-bottom);
+        box-shadow: 0 -24px 48px -12px rgba(0, 0, 0, 0.75);
+        animation: zu-foglio-sale 0.36s var(--esce) both;
+    }
+    /* La maniglia: dice «questo e' un foglio», senza parole */
+    body[data-vista="menu"] .zu-menu::before {
+        content: '';
+        display: block;
+        width: 40px;
+        height: 4px;
+        margin: 10px auto 0;
+        border-radius: 999px;
+        background: var(--line-2);
+    }
+    body[data-vista="menu"] .zu-menu__pagina { padding-top: 14px; }
+    body[data-vista="menu"] .zu-piede { display: none; }
+}
+
+/* Durante la partita in alto ci sono tre tasti: l'icona del marchio lascia
+   il posto al nome, che cosi' non va a capo */
+@media (max-width: 429.98px) {
+    body[data-vista="partita"] .zu-marchio__icona { display: none; }
+}
+
+/* «Condividi» scritto, non solo un'icona: e' la porta che non si trovava.
+   Al suo posto sparisce l'icona del marchio, in tutte e due le vedute, cosi'
+   il nome non salta passando dal menu alla partita. Sotto i 360 px non c'e'
+   spazio: resta l'icona. (master-designer, 1.12.2026: provato a 360 e 375) */
+@media (min-width: 360px) and (max-width: 559.98px) {
+    .zu-marchio__icona { display: none; }
+    #shareAppBtn { padding: 0 12px; color: var(--text); border-color: var(--line-2); }
+    #shareAppBtn .zu-ico { display: none; }
+    #shareAppBtn .zu-tasto__etichetta { display: inline; }
+}
+
+/* In partita c'e' anche il tasto del menu: sotto i 412 px, con «Condividi»
+   scritto, «ZeroUno Solution» andava a capo e il titolo saliva di 8 px
+   (misurato a 360, 375 e 393; a 412 sta su una riga). Li' «Condividi» torna
+   icona: resta scritto nel menu, dove si decide di invitare. */
+@media (max-width: 411.98px) {
+    body[data-vista="partita"] #shareAppBtn { padding: 0; }
+    body[data-vista="partita"] #shareAppBtn .zu-ico { display: block; }
+    body[data-vista="partita"] #shareAppBtn .zu-tasto__etichetta { display: none; }
+}
+
+@media (max-width: 359.98px) {
+    .zu-marchio__icona { display: none; }
+    .zu-comando { min-width: 0; font-size: 12px; }
+    #topTimerBox, #bottomTimerBox { min-width: 80px; font-size: 19px; }
+}
+
+/* ============================================================================
+   11. COMPUTER: scacchiera a sinistra, pannello a destra
+   ========================================================================= */
+
+@media (min-width: 560px) {
+    .zu-tasto__etichetta { display: inline; }
+    .zu-tasto { padding: 0 14px; }
+}
+
+@media (min-width: 900px) {
+    .zu-testata__riga { padding: 0 24px; }
+    .zu-marchio__nome { font-size: 24px; }
+
+    .zu-app {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 380px;
+        align-items: start;
+        gap: 32px;
+        padding: 24px 24px 40px;
+    }
+    .zu-tavolo {
+        /* La scacchiera prende l'altezza che c'e', senza far scorrere la pagina */
+        max-width: min(100%, calc(100vh - var(--testata) - 168px));
+        max-width: min(100%, calc(100dvh - var(--testata) - 168px));
+        min-width: 420px;
+        justify-self: center;
+    }
+    body[data-vista="menu"] .zu-tavolo { max-width: min(100%, calc(100dvh - var(--testata) - 64px)); }
+
+    .zu-menu, .zu-partita { position: sticky; top: calc(var(--testata) + 24px); }
+    .zu-menu__pagina { padding: 28px 24px 24px; }
+    .zu-titolo { font-size: 32px; }
+
+    .zu-partita {
+        padding: 20px;
+        border: 1px solid var(--line);
+        border-radius: var(--r-lg);
+        background: var(--surface);
+    }
+    .zu-stato { padding: 0; }
+    #gameStatusHeadline { font-size: 28px; }
+    /* Sotto il titolo, non accanto: il titolo resta su una riga */
+    .zu-stato__testi { flex-basis: calc(100% - 19px); }
+    #gameModePill { display: inline-block; order: 4; margin: 0 0 0 19px; }
+    .zu-comando { background: var(--bg-2); }
+    .zu-mossa-scritta { display: block; }
+    .zu-mosse { background: var(--bg-2); }
+    #moveHistoryContainer { max-height: min(40vh, 360px); }
+
+    .zu-velo { align-items: center; padding: 24px; }
+    .zu-foglio {
+        border-bottom: 1px solid var(--line-2);
+        border-radius: 22px;
+        padding: 32px 32px 28px;
+    }
+    .zu-foglio__azioni { flex-direction: row; flex-wrap: wrap; }
+    .zu-foglio__azioni .zu-btn { flex: 1 1 auto; }
+
+    #toastContainer { left: auto; right: 24px; bottom: 24px; align-items: flex-end; }
+    .zu-update-banner { left: auto; right: 24px; bottom: 24px; }
+
+    .zu-piede__riga { flex-direction: row; justify-content: space-between; text-align: left; }
+}
+
+@media (min-width: 1280px) {
+    .zu-firma__lunga { display: inline; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+    }
+}
+
+/* La scacchiera fa da cornice ai riquadri che le stanno sopra */
+.chess-board-container { position: relative; }
+
+/* ============================================================================
+   12. LA SCACCHIERA
+   Dal foglio precedente, tale e quale: case, temi, marcatori delle mosse,
+   coordinate, trascinamento e promozione erano gia' misurati (contrasti
+   annotati accanto ai colori). Cambia solo il contorno qui sopra.
+   ========================================================================= */
+
+:root {
     /* --- scacchiera: tema Avorio & Noce ---------------------------------- */
     --sq-light: #EFE9DF;
     --sq-dark: #B59A72;
@@ -98,521 +1321,6 @@
     --check-on-light: #A51D1D;
     --check-on-dark: #4A1010;
 }
-
-/* ============================================================================
-   1. BASE
-   ========================================================================= */
-
-* { -webkit-tap-highlight-color: transparent; }
-
-body {
-    background-color: var(--paper);
-    color: var(--ink);
-    font-family: 'Inter', system-ui, sans-serif;
-    font-size: 14px;
-    line-height: 1.55;
-    -webkit-font-smoothing: antialiased;
-}
-
-/* Stato di focus da tastiera: unico per tutta l'applicazione, visibile anche
-   sui controlli che il JavaScript crea a runtime (lobby, promozione, toast). */
-:focus { outline: none; }
-:focus-visible {
-    outline: 2px solid var(--accent-line);
-    outline-offset: 2px;
-    border-radius: var(--r-sm);
-}
-.zu-table :focus-visible,
-#gameOverModal :focus-visible,
-#matchmakingOverlay :focus-visible {
-    outline-color: var(--accent);
-}
-
-.zu-sr {
-    position: absolute;
-    width: 1px; height: 1px;
-    padding: 0; margin: -1px;
-    overflow: hidden;
-    clip: rect(0 0 0 0);
-    white-space: nowrap;
-    border: 0;
-}
-
-/* Area di tocco portata a 44x44 senza ingrandire il disegno: i controlli
-   compatti restano alti 36 px (densita' da desktop) ma il bersaglio cliccabile
-   arriva comunque a 44x44, come chiede WCAG 2.2 SC 2.5.5 (AAA).
-   Fonte: https://www.w3.org/WAI/WCAG22/Understanding/target-size-enhanced.html */
-.zu-hit,
-.zu-btn--sm,
-#openRoomsList > div button,
-#promotionChoices button { position: relative; }
-
-.zu-hit::after,
-.zu-btn--sm::after,
-#openRoomsList > div button::after {
-    content: '';
-    position: absolute;
-    top: 50%; left: 50%;
-    width: max(100%, var(--tap));
-    height: max(100%, var(--tap));
-    transform: translate(-50%, -50%);
-}
-
-/* ============================================================================
-   2. TIPOGRAFIA
-   ========================================================================= */
-
-.zu-eyebrow {
-    font-family: 'Inter', sans-serif;
-    font-size: 11px;
-    font-weight: 600;
-    line-height: 1.3;
-    letter-spacing: 0.16em;
-    text-transform: uppercase;
-    color: var(--accent-ink);
-}
-.zu-table .zu-eyebrow,
-#gameOverModal .zu-eyebrow { color: var(--accent); }
-
-.zu-display {
-    font-family: 'Cormorant Garamond', Georgia, serif;
-    font-size: 34px;
-    font-weight: 600;
-    line-height: 1.08;
-    letter-spacing: -0.01em;
-}
-.zu-section {
-    font-family: 'Cormorant Garamond', Georgia, serif;
-    font-size: 19px;
-    font-weight: 600;
-    line-height: 1.2;
-    color: var(--ink);
-}
-.zu-micro { font-size: 12px; font-weight: 500; line-height: 1.4; }
-.zu-small { font-size: 13px; line-height: 1.5; }
-.zu-muted { color: var(--ink-2); }
-.zu-note { font-size: 13px; line-height: 1.6; color: var(--ink-2); max-width: 56ch; }
-
-.zu-mono {
-    font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-variant-numeric: tabular-nums;
-}
-
-/* Filetto di sezione del taccuino: separa senza costruire una scatola. */
-.zu-rule { border-top: 1px solid var(--rule); }
-
-/* ============================================================================
-   3. CONTROLLI
-   ========================================================================= */
-
-.zu-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    min-height: var(--tap);
-    padding: 0 16px;
-    border-radius: var(--r-md);
-    border: 1px solid transparent;
-    font-size: 13px;
-    font-weight: 500;
-    line-height: 1.2;
-    text-align: center;
-    cursor: pointer;
-    transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
-}
-.zu-btn svg { width: 16px; height: 16px; flex: none; }
-
-/* scuro: azione primaria su avorio */
-.zu-btn--primary { background: var(--ink); color: var(--paper); }
-.zu-btn--primary:hover { background: #3A3833; }
-
-/* bronzo: accento. Inchiostro scuro sopra il bronzo (8.11:1); il bianco sul
-   bronzo-500 si fermava a 3.64:1 e non passava AA. */
-.zu-btn--accent { background: var(--accent); color: #12110F; font-weight: 600; }
-.zu-btn--accent:hover { background: #D7BC83; }
-
-/* contorno: azione secondaria su avorio */
-.zu-btn--outline {
-    background: #FFFFFF;
-    color: var(--ink);
-    border-color: var(--rule-strong);
-}
-.zu-btn--outline:hover { border-color: var(--accent-line); background: var(--paper); }
-
-/* su fondo scuro */
-.zu-btn--onDark {
-    background: rgba(250, 247, 242, 0.08);
-    color: var(--ink-on-dark);
-    border-color: rgba(250, 247, 242, 0.18);
-}
-.zu-btn--onDark:hover { background: rgba(250, 247, 242, 0.16); border-color: var(--accent); }
-
-.zu-btn--danger { background: #5B1118; color: #FBEAEA; }
-.zu-btn--danger:hover { background: #7A1620; }
-
-/* testuale: terza gerarchia, nessun contorno */
-.zu-btn--quiet {
-    background: transparent;
-    color: var(--accent-ink);
-    padding: 0 8px;
-    font-weight: 600;
-}
-.zu-btn--quiet:hover { color: var(--ink); text-decoration: underline; }
-
-.zu-btn--sm { min-height: 36px; font-size: 12px; padding: 0 12px; }
-
-/* Controlli isolati che vivono su fondo scuro o dentro un campo */
-#boardThemeSelect { font-size: 13px; }
-#copyWaitingCodeBtn { color: var(--ink-on-dark-2); }
-#copyWaitingCodeBtn:hover { color: #FFFFFF; }
-#directVideoYoutubeLink { color: var(--accent); }
-/* Sfida un amico vive sulla carta scura: al passaggio resta chiaro */
-#challengeFriendBtn { color: var(--accent); }
-#challengeFriendBtn:hover { color: #FFFFFF; text-decoration: underline; }
-#directVideoYoutubeLink:hover { color: #E3CFA2; }
-#copyUserIdBtn { padding: 0 4px; }
-.zu-btn--icon { width: var(--tap); min-height: var(--tap); padding: 0; }
-.zu-btn--block { display: flex; width: 100%; }
-
-.zu-field {
-    width: 100%;
-    min-height: var(--tap);
-    padding: 10px 12px;
-    border: 1px solid var(--rule-strong);
-    border-radius: var(--r-md);
-    background: #FFFFFF;
-    color: var(--ink);
-    font-size: 14px;
-    font-family: inherit;
-}
-.zu-field::placeholder { color: #8A827A; }
-.zu-field:hover { border-color: var(--accent-line); }
-select.zu-field { cursor: pointer; appearance: auto; }
-
-.zu-label {
-    display: block;
-    font-size: 12px;
-    font-weight: 500;
-    color: var(--ink-2);
-    margin-bottom: 6px;
-}
-
-/* Spunta con la sua scritta: tutta la riga si tocca, alta quanto un bottone. */
-.zu-check {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    min-height: var(--tap);
-    font-size: 14px;
-    color: var(--ink);
-    cursor: pointer;
-}
-.zu-check input {
-    flex: none;
-    width: 18px;
-    height: 18px;
-    accent-color: var(--ink);
-    cursor: pointer;
-}
-
-/* Secondo gruppo dentro una linguetta: un filetto, non una scatola. */
-.zu-subblock { padding-top: 20px; border-top: 1px solid var(--rule); }
-
-/* Una riga che si apre: per cio' che serve di rado e non deve stare in mezzo.
-   La freccia la disegna il foglio, uguale su tutti i browser, e gira quando
-   la riga e' aperta. */
-.zu-more > summary {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    min-height: var(--tap);
-    font-size: 13px;
-    font-weight: 500;
-    color: var(--ink-2);
-    cursor: pointer;
-    list-style: none;
-}
-.zu-more > summary::-webkit-details-marker { display: none; }
-.zu-more > summary::before {
-    content: '';
-    flex: none;
-    width: 6px;
-    height: 6px;
-    border-right: 1.5px solid currentColor;
-    border-bottom: 1.5px solid currentColor;
-    transform: rotate(-45deg);
-    transition: transform 0.16s ease;
-}
-.zu-more[open] > summary::before { transform: rotate(45deg); }
-.zu-more > summary:hover { color: var(--ink); }
-
-.zu-pill {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 4px 10px;
-    border-radius: 999px;
-    font-size: 12px;
-    font-weight: 500;
-    line-height: 1.4;
-    white-space: nowrap;
-}
-.zu-pill--onDark {
-    background: rgba(250, 247, 242, 0.08);
-    color: var(--ink-on-dark-2);
-    border: 1px solid rgba(197, 166, 103, 0.35);
-}
-.zu-pill--paper { background: var(--paper-2); color: var(--ink-2); border: 1px solid var(--rule); }
-
-.zu-tag {
-    display: inline-block;
-    padding: 2px 7px;
-    border-radius: var(--r-sm);
-    font-size: 10px;
-    font-weight: 600;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
-    line-height: 1.6;
-}
-
-/* Linguette delle modalita'. Quale sia scelta lo dice aria-pressed, che e'
-   anche l'informazione che legge uno screen reader: il JavaScript cambia
-   l'attributo e il disegno sta qui. */
-.mode-tab-btn {
-    min-height: var(--tap);
-    cursor: pointer;
-    border: 0;
-    border-radius: 8px;
-    padding: 8px;
-    font-family: inherit;
-    font-size: 12px;
-    line-height: 16px;
-    font-weight: 500;
-    text-align: center;
-    color: var(--ink-2);
-    background: transparent;
-    transition: background-color 0.16s ease, color 0.16s ease;
-}
-.mode-tab-btn:hover { color: var(--ink); }
-.mode-tab-btn[aria-pressed="true"] {
-    background: var(--ink);
-    color: var(--paper);
-}
-
-/* ============================================================================
-   4. IL TAVOLO
-   ========================================================================= */
-
-.zu-table {
-    background: var(--table);
-    border-radius: var(--r-lg);
-    border: 1px solid rgba(197, 166, 103, 0.22);
-    box-shadow: 0 28px 60px -28px rgba(18, 17, 15, 0.45);
-    color: var(--ink-on-dark);
-    width: 100%;
-    /* 620 px di scacchiera + 2x20 di padding + 2x1 di bordo */
-    max-width: 662px;
-    padding: 20px;
-}
-.zu-table-rule { border-top: 1px solid rgba(197, 166, 103, 0.20); }
-
-/* Fascia del giocatore: lo stesso disegno sopra e sotto la scacchiera, perche'
-   i due giocatori hanno lo stesso peso. */
-.zu-seat {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    background: var(--table-band);
-    border: 1px solid rgba(197, 166, 103, 0.16);
-    border-radius: var(--r-md);
-    padding: 10px 12px;
-}
-
-#topPlayerAvatar,
-#bottomPlayerAvatar {
-    width: 40px;
-    height: 40px;
-    border-radius: var(--r-md);
-    font-size: 17px;
-    box-shadow: inset 0 0 0 1px rgba(197, 166, 103, 0.45);
-}
-#topPlayerAvatar,
-#bottomPlayerAvatar {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex: none;
-    font-family: 'Cormorant Garamond', Georgia, serif;
-    font-weight: 600;
-}
-/* Il pezzo chiaro e quello scuro, come sulla scacchiera. L'avatar del Nero
-   scende di un gradino sotto l'antracite del tavolo, altrimenti ci sparisce
-   dentro. */
-#topPlayerAvatar[data-color="w"],
-#bottomPlayerAvatar[data-color="w"] {
-    background-color: #E5DCCB;
-    color: var(--ink);
-    border: 1px solid var(--rule-strong);
-}
-#topPlayerAvatar[data-color="b"],
-#bottomPlayerAvatar[data-color="b"] {
-    background-color: #0B0A09;
-    color: var(--ink-on-dark);
-    border: 0;
-}
-
-#topPlayerName,
-#bottomPlayerName { font-size: 14px; font-weight: 500; color: var(--ink-on-dark); }
-
-#topPlayerBadge,
-#bottomPlayerBadge {
-    padding: 2px 7px;
-    border-radius: var(--r-sm);
-    font-size: 10px;
-    font-weight: 600;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
-    background: rgba(250, 247, 242, 0.10);
-    color: var(--ink-on-dark-2);
-    border: 1px solid rgba(197, 166, 103, 0.28);
-}
-
-/* Vassoio dei pezzi catturati: compare solo quando c'e' qualcosa dentro, e su
-   avorio, perche' i pezzi neri (#23211E) sulla fascia scura non si leggono. */
-#topCapturedPieces,
-#bottomCapturedPieces { border-radius: 999px; }
-#topCapturedPieces:not(:empty),
-#bottomCapturedPieces:not(:empty) { background: var(--paper-2); padding: 2px 7px; }
-#topCapturedPieces span,
-#bottomCapturedPieces span { width: 15px; height: 15px; }
-
-#topMaterialDiff,
-#bottomMaterialDiff {
-    font-size: 12px;
-    font-weight: 600;
-    color: var(--accent);
-    font-family: 'JetBrains Mono', ui-monospace, monospace;
-}
-
-/* L'orologio e' il dato che si legge sotto pressione: stesso trattamento per
-   entrambi i giocatori, cifre a larghezza fissa, nessun salto di layout. */
-#topTimerBox,
-#bottomTimerBox {
-    font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-variant-numeric: tabular-nums;
-    font-size: 30px;
-    font-weight: 500;
-    line-height: 1;
-    letter-spacing: 0.02em;
-    color: var(--ink-on-dark);
-    background: var(--table-well);
-    border: 1px solid rgba(197, 166, 103, 0.28);
-    border-radius: var(--r-md);
-    padding: 8px 12px;
-    min-width: 116px;
-    text-align: center;
-}
-
-/* --- Orologio in corsa e tempo agli sgoccioli -----------------------------
-   Queste due regole sono gia' pronte ma restano inerti finche' il JavaScript
-   non marca l'orologio attivo. Serve una riga sola in `renderTimersUI`:
-
-     const bottomIsBlack = state.boardOrientation !== 'w';
-     bottomTimerEl.dataset.active = (chess.turn() === (bottomIsBlack ? 'b' : 'w')) ? '1' : '';
-     topTimerEl.dataset.active    = bottomTimerEl.dataset.active === '1' ? '' : '1';
-     // e, per il tempo quasi finito:
-     el.dataset.low = secondi <= 30 ? '1' : '';
-
-   Senza questo, i due orologi restano identici: e' l'unico dato della partita
-   che oggi non si legge a colpo d'occhio, e non si puo' dedurre dal solo CSS. */
-#topTimerBox[data-active="1"],
-#bottomTimerBox[data-active="1"] {
-    background: var(--accent);
-    border-color: var(--accent);
-    color: #12110F;              /* 8.11:1 */
-}
-#topTimerBox[data-low="1"],
-#bottomTimerBox[data-low="1"] {
-    background: #5B1118;
-    border-color: #8E2430;
-    color: #FBEAEA;
-}
-
-/* Scacchiera navigabile da tastiera: frecce per spostarsi, Invio per
-   selezionare e muovere (src/ui/keyboard.js). L'anello di fuoco sta dentro
-   la casella, per non uscire dalla griglia.
-   .keyboard-focus accompagna :focus-visible: il fuoco viene spostato dal
-   codice, e non tutti i browser trattano un focus() come "da tastiera". */
-.square:focus-visible,
-.square.keyboard-focus {
-    outline: 3px solid var(--mark);
-    outline-offset: -3px;
-}
-
-/* Titolo di stato: il JavaScript dice solo in che stato e' la partita
-   (turno / scacco / finita) e il colore lo decide il foglio di stile. */
-#gameStatusHeadline {
-    font-family: 'Cormorant Garamond', Georgia, serif;
-    font-size: 26px;
-    font-weight: 600;
-    line-height: 1.15;
-    letter-spacing: -0.01em;
-    margin-top: 2px;
-}
-#gameStatusHeadline { color: var(--ink-on-dark); }
-#gameStatusHeadline[data-state="check"] { color: #FF9D93; }
-#gameStatusHeadline[data-state="over"] { color: var(--accent); }
-
-/* Il pallino accanto al titolo: verde quando tocca a te, ambra pulsante
-   mentre aspetti, bronzo a partita finita o in revisione. */
-#turnIndicatorDot {
-    width: 9px;
-    height: 9px;
-    flex: none;
-    border-radius: 9999px;
-    background: var(--accent);
-}
-#turnIndicatorDot[data-state="you"] { background: #10B981; }
-#turnIndicatorDot[data-state="waiting"] {
-    background: #F59E0B;
-    animation: zu-pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
-}
-
-@keyframes zu-pulse {
-    50% { opacity: 0.5; }
-}
-
-/* Campo della mossa scritta: sta sul tavolo scuro, quindi non puo' usare
-   il colore dei campi del taccuino. */
-.zu-move-input {
-    flex: 1;
-    min-width: 0;
-    min-height: 40px;
-    padding: 0 12px;
-    border: 1px solid rgba(197, 166, 103, 0.35);
-    border-radius: var(--r-md);
-    background: var(--table-well);
-    color: var(--ink-on-dark);
-    font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 13px;
-}
-.zu-move-input::placeholder { color: var(--ink-on-dark-2); opacity: 0.75; }
-.zu-move-input:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 1px;
-    border-color: var(--accent);
-}
-
-#selectedSquareIndicator {
-    font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 12px;
-    font-weight: 500;
-    color: var(--accent);
-}
-
-#mouseInstructionBanner { font-size: 12.5px; color: var(--ink-on-dark-2); }
 
 /* ============================================================================
    5. LA SCACCHIERA
@@ -844,642 +1552,35 @@ select.zu-field { cursor: pointer; appearance: auto; }
 }
 .zu-promo-label { font-size: 11px; font-weight: 500; color: var(--ink-2); }
 
-/* ============================================================================
-   6. IL TACCUINO (colonna destra)
-   ========================================================================= */
-
-.zu-block + .zu-block { margin-top: 28px; padding-top: 24px; border-top: 1px solid var(--rule); }
-
-.zu-block-head {
+/* La scelta del pezzo di promozione, nei colori del tavolo */
+#promotionOverlay {
+    position: absolute;
+    inset: 0;
+    z-index: 20;
     display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 12px;
-    margin-bottom: 14px;
-}
-
-/* --- Notazione ----------------------------------------------------------- */
-
-#moveHistoryContainer {
-    font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-variant-numeric: tabular-nums;
-    font-size: 13px;
-}
-/* Larghezza da foglio di notazione: le due colonne restano vicine e leggibili
-   invece di allargarsi per tutta la colonna. */
-#moveHistoryTable { table-layout: fixed; width: 100%; max-width: 360px; }
-#moveHistoryTable thead th {
-    font-family: 'Inter', sans-serif;
-    font-size: 11px;
-    font-weight: 600;
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
-    color: var(--ink-2);
-    padding: 0 8px 8px;
-    border-bottom: 1px solid var(--rule-strong);
-}
-#moveHistoryTable thead th:first-child { width: 44px; }
-#moveHistoryBody tr { border-bottom: 1px solid var(--rule); }
-#moveHistoryBody tr:last-child { border-bottom: 0; }
-
-/* Il numero di mossa non si clicca: resta testo, piu' chiaro delle mosse. */
-.zu-move-number {
-    width: 44px;
-    padding: 7px 8px;
-    font-size: 13px;
-    color: var(--ink-2);
-}
-.zu-move-cell { padding: 3px 4px; }
-
-/* Ogni mossa e' un bottone: si clicca per rivedere quella posizione e si
-   raggiunge con Tab. Deve pero' leggersi come il testo di un foglio di
-   notazione, non come una fila di bottoni. */
-.zu-move {
-    display: block;
-    width: 100%;
-    text-align: left;
-    font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 13px;
-    font-weight: 500;
-    color: var(--ink);
-    background: transparent;
-    border: 1px solid transparent;
-    border-radius: 4px;
-    padding: 4px 6px;
-    cursor: pointer;
-}
-.zu-move[data-side="b"] { color: var(--ink-2); }
-.zu-move:hover { background: var(--paper-2); border-color: var(--rule-strong); }
-.zu-move:focus-visible { outline: 2px solid var(--accent-line); outline-offset: 1px; }
-
-/* L'ultima mossa giocata: dove si trova la partita adesso. */
-.zu-move.is-last {
-    background: rgba(197, 166, 103, 0.20);
-    border-color: var(--accent-line);
-    color: var(--ink);
-    font-weight: 600;
-}
-
-/* La mossa che si sta rivedendo: piena, perche' comanda la scacchiera. */
-.zu-move.is-reviewing {
-    background: var(--ink);
-    border-color: var(--ink);
-    color: var(--paper);
-    font-weight: 600;
-}
-
-#moveHistoryEmpty { color: var(--ink-2); }
-
-#moveCounterBadge {
-    font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 11px;
-    color: var(--ink-2);
-    background: var(--paper-2);
-    border-radius: 999px;
-    padding: 2px 8px;
-}
-
-/* --- Lobby --------------------------------------------------------------- */
-
-/* Senza piu' la scatola bianca attorno, le righe della lobby hanno bisogno di
-   un fondo proprio per leggersi come elenco: il bordo bronzo continua a
-   distinguere le stanze di persone vere dagli sfidanti AI. */
-.zu-lobby-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    background: var(--paper-2);
-    min-height: 44px;
-    border: 1px solid var(--rule);
-    border-radius: var(--r-md);
-    padding: 6px 8px 6px 12px;
-    font-size: 13px;
-}
-.zu-lobby-row[data-kind="human"] { border-color: var(--accent-line); }
-
-.zu-lobby-main {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    min-width: 0;
-    overflow: hidden;
-}
-.zu-lobby-live {
-    width: 8px;
-    height: 8px;
-    flex: none;
-    border-radius: 9999px;
-    background: #10B981;
-}
-.zu-lobby-name {
-    font-weight: 500;
-    color: var(--ink);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-.zu-lobby-meta {
-    font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: 11px;
-    color: var(--ink-2);
-    white-space: nowrap;
-}
-.zu-lobby-tag {
-    font-size: 10px;
-    font-weight: 600;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: var(--accent-ink);
-}
-
-.zu-lobby-btn {
-    flex: none;
-    min-height: 32px;
-    padding: 0 12px;
-    border: 1px solid transparent;
-    border-radius: var(--r-sm);
-    background: var(--ink);
-    color: var(--paper);
-    font-family: inherit;
-    font-size: 11px;
-    font-weight: 500;
-    cursor: pointer;
-    transition: background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease;
-}
-.zu-lobby-btn:hover { background: var(--accent-ink); }
-.zu-lobby-btn--quiet {
-    background: #E5DCCB;
-    color: var(--ink);
-    border-color: var(--rule-strong);
-}
-.zu-lobby-btn--quiet:hover { background: var(--ink); color: var(--paper); }
-
-#openRoomsCountBadge {
-    font-family: 'Inter', sans-serif;
-    font-size: 11px;
-    font-weight: 500;
-}
-
-/* ============================================================================
-   7. FINE PARTITA
-   ========================================================================= */
-
-#gameOverModal .zu-modal,
-#promoOverlay .zu-modal {
-    background: var(--table);
-    border: 1px solid rgba(197, 166, 103, 0.28);
-    border-radius: var(--r-lg);
-    color: var(--ink-on-dark);
-    box-shadow: 0 40px 90px -30px rgba(0, 0, 0, 0.7);
-}
-#modalOutcomeTitle {
-    font-family: 'Cormorant Garamond', Georgia, serif;
-    font-size: 34px;
-    font-weight: 600;
-    line-height: 1.08;
-    color: var(--ink-on-dark);
-}
-#currentZeroUnoVideoTitle { color: var(--ink-on-dark-2); }
-
-/* ============================================================================
-   8. NOTIFICHE
-   ========================================================================= */
-
-.zu-toast {
-    pointer-events: auto;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    background: var(--table);
-    color: var(--ink-on-dark);
-    border: 1px solid var(--rule-strong);
-    border-radius: var(--r-md);
-    padding: 10px 14px;
-    font-size: 13px;
-    font-weight: 500;
-    box-shadow: 0 18px 32px -18px rgba(18, 17, 15, 0.6);
-    transition: opacity 0.3s ease, transform 0.3s ease;
-}
-.zu-toast[data-tone="gold"] { border-color: var(--accent); }
-.zu-toast-dot {
-    width: 8px;
-    height: 8px;
-    flex: none;
-    border-radius: 9999px;
-    background: var(--accent);
-}
-
-/* Pallino dello stato della rete, nell'intestazione. */
-.zu-net-dot {
-    width: 8px;
-    height: 8px;
-    flex: none;
-    border-radius: 9999px;
-    background: var(--accent);
-}
-/* I colori stanno nella palette: il verde di prima (#10B981) faceva
-   2,16:1 sulla carta ed era invisibile a chi vede poco. Con --ok si
-   arriva a 4,66:1, con --alert a 6,39:1. */
-.zu-net-dot[data-mode="online"] { background: var(--ok); }
-.zu-net-dot[data-mode="errore"] { background: var(--alert); }
-
-/* ============================================================================
-   9. BARRE DI SCORRIMENTO
-   ========================================================================= */
-
-::-webkit-scrollbar { width: 6px; height: 6px; }
-::-webkit-scrollbar-track { background: transparent; }
-::-webkit-scrollbar-thumb { background: var(--rule-strong); border-radius: 9999px; }
-::-webkit-scrollbar-thumb:hover { background: var(--accent-line); }
-.zu-table ::-webkit-scrollbar-thumb { background: rgba(197, 166, 103, 0.4); }
-
-/* ============================================================================
-   10. ADATTAMENTO
-   ========================================================================= */
-
-/* Da 1024 px in su il tavolo si accorcia con l'altezza della finestra, cosi'
-   scacchiera, giocatori e controlli stanno quasi sempre in una schermata.
-   Il pavimento di 520 px impedisce che su uno schermo basso la scacchiera
-   diventi un francobollo pur avendo spazio in larghezza. */
-@media (min-width: 1024px) {
-    .zu-table { max-width: min(662px, max(480px, calc(100dvh - 436px))); }
-}
-
-/* Telefono: tutto si stringe di un gradino, ma nessun bersaglio scende sotto
-   44 px e nessun campo sotto 16 px (sotto i 16 px iOS ingrandisce la pagina
-   al focus). */
-@media (max-width: 639px) {
-    :root { --frame: 12px; }
-
-    .zu-table { padding: 12px; border-radius: 12px; }
-    .zu-seat { padding: 8px 10px; border-radius: var(--r-sm); }
-
-    /* Sul telefono la scacchiera esce al vivo sui due lati del tavolo: ogni
-       pixel recuperato va alle caselle, che restano l'unico bersaglio di
-       tocco davvero stretto (41 px invece di 37). */
-    .chess-board-container {
-        margin-left: -12px;
-        margin-right: -12px;
-        width: calc(100% + 24px);
-        border-radius: 0;
-    }
-
-    #topPlayerAvatar, #bottomPlayerAvatar { width: 34px; height: 34px; font-size: 15px; border-radius: 8px; }
-    #topTimerBox, #bottomTimerBox { font-size: 24px; min-width: 92px; padding: 6px 8px; }
-    #gameStatusHeadline { font-size: 21px; }
-    #modalOutcomeTitle { font-size: 26px; }
-
-    .zu-display { font-size: 26px; }
-    .zu-field { font-size: 16px; }
-    .zu-block + .zu-block { margin-top: 20px; padding-top: 18px; }
-}
-
-/* Chi ha chiesto meno movimento non riceve rotazioni ne' pulsazioni. */
-@media (prefers-reduced-motion: reduce) {
-    *, *::before, *::after {
-        animation-duration: 0.001ms !important;
-        animation-iteration-count: 1 !important;
-        transition-duration: 0.001ms !important;
-    }
-}
-
-/* ============================================================
-   LA SALA RIPIEGABILE
-   Sugli schermi a due colonne la sala si richiude verso destra
-   e la scacchiera si prende lo schermo. Sotto quella larghezza
-   la sala sta gia' sotto la scacchiera: niente da ripiegare,
-   bottone e linguetta non compaiono.
-   ============================================================ */
-
-.zu-sala-toggle,
-.zu-sala-handle {
-    display: none;
-}
-
-@media (min-width: 1024px) {
-    /* Pieno e in vista: prima era un filo d'inchiostro che nessuno vedeva */
-    .zu-sala-toggle {
-        display: inline-block;
-        padding: 7px 14px;
-        border: 1px solid rgba(146, 102, 60, 0.5);
-        border-radius: 9px;
-        background: var(--bronze-600, #92663c);
-        color: #FAF7F2;
-        font-size: 13px;
-        font-weight: 600;
-        line-height: 18px;
-        cursor: pointer;
-        white-space: nowrap;
-        box-shadow: 0 2px 8px -2px rgba(146, 102, 60, 0.5);
-    }
-
-    .zu-sala-toggle:hover {
-        background: #7d5732;
-    }
-
-    /* Sala chiusa: la colonna sparisce e la scacchiera cresce,
-       col tetto dell'altezza dello schermo per non sbordare. */
-    #mainLayout[data-sala="chiusa"] {
-        grid-template-columns: minmax(0, min(86vh, 980px));
-        justify-content: center;
-    }
-
-    #mainLayout[data-sala="chiusa"] #sidePanel {
-        display: none;
-    }
-
-    /* La linguetta fissa sul bordo destro, solo a sala chiusa */
-    #mainLayout[data-sala="chiusa"] ~ .zu-sala-handle,
-    #mainLayout[data-sala="chiusa"] + .zu-sala-handle {
-        display: block;
-    }
-
-    .zu-sala-handle {
-        position: fixed;
-        right: 0;
-        top: 50%;
-        transform: translateY(-50%);
-        z-index: 40;
-        padding: 10px 8px 10px 12px;
-        border: 1px solid rgba(146, 102, 60, 0.35);
-        border-right: none;
-        border-radius: 10px 0 0 10px;
-        background: var(--ivory-50, #faf6ef);
-        color: var(--bronze-600, #92663c);
-        font-size: 12px;
-        line-height: 16px;
-        cursor: pointer;
-        box-shadow: 0 2px 10px rgba(30, 20, 10, 0.12);
-        writing-mode: vertical-rl;
-    }
-
-    .zu-sala-handle:hover {
-        background: rgba(146, 102, 60, 0.08);
-    }
-}
-
-/* ============================================================
-   IL BINARIO: scacchiera protagonista da 1280 px in su
-   Dal parere del designer: su un portatile 1366x768 la scacchiera
-   era tagliata alla traversa 3, perche' sopra e sotto aveva 400 px
-   di contorno. Da qui in su giocatori, stato e comandi stanno in un
-   binario verticale di fianco alle caselle: l'altezza dello schermo
-   va quasi tutta alla scacchiera. Sotto i 1280 px resta tutto come
-   prima; il telefono non e' toccato.
-   ============================================================ */
-@media (min-width: 1280px) {
-    #mainLayout {
-        /* Pavimento basso: su una finestra bassa la scacchiera si
-           stringe fino a 400px invece di sbordare sotto lo schermo. */
-        --board: clamp(400px, min(calc(100dvh - 120px), calc(100vw - 724px)), 800px);
-        grid-template-columns: calc(var(--board) + 306px) minmax(320px, 380px);
-        column-gap: 32px;
-        justify-content: center;
-    }
-    main { padding-top: 12px; padding-bottom: 14px; }
-
-    .zu-table {
-        max-width: none;
-        width: calc(var(--board) + 306px);
-        padding: 14px;
-        display: grid;
-        grid-template-columns: var(--board) 256px;
-        grid-template-rows: auto auto 1fr auto;
-        grid-template-areas:
-            "board top"
-            "board head"
-            "board controls"
-            "board bottom";
-        column-gap: 20px;
-        row-gap: 10px;
-    }
-    .zu-table > .zu-table-head     { grid-area: head; margin: 0; flex-direction: column; gap: 6px; }
-    .zu-table > .zu-table-divider  { display: none; }
-    .zu-table > .zu-seat--top      { grid-area: top; margin: 0; }
-    .zu-table > #boardWrapper      { grid-area: board; width: var(--board); }
-    .zu-table > .zu-seat--bottom   { grid-area: bottom; margin: 0; align-self: end; }
-    .zu-table > .zu-table-controls { grid-area: controls; margin: 0; padding-top: 10px; align-self: start; }
-
-    /* Fascia del giocatore in colonna: nome sopra, orologio sotto */
-    .zu-table > .zu-seat { flex-direction: column; align-items: stretch; gap: 8px; padding: 12px; }
-    .zu-table #topPlayerAvatar,
-    .zu-table #bottomPlayerAvatar { width: 32px; height: 32px; font-size: 15px; border-radius: 8px; }
-    .zu-table #topTimerBox,
-    .zu-table #bottomTimerBox { font-size: 30px; padding: 7px 10px; min-width: 0; width: 100%; }
-
-    /* Comandi su due colonne; Abbandona da solo in fondo */
-    .zu-table-controls > div:first-child { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-    .zu-table-controls > div:first-child > div { display: contents; }
-    .zu-table-controls .zu-btn { justify-content: center; }
-    #resignGameBtn { grid-column: 1 / -1; }
-
-    /* Le coordinate crescono con la scacchiera (C4) */
-    .chess-board-container {
-        --frame: clamp(22px, calc(var(--board) * 0.03), 26px);
-    }
-    .coord-rank, .coord-file {
-        font-size: clamp(10px, calc(var(--board) * 0.016), 13px);
-    }
-
-    /* La sala: colonna di servizio ferma accanto al tavolo */
-    #sidePanel {
-        position: sticky;
-        top: 76px;
-        max-height: calc(100dvh - 90px);
-        overflow-y: auto;
-        display: flex;
-        flex-direction: column;
-    }
-
-    /* Il blocco del canale resta in fondo, sempre in vista (C2) */
-    #sidePanel > section:last-of-type { margin-top: auto; }
-
-    /* Sala chiusa: lo spazio della sala va alla scacchiera */
-    #mainLayout[data-sala="chiusa"] {
-        --board: clamp(400px, min(calc(100dvh - 120px), calc(100vw - 372px)), 800px);
-        grid-template-columns: calc(var(--board) + 306px);
-    }
-}
-
-/* Copia PGN spento quando non c'e' niente da copiare (C5) */
-#copyPgnBtn[aria-disabled="true"] {
-    opacity: 0.45;
-    cursor: default;
-}
-
-/* La matita del nome: discreta a riposo, accesa al passaggio (B2) */
-.zu-name-edit {
-    display: inline-flex;
     align-items: center;
     justify-content: center;
-    flex-shrink: 0;
-    width: 22px;
-    height: 22px;
-    border-radius: 6px;
-    color: var(--accent-line, #9E7B4F);
-    position: relative;
-    cursor: pointer;
+    padding: 16px;
+    background: rgba(13, 12, 10, 0.82);
 }
-.zu-name-edit::after {
-    /* Bersaglio di tocco pieno anche se la matita e' piccola */
-    content: '';
-    position: absolute;
-    inset: -11px;
-}
-.zu-name-edit:hover,
-.zu-name-edit:focus-visible {
-    color: var(--accent, #C5A667);
-}
-.zu-name-edit:hover + *,
-.zu-name-edit:hover ~ * { text-decoration: none; }
-
-/* Il campo che prende il posto del nome durante la modifica (B3) */
-.zu-name-input {
-    font-size: 14px;
-    font-weight: 500;
-    line-height: 20px;
-    padding: 1px 8px;
+.zu-promo-scheda {
     width: 100%;
-    min-width: 0;
-    max-width: 180px;
-    color: var(--ink-on-dark, #F2EDE4);
-    background: var(--table-well, #12110F);
-    border: 1px solid rgba(197, 166, 103, 0.45);
-    border-radius: var(--r-sm, 8px);
-    outline: none;
+    max-width: 320px;
+    padding: 20px;
+    border: 1px solid var(--line-2);
+    border-radius: var(--r-lg);
+    background: var(--surface);
+    text-align: center;
+    box-shadow: var(--ombra-2);
 }
-
-/* La fascia dell'aggiornamento: discreta, in basso, sopra tutto */
-.zu-update-banner {
-    position: fixed;
-    bottom: 16px;
-    left: 50%;
-    transform: translateX(-50%);
-    z-index: 60;
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    padding: 10px 14px;
-    background: var(--table, #2A2825);
-    color: var(--ink-on-dark, #F2EDE4);
-    border: 1px solid rgba(197, 166, 103, 0.45);
-    border-radius: 12px;
-    box-shadow: 0 12px 32px -12px rgba(18, 17, 15, 0.6);
-    font-size: 14px;
-    max-width: calc(100vw - 32px);
+.zu-promo-scheda h3 {
+    font-family: 'Cormorant Garamond', Georgia, serif;
+    font-size: 24px;
+    font-weight: 600;
+    color: var(--text);
 }
-
-/* Schermo intero nell'angolo della scacchiera: discreto finche' non
-   serve, sopra le caselle ma sotto le sovraimpressioni di gioco */
-
-/* Finestre basse: il binario si stringe, cosi' non supera in altezza
-   la scacchiera gia' compressa e la pagina non scorre */
-@media (min-width: 1280px) and (max-height: 760px) {
-    .zu-table { row-gap: 6px; padding: 12px; }
-    .zu-table > .zu-seat { padding: 6px 8px; gap: 5px; }
-    .zu-table #topTimerBox,
-    .zu-table #bottomTimerBox { font-size: 21px; padding: 4px 8px; }
-    #gameStatusHeadline { font-size: 19px; }
-    .zu-table > .zu-table-controls { padding-top: 6px; }
-    .zu-table-controls .zu-btn { padding-top: 5px; padding-bottom: 5px; font-size: 12px; }
-    /* La riga del suggerimento e' didattica: su uno schermo basso
-       cede il posto alla scacchiera intera */
-    .zu-table-controls .flex.items-center.justify-between.gap-3.mt-3 { display: none; }
-    .zu-table #topPlayerAvatar,
-    .zu-table #bottomPlayerAvatar { width: 26px; height: 26px; font-size: 13px; }
-    /* Su uno schermo basso i crediti e l'etichetta della modalita'
-       cedono il posto alla scacchiera intera */
-    footer { display: none; }
-    #gameModePill { display: none; }
-    .zu-table { row-gap: 3px; padding: 10px; }
-    main { padding-top: 8px; padding-bottom: 8px; }
-    .zu-table > .zu-seat { padding: 5px 8px; }
-    .zu-table #topTimerBox,
-    .zu-table #bottomTimerBox { font-size: 20px; padding: 3px 8px; }
-    .zu-table-controls .zu-field { padding-top: 6px; padding-bottom: 6px; }
-    #gameStatusHeadline { font-size: 18px; }
-}
-
-/* Il respiro verticale della pagina vive qui, non nelle classi: cosi'
-   il binario e gli schermi bassi possono stringerlo. :where() tiene la
-   specificita' a zero, e ogni regola main piu' sopra vince. */
-:where(main) {
-    padding-top: 20px;
-    padding-bottom: 20px;
-}
-@media (min-width: 640px) {
-    :where(main) {
-        padding-top: 24px;
-        padding-bottom: 24px;
-    }
-}
-
-/* ------------------------------------------------------------------ */
-/* IMPOSTAZIONI: la finestrella sotto l'ingranaggio                     */
-/*                                                                      */
-/* 27 novembre 2026. Sul telefono il capo della pagina aveva tre        */
-/* comandi (tema, suoni, video) piu' lo schermo intero sulla scacchiera.*/
-/* Tema, suoni e schermo intero stanno qui dentro: un bottone solo al   */
-/* posto di tre, e la scacchiera resta la sola cosa che chiede          */
-/* attenzione.                                                          */
-/* ------------------------------------------------------------------ */
-
-.zu-pop {
-    position: absolute;
-    right: 0;
-    top: calc(100% + 8px);
-    z-index: 40;
-    width: 234px;
-    padding: 6px;
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    background: var(--paper);
-    border: 1px solid var(--rule);
-    border-radius: 14px;
-    box-shadow: 0 14px 34px rgba(18, 17, 15, 0.16);
-}
-
-.zu-pop-riga {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    padding: 8px;
-}
-
-.zu-pop-riga > span {
-    font-size: 12px;
-    color: var(--ink-2);
-}
-
-.zu-pop-riga .zu-field { width: 100%; }
-
-/* Il tema sta in fondo e si stacca con un filetto: senza, le tre voci
-   erano a 2 px l'una dall'altra e sembravano la stessa cosa. */
-.zu-pop-riga--stacco {
-    margin-top: 6px;
-    padding-top: 10px;
-    border-top: 1px solid var(--rule);
-}
-
-.zu-pop-voce {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    width: 100%;
-    min-height: 44px;
-    padding: 0 8px;
-    border: 0;
-    border-radius: 10px;
-    background: none;
-    color: var(--ink);
-    font-size: 13px;
-    text-align: left;
-    cursor: pointer;
-}
-
-.zu-pop-voce:hover,
-.zu-pop-voce:focus-visible { background: var(--paper-2); }
-
-.zu-pop-voce svg { width: 16px; height: 16px; flex: none; }
+.zu-promo-scheda p { margin: 4px 0 14px; font-size: 13px; color: var(--text-2); }
+#promotionChoices { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+#promotionChoices button { background: #EFE9DF; border-color: transparent; }
+#promotionChoices button:hover { background: #FFFFFF; border-color: var(--accent); }
+.zu-promo-label { color: #3B352D; }

@@ -4,9 +4,9 @@ Scacchiera web del canale [ZeroUno Solution](https://youtube.com/@zerounosolutio
 Si gioca contro l'intelligenza artificiale, in due sullo stesso dispositivo
 oppure, quando Firebase e' configurato, contro altre persone in rete.
 
-Nessuna libreria da installare: moduli ES nativi, e i due programmi di terze
-parti che servono per giocare (Tailwind per l'impaginazione, Tone.js per i
-suoni) stanno dentro il progetto, non arrivano da siti esterni. Da fuori la
+Nessuna libreria da installare e niente da costruire: moduli ES nativi, un
+foglio di stile scritto a mano, e l'unico programma di terzi che serve per
+giocare (Tone.js, per i suoni) sta dentro il progetto. Da fuori la
 pagina prende ancora tre cose: i caratteri (Google Fonts), il programma di
 Firebase per il gioco online (dal sito di Google) e i video (YouTube).
 Il motore scacchistico e' scritto da zero in JavaScript puro. I disegni dei
@@ -37,7 +37,7 @@ npx serve .
 npm test
 ```
 
-103 prove che girano fuori dal browser, senza dipendenze.
+175 prove che girano fuori dal browser, senza dipendenze.
 
 Le regole: arrocco, presa en passant, promozione, scacco matto, stallo,
 materiale insufficiente, patta per ripetizione, regola delle 50 mosse,
@@ -71,9 +71,6 @@ pezzo di pagina che il codice va a prendere deve esistere davvero.
 ├── firebase.json               Hosting e percorso delle regole Firestore
 ├── assets/icons/               Icone dell'applicazione
 ├── assets/vendor/              Tone.js, copia identica all'originale, con la sua licenza
-├── tailwind/
-│   ├── tailwind.config.js      Tema (colori avorio, antracite, bronzo)
-│   └── input.css               Da qui nasce src/css/tailwind.css (npm run css)
 ├── firebase/
 │   ├── firestore.rules         Regole di sicurezza del database
 │   ├── firestore.indexes.json  Indici Firestore
@@ -83,8 +80,7 @@ pezzo di pagina che il codice va a prendere deve esistere davvero.
 │   ├── main.js                 Punto di ingresso: collega i controlli e avvia
 │   ├── config/app.config.js    Costanti e configurazione Firebase
 │   ├── css/
-│   │   ├── styles.css          Stili della scacchiera e dei pezzi
-│   │   └── tailwind.css        Foglio di Tailwind COSTRUITO: non si modifica a mano
+│   │   └── styles.css          L'unico foglio di stile: il guscio e la scacchiera
 │   ├── core/
 │   │   ├── state.js            Stato condiviso dell'applicazione
 │   │   ├── sound.js            Feedback sonoro
@@ -92,8 +88,7 @@ pezzo di pagina che il codice va a prendere deve esistere davvero.
 │   │   └── utils.js            Notifiche, appunti, utilita'
 │   ├── data/
 │   │   ├── pieces.js           Disegni SVG dei 12 pezzi
-│   │   ├── videos.js           Video del canale YouTube
-│   │   └── challengers.js      Sfidanti internazionali (avversari AI)
+│   │   └── videos.js           Video del canale YouTube
 │   ├── engine/
 │   │   ├── chess-engine.js     Motore scacchistico, regole FIDE complete
 │   │   ├── search.js           Ricerca della mossa (puro, testabile)
@@ -125,7 +120,8 @@ pezzo di pagina che il codice va a prendere deve esistere davvero.
     ├── serviceworker.test.mjs  Test del service worker e della sua lista di file
     ├── online.test.mjs         Test del gioco online e guardie di sicurezza
     ├── indue.test.mjs          Test del gioco in due: rotazione, invito, linguetta, crediti
-    ├── pagina.test.mjs         Test della pagina: niente programmi esterni, foglio di Tailwind aggiornato
+    ├── pagina.test.mjs         Test della pagina: niente programmi esterni, un solo foglio di stile
+    ├── menu.test.mjs           Test del menu, del sostegno, della condivisione e della ricerca nel mondo
     └── regole.test.mjs         Test che gioco e regole del database vadano d'accordo
 ```
 
@@ -146,45 +142,58 @@ quell'oggetto.
 
 ## Modalita' di gioco
 
-| Modalita' | Avversario | Serve la rete |
+All'apertura la domanda e' una sola, «Come vuoi giocare?», con tre risposte
+grandi. Sul telefono stanno in un foglio che sale sopra la scacchiera, sul
+computer nella colonna di destra ([`src/ui/schermi.js`](src/ui/schermi.js)).
+
+| Scelta | Avversario | Serve la rete |
 |---|---|---|
-| Contro AI | Motore locale, 3 livelli | No |
-| 2 Giocatori, stesso schermo | Due persone, stesso dispositivo | No |
-| 2 Giocatori, a distanza | Un amico invitato con un link | Si', con Firebase |
-| Sfidante internazionale | Avversario AI con nome e punteggio | No |
-| Mondiale online | Chi e' in attesa nella sala; se non c'e' nessuno, uno sfidante AI | Si', con Firebase |
+| Contro il computer | Il motore del gioco, 3 livelli: Facile, Medio, Difficile | No |
+| Con un amico, sullo stesso telefono | Due persone, stesso dispositivo | No |
+| Con un amico, con un link | L'amico che apre l'invito | Si', con Firebase |
+| Online con il mondo | Una persona collegata adesso | Si', con Firebase |
 
-Gli sfidanti internazionali (Lukas Meyer, Sofia Rojas, Kenji Takahashi,
-Claire Dubois) **non sono persone reali**: sono l'AI locale con un nome e un
-punteggio. Nell'elenco sono contrassegnati "AI". Il contatore della lobby
-conta solo le persone vere in attesa.
+Se nessuno arriva entro 30 secondi, la ricerca nel mondo lo dice e propone di
+giocare contro il computer, o di aspettare ancora. Il computer si chiama
+«Computer»: gli «sfidanti internazionali» con nomi di persona sono stati tolti
+il 1 dicembre 2026.
 
----
+**Come si incontrano due persone nel mondo** (online/firestore.js e la
+funzione pura `pickRoomToJoin` in online/lobby.js): chi cerca entra nella
+stanza pubblica di chi aspetta da piu' tempo; se non c'e' nessuno ne apre una
+sua e da' un segno di vita ogni 20 secondi. Una stanza senza segni di vita da
+75 secondi si considera abbandonata. Se due cercano nello stesso istante e
+aprono due stanze, entra chi e' arrivato dopo: tutti e due guardano gli stessi
+due numeri e decidono la stessa cosa. Fino al 1.12.2026 la stanza pubblica non
+nasceva mai, e il «mondo» finiva sempre contro il computer.
 
-## Giocare in due
+## Il sostegno, a ogni partita
 
-Tutto quello che serve per giocare con una persona che si conosce sta nella
-linguetta **2 Giocatori**, in due gruppi.
+Richiesta del titolare: il gioco e' gratuito, e per tenerlo tale si chiede di
+seguire ZeroUno Solution sul social che si preferisce. Il foglio
+([`src/ui/sostegno.js`](src/ui/sostegno.js)) mostra i quattro profili del sito
+(Instagram, Facebook, YouTube, TikTok) e un bottone per andare avanti: non
+obbliga e non controlla niente. Compare prima della partita contro il
+computer e in due (il computer aspetta a muovere finche' non si chiude),
+durante la ricerca nel mondo (si chiude da solo quando arriva qualcuno), a
+chi invita dopo che ha mandato il link e a chi riceve l'invito prima di entrare.
 
-**Sullo stesso schermo.** Un bottone avvia la partita. La scacchiera si gira
-da sola verso chi deve muovere, mezzo secondo dopo la mossa: cosi' chi ha
-mosso vede il pezzo arrivare dal proprio lato, poi tocca all'altro. La spunta
-"Gira la scacchiera a ogni mossa" la tiene ferma, per chi gioca seduto di
-fronte all'altro; la scelta resta tra una visita e l'altra. Il bottone
-"Ruota" continua a funzionare a mano. Quando girare lo decide
-[`src/game/autoflip.js`](src/game/autoflip.js), che non tocca la pagina; chi
-gira davvero e' [`src/ui/orientation.js`](src/ui/orientation.js).
+## Condividere
 
-**A distanza.** "Invita un amico con un link" apre una stanza privata e mette
-sulla scacchiera un riquadro con una cosa sola da fare: mandare il link. Sul
-telefono il bottone apre il foglio di condivisione (WhatsApp e le altre app);
-dove il browser non lo offre, copia l'invito negli appunti. Chi apre il link
-entra nella stanza senza scrivere niente e senza vedere l'annuncio
-d'apertura. Il codice della stanza resta scritto nel riquadro per chi lo
-detta a voce: l'amico lo scrive in "Hai un codice stanza?".
+«Condividi», in alto in ogni schermata, apre un foglio che propone prima una
+partita con un amico e poi l'indirizzo del gioco, con WhatsApp per primo
+([`src/ui/condividi.js`](src/ui/condividi.js)). Nell'invito a una partita il
+riquadro sulla scacchiera ha due strade: «Invia su WhatsApp» e «Altre app»
+(sul telefono) o «Copia il link» (sul computer). Il link `wa.me` apre WhatsApp
+con il messaggio gia' scritto.
 
-Dopo aver avviato una partita dalla sala, la scacchiera torna in vista da
-sola: sul telefono la sala sta sotto.
+## Giocare in due sullo stesso telefono
+
+La scacchiera si gira da sola verso chi deve muovere, mezzo secondo dopo la
+mossa. La spunta «Gira la scacchiera a ogni mossa» la tiene ferma, per chi
+gioca seduto di fronte all'altro. Quando girare lo decide
+[`src/game/autoflip.js`](src/game/autoflip.js); chi gira davvero e'
+[`src/ui/orientation.js`](src/ui/orientation.js).
 
 ---
 
@@ -343,35 +352,24 @@ installare sul telefono.
 **Dopo ogni modifica ai file, alzare `CACHE_VERSION` in `sw.js`**, altrimenti
 chi ha gia' visitato il sito continua a vedere la versione vecchia.
 
-Tailwind e Tone.js sono file del progetto come gli altri e stanno nella stessa
-lista (`APP_SHELL` in `sw.js`): senza rete il gioco ha comunque impaginazione
-e suoni.
+Il foglio di stile e Tone.js sono file del progetto come gli altri e stanno
+nella stessa lista (`APP_SHELL` in `sw.js`): senza rete il gioco ha comunque
+impaginazione e suoni.
 
-## Tailwind e Tone.js, tenuti in casa
+## Tone.js tenuto in casa, e niente Tailwind
 
-Fino al 20 novembre 2026 la pagina li caricava da due siti esterni a ogni
-visita. Ora:
+**Tone.js** e' in [`assets/vendor/`](assets/vendor/), versione 14.8.49,
+identico all'originale: un test confronta la sua impronta con quella
+pubblicata da cdnjs. Per aggiornarlo si sostituisce il file e si aggiorna
+l'impronta nel test, sapendo di farlo.
 
-- **Tone.js** e' in [`assets/vendor/`](assets/vendor/), versione 14.8.49,
-  identico all'originale: un test confronta la sua impronta con quella
-  pubblicata da cdnjs. Per aggiornarlo si sostituisce il file e si aggiorna
-  l'impronta nel test, sapendo di farlo.
-- **Tailwind** non gira piu' nel browser: gli stili si costruiscono una volta
-  e finiscono in [`src/css/tailwind.css`](src/css/tailwind.css).
-
-```bash
-npm run css
-```
-
-Va rilanciato quando in `index.html` o nei file di `src/` compare una classe
-Tailwind che prima non c'era (scarica Tailwind 3.4.17 al momento, non installa
-niente nel progetto). Se ci si dimentica, un test segnala le classi rimaste
-senza regola, e la pubblicazione automatica ricostruisce comunque il foglio
-prima di mettere online il sito.
-
-Nella pagina `tailwind.css` e' collegato **dopo** `styles.css`: e' lo stesso
-ordine che c'era quando Tailwind scriveva i suoi stili in fondo alla testa
-della pagina. Invertirli cambia chi vince a parita' di peso.
+**Tailwind non c'e' piu'** dal 1 dicembre 2026. Il foglio
+[`src/css/styles.css`](src/css/styles.css) e' scritto a mano: in cima il
+sistema visivo dichiarato (palette con i contrasti misurati, caratteri,
+griglia), poi le sezioni numerate, e in fondo la scacchiera. Prima, a ogni
+pubblicazione, il flusso scaricava Tailwind e i suoi pezzi da npm per
+ricostruire un secondo foglio: un pezzo manomesso avrebbe potuto cambiare il
+sito pubblicato. Adesso non si costruisce niente.
 
 Il service worker funziona solo su HTTPS o su localhost. Aprendo i file con
 un doppio click non si attiva.
@@ -440,7 +438,7 @@ Il gioco vive su **https://scacchi.zerounosolution.com** dal 27 novembre 2026.
 Si pubblica **da solo**, a ogni `git push` su `main`, con
 [`.github/workflows/pubblica-il-sito.yml`](.github/workflows/pubblica-il-sito.yml)
 (sorgente di Pages: «GitHub Actions», non un ramo). Il flusso, in ordine:
-ricostruisce il foglio di Tailwind, fa girare `npm test` e si ferma se una prova
+fa girare `npm test` e si ferma se una prova
 fallisce, prepara con `strumenti/prepara-sito.mjs` una cartella `_sito` con i
 **soli file del gioco**, ci scrive dentro `firebase.config.js` con la chiave presa
 dai Secrets, e pubblica quella cartella.

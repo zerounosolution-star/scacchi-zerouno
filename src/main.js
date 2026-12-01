@@ -1,37 +1,118 @@
 /**
  * PUNTO DI INGRESSO DELL'APPLICAZIONE
  *
- * Collega i controlli dell'interfaccia e avvia la prima partita.
+ * Collega il menu, la partita, i fogli e la rete. Il percorso di chi
+ * gioca, dal 1 dicembre 2026:
+ *
+ *   Menu «Come vuoi giocare?»
+ *     ├─ Contro il computer → colore, tempo, livello → si gioca
+ *     ├─ Con un amico       → invito con un link, o sullo stesso telefono
+ *     └─ Online con il mondo → si cerca una persona; dopo 30 secondi senza
+ *                              nessuno si propone il computer
+ *
+ * A ogni partita compare il foglio del sostegno (ui/sostegno.js); a fine
+ * partita il foglio dell'esito, con «Gioca ancora».
  */
 
-import { ZEROUNO_VIDEOS } from './data/videos.js';
-import { APP_ID, SITE_URL } from './config/app.config.js';
+import { SITE_URL } from './config/app.config.js';
 import { chess, state } from './core/state.js';
-import { saveMatch, readSavedMatch, clearSavedMatch } from './core/persistence.js';
+import { saveMatch } from './core/persistence.js';
 import { showToast, copyTextToClipboard } from './core/utils.js';
-import { initPersistentBoardDOM, renderBoard, scrollBoardIntoView } from './ui/board.js';
+import { initPersistentBoardDOM, renderBoard } from './ui/board.js';
 import { setupTimeControlSelects } from './ui/panels.js';
 import { flipBoard, alignLocalBoardNow, setupAutoFlipToggle } from './ui/orientation.js';
-import { inviteLink, inviteMessage, INVITE_TEXT } from './online/invite.js';
 import { setupReviewControls, exitReview } from './ui/review.js';
 import { setupNotationInput } from './ui/moveinput.js';
-import { setupSidePanel } from './ui/sidepanel.js';
 import { setupNameEditing } from './ui/nameedit.js';
 import { registerServiceWorker } from './core/update.js';
 import { setupFullscreen } from './ui/fullscreen.js';
 import { setupInstall } from './ui/install.js';
 import { setupImpostazioni } from './ui/impostazioni.js';
 import { refreshBoardControls } from './ui/comandi.js';
-import { setupPromoOverlay } from './ui/promo.js';
 import { initAnalytics } from './core/analytics.js';
-import { pickRandomZeroUnoVideo, loadZeroUnoVideoInModal, triggerEndOfGame, closeGameOverModal } from './ui/gameover.js';
-import { startNewAiGame, startNewLocalGame, startWorldChallengerMatch, resumeSavedMatch } from './game/modes.js';
-import { initFirebase, findOrCreateWorldMatch, createOnlineRoom, joinOnlineMatchById, cleanupActiveOnlineMatch, finishOnlineMatch } from './online/firestore.js';
+import { setupFogli, apriFoglio, chiudiFoglio } from './ui/fogli.js';
+import { setupSostegno, chiediSostegno } from './ui/sostegno.js';
+import { setupCondividi, apriCondividi } from './ui/condividi.js';
+import { continuaRicerca, modoAttesa } from './ui/attesa.js';
+import { setupSchermi, vaiAlMenu, vaiAllaPartita } from './ui/schermi.js';
+import { pickRandomZeroUnoVideo, loadZeroUnoVideoInModal, concludiPartita, closeGameOverModal } from './ui/gameover.js';
+import { startNewAiGame, startNewLocalGame, resumeSavedMatch, faiMuovereIlComputerSeTocca, livelloValido } from './game/modes.js';
+import { titoloNeutro, MOTIVI } from './game/esito.js';
+import {
+    initFirebase, setAlInvito, findOrCreateWorldMatch, createOnlineRoom, joinOnlineMatchById,
+    cleanupActiveOnlineMatch, finishOnlineMatch, partitaOnlineInCorso
+} from './online/firestore.js';
+
+/* ------------------------------------------------------------------ */
+/* Le partite                                                           */
+/* ------------------------------------------------------------------ */
+
+/** Contro il computer: il sostegno prima, poi il computer muove se tocca a lui. */
+function giocaControIlComputer(livello, colore) {
+    state.aiDifficulty = livelloValido(livello);
+    state.aiColorChoice = ['w', 'b', 'random'].includes(colore) ? colore : 'w';
+    startNewAiGame({ aspetta: true });
+    vaiAllaPartita();
+    chiediSostegno({ poi: () => faiMuovereIlComputerSeTocca() });
+}
+
+/** In due sullo stesso telefono. */
+function giocaInDue() {
+    startNewLocalGame();
+    vaiAllaPartita();
+    chiediSostegno();
+}
+
+/** Online con il mondo: mentre si cerca, il sostegno; si chiude da solo quando arriva qualcuno. */
+async function giocaConIlMondo() {
+    const esito = await findOrCreateWorldMatch();
+    if (esito === 'attesa') chiediSostegno({ etichetta: 'Continua' });
+}
+
+/** Con un amico lontano: una stanza privata e il riquadro dell'invito. */
+async function invitaUnAmico() {
+    await createOnlineRoom(true);
+}
 
 /**
- * Chi guarda una partita altrui non puo' ne' arrendersi ne' proporre
- * la patta: non e' la sua partita. Lo dice e si ferma.
+ * Chi ha appena mandato l'invito aspetta l'amico: e' il momento del
+ * sostegno. Una volta per invito, e solo se l'amico non e' gia' arrivato.
  */
+let sostegnoDopoInvito = null;
+function dopoAverMandatoInvito() {
+    if (modoAttesa() !== 'invito') return;
+    if (sostegnoDopoInvito === state.currentMatchId) return;
+    sostegnoDopoInvito = state.currentMatchId;
+    chiediSostegno({ etichetta: 'Continua' });
+}
+
+/** «Gioca ancora» e «Nuova partita»: un'altra partita come quella appena finita. */
+function giocaAncora() {
+    closeGameOverModal();
+    if (state.gameMode === 'local') giocaInDue();
+    else if (state.gameMode === 'online') {
+        if (state.onlinePrivata) invitaUnAmico();
+        else giocaConIlMondo();
+    } else giocaControIlComputer(state.aiDifficulty, state.aiColorChoice);
+}
+
+/** Torna al menu. Contro una persona chiede prima: per lei vale come abbandono. */
+function tornaAlMenu() {
+    if (partitaOnlineInCorso()) {
+        apriFoglio('leaveSheet', { fuoco: 'leaveCancelBtn' });
+        return;
+    }
+    if (state.gameMode === 'online') cleanupActiveOnlineMatch();
+
+    // La partita contro il computer o in due resta salvata: l'orologio si ferma
+    if (state.timerInterval) clearInterval(state.timerInterval);
+    state.timerInterval = null;
+    if (!state.matchEnded) saveMatch();
+    exitReview();
+    vaiAlMenu();
+}
+
+/** Chi guarda una partita altrui non puo' ne' arrendersi ne' proporre la patta. */
 function isWatchingOnly() {
     if (state.gameMode === 'online' && state.spectator) {
         showToast('Stai solo guardando: questo tasto è per chi gioca.');
@@ -40,15 +121,32 @@ function isWatchingOnly() {
     return false;
 }
 
+/** Abbandona: in due abbandona chi deve muovere, altrimenti chi sta su questo schermo. */
+async function abbandona() {
+    if (isWatchingOnly() || state.matchEnded) return;
+    const chiLascia = state.gameMode === 'local' ? chess.turn() : state.playerColor;
+    const vincitore = chiLascia === 'w' ? 'b' : 'w';
+    await finishOnlineMatch(titoloNeutro(vincitore), MOTIVI.abbandono);
+    concludiPartita({ vincitore, motivo: MOTIVI.abbandono });
+}
+
+/* ------------------------------------------------------------------ */
+/* I comandi                                                            */
+/* ------------------------------------------------------------------ */
+
+function su(id, fn) {
+    const el = document.getElementById(id);
+    if (el) el.addEventListener('click', fn);
+}
+
 export function setupEventListeners() {
-    // Cambio Tema Scacchiera
+    // Colori della scacchiera
     document.getElementById('boardThemeSelect').addEventListener('change', (e) => {
         const val = e.target.value;
         if (val === 'classic') document.documentElement.removeAttribute('data-board-theme');
         else document.documentElement.setAttribute('data-board-theme', val);
     });
 
-    // Toggle Suoni
     /*
      * La voce dice com'e' adesso, non cosa fa il tocco: a 16 px lo
      * scambio fra l'altoparlante e l'altoparlante sbarrato non lo vede
@@ -62,59 +160,45 @@ export function setupEventListeners() {
         if (etichetta) etichetta.textContent = state.soundEnabled ? 'Suoni accesi' : 'Suoni spenti';
         btn.setAttribute('aria-pressed', state.soundEnabled ? 'true' : 'false');
     }
-
-    document.getElementById('soundToggleBtn').addEventListener('click', () => {
+    su('soundToggleBtn', () => {
         state.soundEnabled = !state.soundEnabled;
         disegnaSuoni();
-        showToast(state.soundEnabled ? "Effetti sonori attivati" : "Effetti sonori disattivati");
     });
     disegnaSuoni();
 
-    // Tabs Modalità di Gioco
-    const tabButtons = document.querySelectorAll('.mode-tab-btn');
-    const panels = {
-        online: document.getElementById('tabPanelOnline'),
-        ai: document.getElementById('tabPanelAi'),
-        local: document.getElementById('tabPanelLocal')
-    };
-
-    tabButtons.forEach(btn => {
-        btn.addEventListener('click', () => {
-            const target = btn.dataset.modeTab;
-            // Quale modalita' e' scelta lo dice un attributo, non una
-            // stringa di classi: il disegno sta nel foglio di stile.
-            tabButtons.forEach(b => b.setAttribute('aria-pressed', 'false'));
-            btn.setAttribute('aria-pressed', 'true');
-
-            Object.keys(panels).forEach(k => {
-                panels[k].classList.toggle('hidden', k !== target);
-            });
+    // Le scelte del menu
+    su('startLocalMatchBtn', giocaInDue);
+    su('createPrivateRoomBtn', invitaUnAmico);
+    su('findWorldMatchBtn', giocaConIlMondo);
+    su('joinRoomByCodeBtn', () => {
+        const code = document.getElementById('joinRoomCodeInput').value;
+        chiediSostegno({ titolo: 'Ti hanno invitato a una partita', etichetta: 'Entra in partita', poi: () => joinOnlineMatchById(code) });
+    });
+    const campoCodice = document.getElementById('joinRoomCodeInput');
+    if (campoCodice) {
+        campoCodice.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') document.getElementById('joinRoomByCodeBtn').click();
         });
-    });
+    }
 
-    // Controlli Partita Sotto Scacchiera
-    // Girare la scacchiera sta in un posto solo: src/ui/orientation.js
-    document.getElementById('flipBoardBtn').addEventListener('click', flipBoard);
+    // In alto, durante la partita
+    su('menuBtn', tornaAlMenu);
 
-    document.getElementById('newGameQuickBtn').addEventListener('click', () => {
-        if (state.gameMode === 'local') startNewLocalGame();
-        else if (state.gameMode === 'world-challenger') startWorldChallengerMatch();
-        else if (state.gameMode === 'online') findOrCreateWorldMatch();
-        else startNewAiGame();
-    });
+    // Sotto la scacchiera. Girarla sta in un posto solo: src/ui/orientation.js
+    su('flipBoardBtn', flipBoard);
+    su('newGameQuickBtn', giocaAncora);
 
-    // Pulsante Annulla Mossa (Undo)
-    document.getElementById('undoMoveBtn').addEventListener('click', () => {
+    su('undoMoveBtn', () => {
         if (state.gameMode === 'online') {
-            showToast("Impossibile annullare mosse in una stanza online con codice");
+            showToast('In una partita online le mosse non si annullano.');
             return;
         }
         if (chess.history().length === 0) return;
 
         if (state.gameMode === 'ai' || state.gameMode === 'world-challenger') {
-            // Annulla sia la mossa dell'AI sia quella del giocatore
+            // Annulla sia la mossa del computer sia quella di chi gioca
             chess.undo();
-            chess.undo();
+            if (chess.turn() !== state.playerColor) chess.undo();
         } else {
             chess.undo();
         }
@@ -130,155 +214,100 @@ export function setupEventListeners() {
         // In due sullo stesso schermo tocca di nuovo a chi aveva mosso: la scacchiera lo segue
         alignLocalBoardNow();
         saveMatch();
-        showToast("Mossa annullata");
+        showToast('Mossa annullata');
     });
 
-    // Pulsante Patta
-    document.getElementById('drawGameBtn').addEventListener('click', async () => {
-        if (isWatchingOnly()) return;
-        if (state.matchEnded) {
-            triggerEndOfGame('Partita Patta', 'Fine Partita');
-            return;
-        }
-        const title = 'Partita Patta per Accordo';
-        const subtitle = 'I giocatori hanno concordato la patta';
-        await finishOnlineMatch(title, subtitle);
-        triggerEndOfGame(title, subtitle);
+    su('drawGameBtn', async () => {
+        if (isWatchingOnly() || state.matchEnded) return;
+        await finishOnlineMatch(titoloNeutro(null), MOTIVI.accordo);
+        concludiPartita({ vincitore: null, motivo: MOTIVI.accordo });
     });
+    su('resignGameBtn', abbandona);
 
-    // Pulsante Abbandona / Resa (Attiva subito il video di fine partita ZeroUno Solution)
-    document.getElementById('resignGameBtn').addEventListener('click', async () => {
-        if (isWatchingOnly()) return;
-        const winnerColor = state.playerColor === 'w' ? 'Nero' : 'Bianco';
-        const title = `Vittoria del ${winnerColor} per Abbandono`;
-        const subtitle = 'Partita conclusa per resa';
-
-        if (!state.matchEnded) await finishOnlineMatch(title, subtitle);
-        triggerEndOfGame(title, subtitle);
-    });
-
-    /*
-     * Chi sceglie come giocare dalla sala vuole vedere la scacchiera. Sul
-     * telefono la sala sta sotto: senza questo si resta a guardare il
-     * bottone appena premuto.
-     */
-    const avvia = (azione) => () => {
-        azione();
-        scrollBoardIntoView();
-    };
-
-    // Contro l'AI, e in due sullo stesso schermo
-    document.getElementById('startAiMatchBtn').addEventListener('click', avvia(startNewAiGame));
-    document.getElementById('startLocalMatchBtn').addEventListener('click', avvia(startNewLocalGame));
-
-    /*
-     * In due a distanza: una stanza privata e un link da mandare. Qui la
-     * scacchiera torna in vista solo se la stanza si apre davvero (lo fa
-     * firestore.js): con un codice sbagliato si resta dove si stava scrivendo.
-     */
-    document.getElementById('createPrivateRoomBtn').addEventListener('click', () => createOnlineRoom(true));
-    document.getElementById('joinRoomByCodeBtn').addEventListener('click', () => {
-        const code = document.getElementById('joinRoomCodeInput').value;
-        joinOnlineMatchById(code);
-    });
-
-    // Sala mondiale
-    document.getElementById('findWorldMatchBtn').addEventListener('click', avvia(findOrCreateWorldMatch));
-    document.getElementById('cancelMatchmakingBtn').addEventListener('click', () => {
-        cleanupActiveOnlineMatch();
-        startNewAiGame();
-    });
-    /*
-     * L'invito all'amico: un link che lo porta dentro la stanza senza
-     * fargli scrivere niente. Sul telefono si apre il foglio di
-     * condivisione (WhatsApp e le altre app); dove non c'e', l'invito
-     * finisce negli appunti, pronto da incollare.
-     */
-    const shareInviteBtn = document.getElementById('shareInviteBtn');
-    const puoCondividere = typeof navigator.share === 'function'
-        && Boolean(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
-    if (!puoCondividere) shareInviteBtn.textContent = 'Copia il link';
-
-    shareInviteBtn.addEventListener('click', async () => {
-        const code = document.getElementById('waitingRoomCodeDisplay').textContent;
-        const link = inviteLink(SITE_URL, code);
-        if (!link) return;
-
-        if (puoCondividere) {
-            try {
-                await navigator.share({ title: 'Scacchi ZeroUno', text: INVITE_TEXT, url: link });
-                return;
-            } catch (err) {
-                // Chi chiude il foglio senza mandare non vuole altro
-                if (err && err.name === 'AbortError') return;
-                // Qualsiasi altro intoppo: si ripiega sugli appunti
-            }
-        }
-        copyTextToClipboard(inviteMessage(link), 'Invito copiato: incollalo al tuo amico');
-    });
-    document.getElementById('copyPgnBtn').addEventListener('click', () => {
-        // A zero mosse non c'e' niente da copiare: il bottone e' spento (C5)
+    su('copyPgnBtn', () => {
+        // A zero mosse non c'e' niente da copiare: il bottone e' spento
         if (chess.history().length === 0) return;
-        const pgn = `${chess.pgn()}
-
-{Giocata su Scacchi ZeroUno: ${SITE_URL}}`;
-        copyTextToClipboard(pgn, "Notazione PGN copiata negli appunti");
+        const pgn = `${chess.pgn()}\n\n{Giocata su Scacchi ZeroUno: ${SITE_URL}}`;
+        copyTextToClipboard(pgn, 'Mosse copiate negli appunti');
     });
 
-    document.getElementById('challengeFriendBtn').addEventListener('click', () => {
-        copyTextToClipboard(
-            `Ti sfido a scacchi su Scacchi ZeroUno! Si gioca qui, gratis e senza registrarsi: ${SITE_URL}`,
-            'Sfida copiata: incollala a chi vuoi'
-        );
+    // Il riquadro d'attesa
+    su('cancelMatchmakingBtn', async () => {
+        await cleanupActiveOnlineMatch();
+        vaiAlMenu();
     });
+    su('playAiInsteadBtn', async () => {
+        await cleanupActiveOnlineMatch();
+        giocaControIlComputer(2, 'w');
+    });
+    su('keepSearchingBtn', continuaRicerca);
 
-    // Pulsanti Modale Video ZeroUno Solution
-    document.getElementById('openVideoPreviewBtn').addEventListener('click', () => {
-        triggerEndOfGame('Pausa Formativa ZeroUno Solution', 'Consiglio Tecnologico Selezionato');
-    });
-    document.getElementById('triggerEndVideoTestBtn').addEventListener('click', () => {
-        triggerEndOfGame('Pausa Formativa ZeroUno Solution', 'Consiglio Tecnologico Selezionato');
-    });
-    document.getElementById('nextRandomVideoBtn').addEventListener('click', () => {
-        const v = pickRandomZeroUnoVideo();
-        loadZeroUnoVideoInModal(v);
-    });
-    document.getElementById('closeGameOverModalBtn').addEventListener('click', closeGameOverModal);
-    document.getElementById('modalReviewBoardBtn').addEventListener('click', closeGameOverModal);
-    document.getElementById('modalPlayAgainBtn').addEventListener('click', () => {
+    // Fine partita
+    su('modalPlayAgainBtn', giocaAncora);
+    su('modalMenuBtn', () => {
         closeGameOverModal();
-        if (state.gameMode === 'local') startNewLocalGame();
-        else if (state.gameMode === 'online') findOrCreateWorldMatch();
-        else startNewAiGame();
+        tornaAlMenu();
     });
+    su('modalReviewBoardBtn', closeGameOverModal);
+    su('closeGameOverModalBtn', closeGameOverModal);
+    su('challengeFriendBtn', () => {
+        closeGameOverModal();
+        apriCondividi();
+    });
+    su('nextRandomVideoBtn', () => loadZeroUnoVideoInModal(pickRandomZeroUnoVideo()));
 
-    // Aggiunta nuovo video YouTube di ZeroUno Solution
-    }
+    // Uscire da una partita con una persona
+    su('leaveCancelBtn', () => chiudiFoglio('leaveSheet'));
+    su('leaveConfirmBtn', async () => {
+        chiudiFoglio('leaveSheet');
+        await abbandona();
+        closeGameOverModal();
+        await cleanupActiveOnlineMatch();
+        vaiAlMenu();
+    });
+}
 
+/* ------------------------------------------------------------------ */
+/* Avvio                                                                */
+/* ------------------------------------------------------------------ */
 
-// Avvio applicazione al caricamento della finestra
 window.onload = async function () {
     initPersistentBoardDOM();
     setupEventListeners();
+    setupFogli();
+    setupSostegno();
+    setupCondividi({ invitaPartita: invitaUnAmico, dopoAverMandato: dopoAverMandatoInvito });
+    setupSchermi({
+        computer: giocaControIlComputer,
+        riprendi: () => {
+            if (resumeSavedMatch()) vaiAllaPartita();
+            else vaiAlMenu();
+        }
+    });
 
     setupReviewControls();
     setupTimeControlSelects();
     setupNotationInput();
-    setupSidePanel();
     // Prima di riprendere una partita salvata: in due decide da che parte guardarla
     setupAutoFlipToggle();
     setupNameEditing();
     setupFullscreen();
     setupInstall();
     setupImpostazioni();
-    refreshBoardControls();   // all'apertura si gioca contro l'AI
-    setupPromoOverlay();
     initAnalytics();
 
-    // Se c'era una partita a meta', si riprende; altrimenti se ne apre una nuova
-    if (!resumeSavedMatch()) {
-        startNewAiGame();
-    }
+    // All'apertura: la scacchiera ferma, e la domanda «Come vuoi giocare?»
+    chess.reset();
+    renderBoard();
+    refreshBoardControls();
+    vaiAlMenu();
+
+    // Chi arriva da un invito vede prima il sostegno, poi entra
+    setAlInvito((entra) => chiediSostegno({
+        titolo: 'Ti hanno invitato a una partita',
+        etichetta: 'Entra in partita',
+        poi: entra
+    }));
 
     registerServiceWorker();
     await initFirebase();

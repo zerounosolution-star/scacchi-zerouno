@@ -26,7 +26,9 @@ const SEATS = [
 
 /** Il nome in questa fascia e' del giocatore umano e si puo' cambiare? */
 function isEditable(nameEl) {
-    if (!nameEl || !nameEl.textContent.includes('(Tu)')) return false;
+    if (!nameEl) return false;
+    const nome = nameEl.textContent.trim();
+    if (nome !== 'Tu' && !nome.endsWith('(Tu)')) return false;
     // Partita online abbinata: il nome e' gia' dall'altra parte
     if (state.gameMode === 'online' && state.currentMatchId) return false;
     return true;

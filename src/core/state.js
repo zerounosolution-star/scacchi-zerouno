@@ -48,8 +48,19 @@ export const state = {
      * deve muovere. La spegne la spunta nella linguetta «2 Giocatori».
      */
     localAutoFlip: true,
-    /** Livello dell'AI: 1 = facile, 2 = club, 3 = difficile */
+    /** Livello del computer: 1 = facile, 2 = medio, 3 = difficile */
     aiDifficulty: 2,
+    /** Il colore scelto contro il computer: 'w' | 'b' | 'random' */
+    aiColorChoice: 'w',
+    /**
+     * La veduta della pagina: 'menu' (si sceglie come giocare) o
+     * 'partita'. Nel menu la scacchiera e' ferma: nessuno muove.
+     * Parte da 'partita' perche' le prove fuori dal browser non hanno
+     * menu; il gioco vero la porta a 'menu' all'apertura (main.js).
+     */
+    vista: 'partita',
+    /** L'ultima partita online era su invito (stanza privata)? Serve a «Gioca ancora». */
+    onlinePrivata: false,
     /** Vero mentre l'AI sta cercando la mossa: impedisce ricerche sovrapposte. */
     aiThinking: false,
     matchEnded: false,
