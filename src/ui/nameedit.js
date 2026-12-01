@@ -15,6 +15,7 @@
 
 import { state } from '../core/state.js';
 import { showToast, getPlayerNickname, savePlayerNickname, getStoredNickname } from '../core/utils.js';
+import { nomeOffensivo, NOME_RIFIUTATO } from '../online/nomi.js';
 
 const MAX_NAME_LENGTH = 22;
 
@@ -70,7 +71,11 @@ function startEditing(nameEl, pencilBtn) {
         input.remove();
         nameEl.classList.remove('hidden');
 
-        if (salva && nuovo && nuovo !== getStoredNickname()) {
+        if (salva && nuovo && nomeOffensivo(nuovo)) {
+            // Un nome offensivo non si salva: resta quello di prima
+            nameEl.textContent = etichettaPrima;
+            showToast(NOME_RIFIUTATO);
+        } else if (salva && nuovo && nuovo !== getStoredNickname()) {
             savePlayerNickname(nuovo);
             // Un'unica fonte di verita': anche il campo della sala online
             const onlineInput = document.getElementById('playerNicknameInput');
@@ -104,6 +109,30 @@ export function setupNameEditing() {
     const onlineInput = document.getElementById('playerNicknameInput');
     const salvato = getStoredNickname();
     if (onlineInput && !onlineInput.value && salvato) onlineInput.value = salvato;
+
+    /*
+     * Il nome scritto nelle impostazioni si ricorda come quello della
+     * matita (prima valeva solo per la visita in corso). Un nome offensivo
+     * non si salva: il campo torna al nome di prima.
+     */
+    if (onlineInput) {
+        onlineInput.addEventListener('change', () => {
+            const nuovo = onlineInput.value.trim();
+            if (nuovo && nomeOffensivo(nuovo)) {
+                onlineInput.value = getStoredNickname();
+                showToast(NOME_RIFIUTATO);
+                return;
+            }
+            if (nuovo === getStoredNickname()) return;
+            savePlayerNickname(nuovo);
+            // La fascia con «(Tu)», se il nome si puo' ancora cambiare, prende quello nuovo
+            for (const seat of SEATS) {
+                const nameEl = document.getElementById(seat.name);
+                if (isEditable(nameEl)) nameEl.textContent = nuovo ? `${nuovo} (Tu)` : 'Tu';
+            }
+            refreshNamePencils();
+        });
+    }
 
     refreshNamePencils();
 }

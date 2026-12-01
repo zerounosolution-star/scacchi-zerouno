@@ -12,6 +12,7 @@
  *
  * Nessun accesso alla pagina e nessuna rete: si prova con `npm test`.
  */
+import { nomeOffensivo, NOME_NASCOSTO } from './nomi.js';
 
 /** Dopo mezz'ora una stanza in attesa non si mostra piu'. */
 export const LOBBY_ROOM_MAX_AGE_MS = 30 * 60 * 1000;
@@ -32,7 +33,9 @@ export function isValidRoomCode(code) {
 
 /**
  * Un nome altrui reso mostrabile: testo semplice, senza caratteri di
- * controllo, non piu' lungo del campo del nome. Mai vuoto.
+ * controllo, non piu' lungo del campo del nome. Mai vuoto. Un nome
+ * offensivo (online/nomi.js) diventa «Giocatore»: lo controlla anche la
+ * parte che verrebbe tagliata, perche' l'avversario non legga mezzo insulto.
  *
  * @param {unknown} name
  * @param {string} [fallback]
@@ -42,9 +45,10 @@ export function displayName(name, fallback = 'Scacchista') {
     if (typeof name !== 'string') return fallback;
     const pulito = name.replace(/[\u0000-\u001F\u007F]/g, ' ').replace(/\s+/g, ' ').trim();
     if (!pulito) return fallback;
-    return pulito.length > MAX_DISPLAY_NAME_LENGTH
+    const corto = pulito.length > MAX_DISPLAY_NAME_LENGTH
         ? pulito.slice(0, MAX_DISPLAY_NAME_LENGTH)
         : pulito;
+    return nomeOffensivo(pulito) || nomeOffensivo(corto) ? NOME_NASCOSTO : corto;
 }
 
 /**

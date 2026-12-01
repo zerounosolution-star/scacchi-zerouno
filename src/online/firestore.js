@@ -23,7 +23,7 @@ import { ZeroUnoChessEngine } from '../engine/chess-engine.js';
 import { APP_ID, loadFirebaseConfig, LOBBY_MAX_ROOMS } from '../config/app.config.js';
 import { chess, state } from '../core/state.js';
 import { playChessSound } from '../core/sound.js';
-import { showToast, getPlayerNickname, getStoredNickname } from '../core/utils.js';
+import { showToast, getPlayerNickname } from '../core/utils.js';
 import { renderBoard } from '../ui/board.js';
 import { updatePlayerCardsUI, startMatchTimers, applyClockIncrement } from '../ui/panels.js';
 import { checkAndHandleGameOver, concludiPartita } from '../ui/gameover.js';
@@ -31,6 +31,7 @@ import { mostraInvito, mostraRicerca, nascondiAttesa } from '../ui/attesa.js';
 import { chiudiSostegno } from '../ui/sostegno.js';
 import { vaiAllaPartita } from '../ui/schermi.js';
 import { visibleLobbyRooms, displayName, isValidRoomCode, pickRoomToJoin, MATCH_HEARTBEAT_MS } from './lobby.js';
+import { nomeAutomatico, NOME_NASCOSTO } from './nomi.js';
 import { findMoveToFen } from './sync.js';
 import { vincitoreDaTitolo } from '../game/esito.js';
 
@@ -516,22 +517,24 @@ export function listenToActiveMatch(roomCode) {
                 if (aspettavoIo) {
                     state.matchEnded = false;
                     startMatchTimers();
-                    showToast(`È arrivato ${blackName}: tocca a te, hai il Bianco.`, 'gold');
+                    // Un nome fermato dal filtro si legge «un giocatore», non «Giocatore» senza articolo
+                    const chi = blackName === NOME_NASCOSTO ? 'un giocatore' : blackName;
+                    showToast(`È arrivato ${chi}: tocca a te, hai il Bianco.`, 'gold');
                 }
             }
 
             const io = state.currentUser ? state.currentUser.uid : null;
             /*
-             * Il proprio nome: «Tu» finche' non se ne sceglie uno. Prima
-             * compariva «Giocatore_UTEN (Tu)», un nome da macchina che
-             * nessuno ha scelto (master-designer, 1.12.2026). Se il nome
-             * si cambia a partita iniziata, qui resta quello nuovo;
-             * l'avversario continua a vedere quello scritto nella stanza.
+             * Il proprio nome, com'e' scritto nella stanza: lo stesso che
+             * legge l'avversario. Quello automatico («Giocatore_UTEN»), un
+             * nome da macchina che nessuno ha scelto, diventa «Tu»
+             * (master-designer, 1.12.2026). Il 2.12 il nome si prende dalla
+             * stanza e non dalla memoria: anche quello scritto solo nelle
+             * impostazioni compare uguale ai due lati del tavolo.
              */
-            const nomeScelto = getStoredNickname();
             const tu = (nome, uid) => {
                 if (!uid || uid !== io || state.spectator) return nome;
-                return nomeScelto ? `${displayName(nomeScelto)} (Tu)` : 'Tu';
+                return nomeAutomatico(nome) ? 'Tu' : `${nome} (Tu)`;
             };
             updatePlayerCardsUI(tu(whiteName, data.whiteUid), tu(blackName, data.blackUid));
 

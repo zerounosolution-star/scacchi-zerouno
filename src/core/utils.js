@@ -6,6 +6,7 @@
  */
 
 import { chess, state } from './state.js';
+import { nomeOffensivo } from '../online/nomi.js';
 
 /**
  * Notifica a comparsa.
@@ -59,13 +60,17 @@ export function copyTextToClipboard(text, confirmMessage = "Copiato negli appunt
 /** Chiave del nome scelto, ricordato tra una visita e l'altra. */
 const NICKNAME_KEY = 'zerouno_nome_giocatore';
 
+/**
+ * Il nome che parte verso l'avversario. Un nome offensivo (online/nomi.js)
+ * non parte mai: si passa al ripiego successivo, fino al nome automatico.
+ */
 export function getPlayerNickname() {
     const input = document.getElementById('playerNicknameInput');
     const val = input ? input.value.trim() : '';
-    if (val) return val;
+    if (val && !nomeOffensivo(val)) return val;
     try {
         const saved = localStorage.getItem(NICKNAME_KEY);
-        if (saved) return saved;
+        if (saved && !nomeOffensivo(saved)) return saved;
     } catch (err) {
         // Senza memoria locale si va avanti coi ripieghi qui sotto
     }
@@ -75,10 +80,11 @@ export function getPlayerNickname() {
     return 'Scacchista_01';
 }
 
-/** Il nome salvato, o stringa vuota. */
+/** Il nome salvato, o stringa vuota (anche se quello salvato e' offensivo). */
 export function getStoredNickname() {
     try {
-        return localStorage.getItem(NICKNAME_KEY) || '';
+        const saved = localStorage.getItem(NICKNAME_KEY) || '';
+        return nomeOffensivo(saved) ? '' : saved;
     } catch (err) {
         return '';
     }

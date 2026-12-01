@@ -110,6 +110,7 @@ pezzo di pagina che il codice va a prendere deve esistere davvero.
 │   └── online/
 │       ├── firestore.js        Multiplayer in tempo reale
 │       ├── lobby.js            Quali stanze si vedono nella sala (puro, testabile)
+│       ├── nomi.js             I nomi offensivi che non si mostrano (puro, testabile)
 │       ├── invite.js           Il link d'invito per l'amico (puro, testabile)
 │       └── sync.js             La mossa dell'avversario dalla posizione (puro, testabile)
 └── tests/

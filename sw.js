@@ -24,7 +24,7 @@
  * la versione vecchia fino alla scadenza della cache del browser.
  */
 
-const CACHE_VERSION = 'v35';
+const CACHE_VERSION = 'v36';
 const CACHE_NAME = `scacchi-zerouno-${CACHE_VERSION}`;
 
 /** File indispensabili per giocare senza rete. */
@@ -76,6 +76,7 @@ const APP_SHELL = [
     './src/online/firestore.js',
     './src/online/invite.js',
     './src/online/lobby.js',
+    './src/online/nomi.js',
     './src/online/sync.js'
 ];
 
