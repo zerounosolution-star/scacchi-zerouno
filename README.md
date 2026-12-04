@@ -37,10 +37,11 @@ npx serve .
 npm test
 ```
 
-175 prove che girano fuori dal browser, senza dipendenze.
+258 prove che girano fuori dal browser, senza dipendenze.
 
 Le regole: arrocco, presa en passant, promozione, scacco matto, stallo,
-materiale insufficiente, patta per ripetizione, regola delle 50 mosse,
+materiale insufficiente (anche i soli alfieri, tutti sullo stesso colore),
+patta per ripetizione, regola delle 50 mosse,
 pezzi inchiodati, annullamento della mossa, lettura e scrittura FEN,
 notazione non ambigua quando due pezzi arrivano sulla stessa casa.
 
@@ -57,6 +58,22 @@ evitare e' aggiungere un file e accorgersene solo senza rete).
 Il gioco in due: la scacchiera che si gira verso chi deve muovere, il link
 d'invito, la linguetta che tiene tutto insieme, e una guardia generale: ogni
 pezzo di pagina che il codice va a prendere deve esistere davvero.
+
+L'allenatore (4.12.2026): cosa vede sulla scacchiera (pezzi in pericolo,
+matto in una, minaccia di matto, forchetta), come giudica una mossa con il
+motore e come aiuta in due passi. Le posizioni sono vere e il motore e'
+quello del gioco: un allenatore che chiama errore una mossa buona fa piu'
+danno di nessun allenatore. Le prove coprono anche le correzioni della
+revisione del 4.12.2026: il pezzo lasciato a un pedone, i pezzi inchiodati,
+la presa al varco, il matto visto solo dopo la mossa, le strade vere per
+uscire dallo scacco, la partita gia' persa.
+
+Le regole e il gioco di fronte: il gruppo «Per imparare», i disegni del
+foglio delle regole confrontati con le mosse vere del motore, il pannello
+dell'allenatore, i pezzi girati per chi sta in alto e il salvataggio che si
+ricorda come si giocava. Due prove girano davvero su una pagina finta: il
+foglio delle regole che si riapre dall'inizio, e la fine della partita che
+spegne «Tocca a te», l'orologio che correva e la riga sotto il titolo.
 
 ---
 
@@ -103,9 +120,12 @@ pezzo di pagina che il codice va a prendere deve esistere davvero.
 │   │   ├── review.js           Rivedere una mossa passata
 │   │   ├── panels.js           Turno, notazione, catture, orologi
 │   │   ├── orientation.js      Gira la scacchiera: bottone Ruota e rotazione automatica
+│   │   ├── allenatore.js       L'allenatore sullo schermo: consigli, aiuto, «Riprova»
+│   │   ├── regole.js           Il foglio delle regole e i suoi disegni
 │   │   └── gameover.js         Fine partita e video del canale
 │   ├── game/
 │   │   ├── modes.js            Avvio delle modalita' di gioco
+│   │   ├── allenatore.js       L'allenatore: cosa vede, cosa dice, come giudica (puro, testabile)
 │   │   └── autoflip.js         In due: da che parte si guarda la scacchiera (puro, testabile)
 │   └── online/
 │       ├── firestore.js        Multiplayer in tempo reale
@@ -123,6 +143,8 @@ pezzo di pagina che il codice va a prendere deve esistere davvero.
     ├── indue.test.mjs          Test del gioco in due: rotazione, invito, linguetta, crediti
     ├── pagina.test.mjs         Test della pagina: niente programmi esterni, un solo foglio di stile
     ├── menu.test.mjs           Test del menu, del sostegno, della condivisione e della ricerca nel mondo
+    ├── allenatore.test.mjs     Test dell'allenatore, con posizioni vere e il motore del gioco
+    ├── imparare.test.mjs       Test delle regole, del pannello dell'allenatore e del gioco di fronte
     └── regole.test.mjs         Test che gioco e regole del database vadano d'accordo
 ```
 
@@ -190,11 +212,64 @@ con il messaggio gia' scritto.
 
 ## Giocare in due sullo stesso telefono
 
-La scacchiera si gira da sola verso chi deve muovere, mezzo secondo dopo la
-mossa. La spunta «Gira la scacchiera a ogni mossa» la tiene ferma, per chi
-gioca seduto di fronte all'altro. Quando girare lo decide
+Richiesta del titolare (4.12.2026): giocare «uno di fronte all'altro senza
+dover girare il telefono». Nella pagina «Con un amico», sotto «Sullo stesso
+telefono», ci sono due bottoni al posto della vecchia spunta.
+
+**Uno di fronte all'altro.** Il telefono sta sul tavolo e la scacchiera non
+gira mai. I pezzi di chi siede in alto sono girati verso di lui, e cosi' la
+sua carta con l'orologio. Sulla carta di chi deve muovere compare «Tocca a
+te». Sono girati anche il pezzo che si trascina e la scelta della
+promozione. Il disegno lo decide il foglio di stile, dagli attributi
+`data-faccia` sul body e `data-capovolto` sui pezzi
+([`src/ui/board.js`](src/ui/board.js), [`src/ui/input.js`](src/ui/input.js)).
+
+**Seduti vicini.** La scacchiera si gira da sola verso chi deve muovere,
+mezzo secondo dopo la mossa. Quando girare lo decide
 [`src/game/autoflip.js`](src/game/autoflip.js); chi gira davvero e'
 [`src/ui/orientation.js`](src/ui/orientation.js).
+
+Il bottone «Gira» resta in tutti e due i modi. La partita salvata si ricorda
+quale dei due si stava giocando.
+
+## Per imparare: l'allenatore e le regole
+
+Richiesta del titolare (4.12.2026): «una sezione con le regole e una che ti
+insegna a giocare con trucchi e consigli mentre giochi, tipo allenatore».
+Nel menu, sotto le tre scelte, il gruppo «Per imparare» ha due righe.
+
+**Gioca con l'allenatore.** Una partita contro il computer al livello
+Facile, col Bianco e senza orologio. Quando tocca a chi impara, il pannello
+sotto la scacchiera da' un consiglio: prima lo scacco, poi un matto da dare,
+una minaccia di matto, un pezzo in pericolo, poi il centro, lo sviluppo,
+l'arrocco e i trucchi del mestiere. Se il motore vede una presa o una
+forchetta, il consiglio generico lascia il posto a quello. Sotto scacco
+dice solo le strade che ci sono davvero (spostare il re, mettere un pezzo
+in mezzo, prendere chi da' scacco).
+
+Dopo ogni mossa una riga piccola dice com'era. Se la mossa perde un pezzo,
+lascia un matto o butta via molto, il computer si ferma (e il suo orologio
+con lui) e l'allenatore chiede «Vuoi riprovare?»: «Riprova» toglie la
+mossa, «Gioca così» la lascia. La pausa vale anche dopo «Riprendi la
+partita»: l'ultima mossa si giudica di nuovo. Se in una partita gia' persa
+ogni mossa perde, l'allenatore non ferma il computer. «Aiutami» indica
+prima il pezzo, poi la mossa con il perche'.
+
+Il bottone «Allenatore» sotto la scacchiera lo accende e lo spegne in ogni
+partita contro il computer. Le ricerche dell'allenatore girano in un
+lavoratore loro ([`src/engine/ai.js`](src/engine/ai.js)): il computer non
+aspetta mai l'allenatore. La logica sta in
+[`src/game/allenatore.js`](src/game/allenatore.js), pura e provata; lo
+schermo in [`src/ui/allenatore.js`](src/ui/allenatore.js).
+
+**Le regole degli scacchi.** Un foglio con le regole principali, scritte
+semplici: come si vince, come si muovono i pezzi con un disegno per
+ciascuno, arrocco, promozione e presa al varco, scacco, matto e patta, il
+valore dei pezzi, il tempo, come si gioca qui. Si apre dal menu, dal
+pannello dell'allenatore e dalle impostazioni
+([`src/ui/regole.js`](src/ui/regole.js)). I disegni nascono la prima volta
+che si apre il foglio, e le prove li confrontano con le mosse vere del
+motore.
 
 ---
 
@@ -243,6 +318,16 @@ L'elenco sta in `TIME_CONTROLS`, dentro
 [`src/config/app.config.js`](src/config/app.config.js): aggiungere un tempo
 vuol dire aggiungere una riga. Il tempo scelto fa parte della partita
 salvata.
+
+La partita «Gioca con l'allenatore» e' senza orologio: chi impara ha tutto
+il tempo che vuole. Vale solo contro il computer (`orologioSpento` in
+[`src/ui/panels.js`](src/ui/panels.js)): online e in due l'orologio c'e'
+sempre. Acceso col bottone «Allenatore», in una partita col tempo,
+l'orologio resta e si ferma solo mentre l'allenatore aspetta una scelta.
+
+Chi finisce il tempo perde. Se pero' all'avversario e' rimasto solo il re,
+e' patta: con il re da solo non si puo' dare matto (`soloIlRe` in
+[`src/ui/panels.js`](src/ui/panels.js), revisione del 4.12.2026).
 
 ---
 

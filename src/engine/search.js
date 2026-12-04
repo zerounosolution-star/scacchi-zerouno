@@ -28,7 +28,7 @@ import { ZeroUnoChessEngine } from './chess-engine.js';
 export const PIECE_VALUES = { p: 100, n: 320, b: 330, r: 500, q: 900, k: 20000 };
 
 /** Punteggio di uno scacco matto. Si riduce con la distanza, per preferire i matti brevi. */
-const MATE_SCORE = 99999;
+export const MATE_SCORE = 99999;
 
 /*
  * Tabelle posizionali, dal punto di vista del Bianco.
@@ -1025,6 +1025,13 @@ export function chooseMove(fen, level = 2, options = {}) {
 
     const startedAt = Date.now();
     const deadline = startedAt + timeBudgetMs;
+    /*
+     * Profondita' minima (solo l'allenatore la chiede): i giri fino a li'
+     * hanno fino a quattro volte il tempo, perche' una ricerca «piu' a fondo»
+     * che si ferma alla profondita' di prima non vede niente di nuovo
+     * (revisione 4.12.2026).
+     */
+    const minDepth = Math.min(options.minDepth || 0, settings.maxDepth);
     const isMaximizing = game.turn() === 'w';
 
     // Livello 1: gioca d'istinto, e ogni tanto sbaglia apposta.
@@ -1058,7 +1065,7 @@ export function chooseMove(fen, level = 2, options = {}) {
     // Approfondimento progressivo: ogni giro scende di un livello.
     for (let depth = 1; depth <= settings.maxDepth; depth++) {
         const ctx = {
-            deadline,
+            deadline: depth <= minDepth ? startedAt + 4 * timeBudgetMs : deadline,
             quiescencePlies: settings.quiescencePlies,
             ply: 0,
             nodes: 0,
@@ -1145,7 +1152,7 @@ export function chooseMove(fen, level = 2, options = {}) {
             reachedDepth = depth;
         }
 
-        if (ctx.timedOut || Date.now() > deadline) break;
+        if (ctx.timedOut || (Date.now() > deadline && depth >= minDepth)) break;
 
         // Matto trovato: inutile cercare oltre.
         if (Math.abs(bestScore) >= MATE_SCORE - 100) break;

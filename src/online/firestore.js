@@ -370,6 +370,7 @@ async function apriStanza(isPrivate) {
     state.playerColor = 'w';
     state.boardOrientation = 'w';
     state.matchEnded = false;
+    state.allenatoreAttende = false; // una pausa dell'allenatore non passa in una partita online
     startMatchTimers();
     renderBoard();
 
@@ -472,6 +473,7 @@ export async function joinOnlineMatchById(roomCodeInput, { soloSeLibera = false,
         chess.reset();
         state.lastMoveSquares = { from: null, to: null };
         state.matchEnded = false;
+        state.allenatoreAttende = false; // una pausa dell'allenatore non passa in una partita online
         startMatchTimers();
 
         // Dentro: la ricerca nel mondo e' finita
@@ -516,6 +518,7 @@ export function listenToActiveMatch(roomCode) {
                 chiudiSostegno();
                 if (aspettavoIo) {
                     state.matchEnded = false;
+                    state.allenatoreAttende = false; // una pausa dell'allenatore non passa in una partita online
                     startMatchTimers();
                     // Un nome fermato dal filtro si legge «un giocatore», non «Giocatore» senza articolo
                     const chi = blackName === NOME_NASCOSTO ? 'un giocatore' : blackName;

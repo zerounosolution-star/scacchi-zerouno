@@ -5,18 +5,20 @@
  * resta reattiva mentre l'AI pensa: la scacchiera si ridisegna, gli
  * orologi scorrono, i bottoni rispondono.
  *
- * Riceve { id, fen, level, timeBudgetMs, positionHistory } e risponde con
- * { id, move } oppure { id, error }.
+ * Riceve { id, fen, level, timeBudgetMs, positionHistory, minDepth } e
+ * risponde con { id, move } oppure { id, error }. minDepth lo manda solo
+ * l'allenatore, quando guarda piu' a fondo.
  */
 
 import { chooseMove } from './search.js';
 
 self.addEventListener('message', (event) => {
-    const { id, fen, level, timeBudgetMs, positionHistory } = event.data || {};
+    const { id, fen, level, timeBudgetMs, positionHistory, minDepth } = event.data || {};
 
     try {
         const options = { positionHistory };
         if (timeBudgetMs) options.timeBudgetMs = timeBudgetMs;
+        if (minDepth) options.minDepth = minDepth;
         const move = chooseMove(fen, level, options);
         self.postMessage({ id, move });
     } catch (error) {

@@ -104,6 +104,30 @@ test('materiale insufficiente: re contro re e alfiere', () => {
     assert.equal(g.in_draw(), true);
 });
 
+test('materiale insufficiente: solo alfieri, tutti sullo stesso colore (revisione 4.12.2026)', () => {
+    const esito = (fen) => {
+        const g = new ZeroUnoChessEngine();
+        g.load(fen);
+        return g.insufficient_material();
+    };
+    // Alfiere contro alfiere, tutti e due su case scure (c1 e d4): patta
+    assert.equal(esito('8/8/4k3/8/3b4/8/4K3/2B5 w - - 0 1'), true);
+    // Due alfieri dello stesso giocatore sullo stesso colore (c1 ed e3)
+    assert.equal(esito('8/8/4k3/8/8/4B3/4K3/2B5 w - - 0 1'), true);
+    // Tre alfieri, di tutti e due, tutti su case scure (c1, e3, d4)
+    assert.equal(esito('8/8/4k3/8/3b4/4B3/4K3/2B5 w - - 0 1'), true);
+    // Tre alfieri su colori misti (d6 scura, d3 e f1 chiare)
+    assert.equal(esito('8/8/3bk3/8/8/3B4/4K3/5B2 w - - 0 1'), false);
+    // Colori diversi (c1 scura, e4 chiara): il matto si puo' ancora dare
+    assert.equal(esito('8/8/4k3/8/4b3/8/4K3/2B5 w - - 0 1'), false);
+    // Basta un altro pezzo o un pedone, e non e' piu' patta
+    assert.equal(esito('8/8/4k3/8/3b4/8/4K3/2B2N2 w - - 0 1'), false);
+    assert.equal(esito('8/8/4k3/8/3b4/8/4KP2/2B5 w - - 0 1'), false);
+    assert.equal(esito('8/8/4k3/8/8/8/4K3/R7 w - - 0 1'), false);
+    // La partenza
+    assert.equal(esito('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'), false);
+});
+
 test('annulla mossa: la posizione torna identica', () => {
     const g = new ZeroUnoChessEngine();
     const partenza = g.fen();

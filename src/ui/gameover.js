@@ -91,6 +91,19 @@ export function concludiPartita({ vincitore = null, motivo = MOTIVI.patta } = {}
 
     state.matchEnded = true;
     if (state.timerInterval) clearInterval(state.timerInterval);
+    // Uno di fronte all'altro: a partita finita non tocca piu' a nessuno
+    // (la scritta «Tocca a te» restava sulla fascia; revisione 4.12.2026)
+    document.querySelectorAll('.zu-posto').forEach((posto) => { posto.dataset.turno = ''; });
+    // Lo stesso per l'orologio che correva e per la riga sotto il titolo:
+    // l'ultima mossa li aveva disegnati a partita ancora in corso
+    for (const id of ['bottomTimerBox', 'topTimerBox']) {
+        const orologio = document.getElementById(id);
+        if (orologio) orologio.dataset.active = '';
+    }
+    const puntino = document.getElementById('turnIndicatorDot');
+    if (puntino) puntino.dataset.state = 'over';
+    const riga = document.getElementById('mouseInstructionBanner');
+    if (riga) riga.textContent = 'Partita finita';
     playChessSound('end');
 
     const chi = { gameMode: state.gameMode, playerColor: state.playerColor, spectator: state.spectator, vincitore };
@@ -115,7 +128,7 @@ export function concludiPartita({ vincitore = null, motivo = MOTIVI.patta } = {}
      * una partita ha un motivo per tenersi il gioco, chi e' appena
      * arrivato no. Vedi ui/install.js.
      */
-    window.dispatchEvent(new Event('zu:partita-finita'));
+    window.dispatchEvent(new CustomEvent('zu:partita-finita', { detail: { vincitore, motivo } }));
 }
 
 export function closeGameOverModal() {

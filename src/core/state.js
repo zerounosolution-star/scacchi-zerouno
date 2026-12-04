@@ -45,13 +45,32 @@ export const state = {
     boardOrientation: 'w',
     /**
      * In due sullo stesso schermo la scacchiera si gira da sola verso chi
-     * deve muovere. La spegne la spunta nella linguetta «2 Giocatori».
+     * deve muovere. Spenta uno di fronte all'altro (startNewLocalGame).
      */
     localAutoFlip: true,
+    /**
+     * In due uno di fronte all'altro (4.12.2026): il telefono sta fermo sul
+     * tavolo, i pezzi e la fascia di chi siede in alto sono girati verso di
+     * lui. Nessuno gira il telefono e la scacchiera non si gira da sola.
+     */
+    facciaAFaccia: false,
     /** Livello del computer: 1 = facile, 2 = medio, 3 = difficile */
     aiDifficulty: 2,
     /** Il colore scelto contro il computer: 'w' | 'b' | 'random' */
     aiColorChoice: 'w',
+    /**
+     * L'allenatore (4.12.2026): contro il computer, consigli a ogni mossa,
+     * il giudizio sulla mossa appena fatta e l'aiuto a richiesta.
+     * Lo comanda ui/allenatore.js.
+     */
+    allenatore: false,
+    /** Vero mentre l'allenatore aspetta «Riprova» o «Gioca così»: il computer non muove. */
+    allenatoreAttende: false,
+    /**
+     * Le case che l'allenatore indica sulla scacchiera:
+     * { aiuto: ['g1', 'f3'], pericolo: ['d5'] }.
+     */
+    segniAllenatore: { aiuto: [], pericolo: [] },
     /**
      * La veduta della pagina: 'menu' (si sceglie come giocare) o
      * 'partita'. Nel menu la scacchiera e' ferma: nessuno muove.
@@ -63,6 +82,15 @@ export const state = {
     onlinePrivata: false,
     /** Vero mentre l'AI sta cercando la mossa: impedisce ricerche sovrapposte. */
     aiThinking: false,
+    /** La posizione su cui l'AI sta pensando (FEN), o null. */
+    aiThinkingFen: null,
+    /**
+     * Il numero della partita: cresce a ogni partita nuova e a ogni ripresa.
+     * Una mossa del computer chiesta in una partita non vale nella partita
+     * dopo, anche se comincia dalla stessa posizione (engine/ai.js,
+     * revisione 4.12.2026).
+     */
+    partita: 0,
     matchEnded: false,
 
     // --- Interazione con la scacchiera ---
@@ -83,6 +111,10 @@ export const state = {
     whiteTimeSeconds: timeControlById(DEFAULT_TIME_CONTROL_ID).seconds,
     blackTimeSeconds: timeControlById(DEFAULT_TIME_CONTROL_ID).seconds,
     timerInterval: null,
+    /** Partita senza orologio: quelle con l'allenatore, dove si impara con calma. */
+    senzaOrologio: false,
+    /** Orologio fermo per un momento: mentre l'allenatore aspetta una scelta. */
+    orologioFermo: false,
 
     // --- Audio ---
     soundEnabled: true,

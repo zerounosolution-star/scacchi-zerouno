@@ -18,6 +18,31 @@ import { checkAndHandleGameOver } from './gameover.js';
 import { syncOnlineMove } from '../online/firestore.js';
 import { scheduleLocalAutoFlip } from './orientation.js';
 
+/**
+ * Uno di fronte all'altro: il pezzo in mano, e la scelta della
+ * promozione, si girano verso chi siede in alto (4.12.2026).
+ */
+function capovoltoPer(colore) {
+    return state.gameMode === 'local' && state.facciaAFaccia && colore !== state.boardOrientation ? '1' : '';
+}
+
+/**
+ * Chi guarda le mosse della partita contro il computer: l'allenatore.
+ *
+ * Si chiama dopo ogni mossa giocata (non dopo la fine della partita),
+ * con la mossa e la posizione di prima. Se restituisce true, la mossa
+ * del computer la fa partire lui: l'allenatore vuole prima dire la sua
+ * sulla mossa appena giocata, e se e' un errore lasciar riprovare.
+ *
+ * @type {null | ((mossa: object, fenPrima: string) => boolean)}
+ */
+let osservatoreMosse = null;
+
+/** Lo registra ui/allenatore.js. */
+export function setOsservatoreMosse(fn) {
+    osservatoreMosse = typeof fn === 'function' ? fn : null;
+}
+
 export function setupDesktopMouseAndTouchHandlers() {
     const boardEl = document.getElementById('chessboard');
     const floatingEl = document.getElementById('floatingDragPiece');
@@ -44,6 +69,7 @@ export function setupDesktopMouseAndTouchHandlers() {
         if (!dragState.isDraggingVisual && dist > 4) {
             dragState.isDraggingVisual = true;
             floatingEl.innerHTML = PIECE_SVGS[dragState.pieceKey] || '';
+            floatingEl.dataset.capovolto = capovoltoPer(dragState.pieceKey[0]);
             floatingEl.style.display = 'block';
             renderBoard();
         }
@@ -106,6 +132,7 @@ export function setupDesktopMouseAndTouchHandlers() {
         if (!dragState.isDraggingVisual && Math.hypot(dx, dy) > 6) {
             dragState.isDraggingVisual = true;
             floatingEl.innerHTML = PIECE_SVGS[dragState.pieceKey] || '';
+            floatingEl.dataset.capovolto = capovoltoPer(dragState.pieceKey[0]);
             floatingEl.style.display = 'block';
         }
         if (dragState.isDraggingVisual) {
@@ -153,6 +180,11 @@ export function handlePointerDownOnSquare(squareName, clientX, clientY) {
 
     if (state.matchEnded) {
         showToast("La partita è conclusa. Clicca 'Nuova Partita' per giocare ancora.");
+        return;
+    }
+
+    if (state.allenatoreAttende && (state.gameMode === 'ai' || state.gameMode === 'world-challenger')) {
+        showToast('Prima scegli: «Riprova» o «Gioca così».');
         return;
     }
 
@@ -208,6 +240,7 @@ export function openPromotionModal(fromSq, toSq, color) {
     const overlay = document.getElementById('promotionOverlay');
     const choicesContainer = document.getElementById('promotionChoices');
     choicesContainer.innerHTML = '';
+    overlay.dataset.capovolto = capovoltoPer(color);
 
     const pieces = [
         { code: 'q', name: 'Regina' },
@@ -239,6 +272,7 @@ export function openPromotionModal(fromSq, toSq, color) {
 }
 
 export async function executeMove(fromSq, toSq, promotionPiece = 'q') {
+    const fenPrima = chess.fen();
     const moveObj = chess.move({
         from: fromSq,
         to: toSq,
@@ -280,8 +314,21 @@ export async function executeMove(fromSq, toSq, promotionPiece = 'q') {
     // In due sullo stesso schermo la scacchiera si gira verso chi deve muovere
     scheduleLocalAutoFlip();
 
+    const controIlComputer = state.gameMode === 'ai' || state.gameMode === 'world-challenger';
+    if (!controIlComputer || state.matchEnded) return;
+
+    // L'allenatore guarda la mossa; se tocca al computer, decide lui quando farlo muovere
+    if (osservatoreMosse) {
+        try {
+            if (osservatoreMosse(moveObj, fenPrima)) return;
+        } catch (err) {
+            console.error('Allenatore:', err);
+        }
+    }
+
     // Se siamo contro AI o contro uno Sfidante Internazionale simulato ed è il suo turno
-    if ((state.gameMode === 'ai' || state.gameMode === 'world-challenger') && chess.turn() !== state.playerColor && !state.matchEnded) {
-        setTimeout(() => makeAiMove(), 380);
+    if (chess.turn() !== state.playerColor) {
+        const partita = state.partita;
+        setTimeout(() => makeAiMove(partita), 380);
     }
 }

@@ -66,4 +66,8 @@ export function setupImpostazioni() {
      */
     const schermoIntero = document.getElementById('fullscreenBtn');
     if (schermoIntero) schermoIntero.addEventListener('click', () => chiudi());
+
+    // Le regole si aprono in un foglio: la finestrella si chiude prima (4.12.2026)
+    const regole = document.getElementById('rulesMenuBtn');
+    if (regole) regole.addEventListener('click', () => chiudi(true));
 }

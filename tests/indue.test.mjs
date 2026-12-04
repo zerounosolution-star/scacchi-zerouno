@@ -114,19 +114,29 @@ const paginaAmico = pezzo('data-pagina="amico"', '<!-- ================= LA PART
 const attesa = pezzo('id="matchmakingOverlay"', '<!-- Chi siede in basso -->');
 
 test('pagina: giocare con un amico sta tutto in una pagina del menu', () => {
-    for (const id of ['startLocalMatchBtn', 'localAutoFlipToggle', 'localTimeControlSelect',
+    for (const id of ['startFacciaMatchBtn', 'startLocalMatchBtn', 'localTimeControlSelect',
         'createPrivateRoomBtn', 'joinRoomCodeInput', 'joinRoomByCodeBtn']) {
         assert.ok(paginaAmico.includes(`id="${id}"`), `${id} deve stare nella pagina «Con un amico»`);
     }
     // L'invito con un link viene prima: e' la strada che si cercava e non si trovava
-    assert.ok(paginaAmico.indexOf('id="createPrivateRoomBtn"') < paginaAmico.indexOf('id="startLocalMatchBtn"'));
+    assert.ok(paginaAmico.indexOf('id="createPrivateRoomBtn"') < paginaAmico.indexOf('id="startFacciaMatchBtn"'));
 });
 
-test('pagina: la rotazione automatica parte accesa', () => {
-    const spunta = paginaAmico.match(/<input id="localAutoFlipToggle"[^>]*>/);
-    assert.ok(spunta, 'spunta non trovata');
-    assert.match(spunta[0], /type="checkbox"/);
-    assert.match(spunta[0], /\bchecked\b/);
+test('pagina: sullo stesso telefono due modi, e prima quello di fronte (4.12.2026)', () => {
+    /*
+     * «Se si gioca in due sarebbe molto piu' pratico e comodo poterlo fare
+     * uno di fronte all'altro senza dover girare il telefono» (il titolare).
+     * La spunta «Gira la scacchiera a ogni mossa» e' diventata due bottoni.
+     */
+    assert.ok(!paginaAmico.includes('localAutoFlipToggle'), 'e tornata la spunta');
+    const faccia = paginaAmico.indexOf('id="startFacciaMatchBtn"');
+    const vicini = paginaAmico.indexOf('id="startLocalMatchBtn"');
+    assert.ok(faccia > 0 && faccia < vicini, 'prima «Uno di fronte all altro», poi «Seduti vicini»');
+    assert.match(paginaAmico.slice(faccia, vicini), />Uno di fronte all'altro</);
+    assert.match(paginaAmico.slice(vicini), />Seduti vicini</);
+    const avvio = leggi('src/main.js');
+    assert.match(avvio, /su\('startFacciaMatchBtn', \(\) => giocaInDue\(true\)\)/);
+    assert.match(avvio, /su\('startLocalMatchBtn', \(\) => giocaInDue\(false\)\)/);
 });
 
 test('pagina: chi aspetta l\'amico ha una cosa sola da fare, mandargli il link', () => {

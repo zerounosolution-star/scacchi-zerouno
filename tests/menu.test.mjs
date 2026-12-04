@@ -189,7 +189,7 @@ test('sostegno: i quattro social sono quelli del sito, e si aprono in una scheda
 test('sostegno: compare a ogni partita, e il computer aspetta che si chiuda', () => {
     const main = leggi('src/main.js');
     const computer = main.slice(main.indexOf('function giocaControIlComputer'), main.indexOf('function giocaInDue'));
-    assert.match(computer, /startNewAiGame\(\{ aspetta: true \}\)/, 'il computer muove prima che si chiuda il foglio');
+    assert.match(computer, /startNewAiGame\(\{ aspetta: true\b/, 'il computer muove prima che si chiuda il foglio');
     assert.match(computer, /chiediSostegno\(\{ poi: \(\) => faiMuovereIlComputerSeTocca\(\) \}\)/);
     const inDue = main.slice(main.indexOf('function giocaInDue'), main.indexOf('async function giocaConIlMondo'));
     assert.match(inDue, /chiediSostegno\(\)/, 'in due il foglio non compare');

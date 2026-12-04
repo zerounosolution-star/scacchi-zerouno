@@ -912,16 +912,32 @@ export class ZeroUnoChessEngine {
         return (this.positionCounts.get(this.positionKey()) || 0) >= 3;
     }
 
+    /**
+     * Nessuno dei due puo' piu' dare matto: re contro re, un cavallo o un
+     * alfiere soli, oppure solo alfieri (di chiunque siano) tutti su case
+     * dello stesso colore. Le regole del gioco dicono che i primi casi li
+     * riconosce da solo (revisione 4.12.2026).
+     *
+     * @returns {boolean}
+     */
     insufficient_material() {
         const pieces = [];
+        // Bit 1: alfieri su case di un colore; bit 2: sull'altro
+        let coloriAlfieri = 0;
         for (let r = 0; r < 8; r++) {
             for (let c = 0; c < 8; c++) {
                 const p = this.boardGrid[r][c];
-                if (p && p.type !== 'k') pieces.push(p);
+                if (p && p.type !== 'k') {
+                    pieces.push(p);
+                    if (p.type === 'b') coloriAlfieri |= 1 << ((r + c) % 2);
+                }
             }
         }
         if (pieces.length === 0) return true; // Re contro Re
         if (pieces.length === 1 && (pieces[0].type === 'n' || pieces[0].type === 'b')) return true;
+        // Solo alfieri, tutti sullo stesso colore: le case dell'altro colore
+        // intorno al re non le attacca nessuno, e il matto e' impossibile
+        if (pieces.every((p) => p.type === 'b') && coloriAlfieri !== 3) return true;
         return false;
     }
 

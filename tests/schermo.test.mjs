@@ -50,7 +50,8 @@ test("schermo: nel capo della pagina restano tre tasti, e uno solo durante la pa
      * (solo durante la partita, per tornare alle scelte).
      */
     const bottoni = [...testa.matchAll(/<button\b[^>]*id="([^"]+)"/g)].map((m) => m[1]);
-    const fuoriDalPannello = bottoni.filter((id) => !['soundToggleBtn', 'fullscreenBtn'].includes(id));
+    // Le voci della finestrella (dal 4.12.2026 anche «Le regole») non contano
+    const fuoriDalPannello = bottoni.filter((id) => !['soundToggleBtn', 'fullscreenBtn', 'rulesMenuBtn'].includes(id));
     assert.deepEqual(fuoriDalPannello.sort(), ['menuBtn', 'settingsBtn', 'shareAppBtn'], 'nel capo della pagina e cambiato un bottone');
     assert.match(testa, /id="menuBtn"[^>]*class="[^"]*zu-solo-partita/, 'il tasto Menu deve esserci solo durante la partita');
 });
@@ -150,7 +151,7 @@ test("schermo: Patta e Abbandona solo contro una persona", () => {
         'manca la regola della partita contro una persona'
     );
     assert.match(comandi, /mostra\('comandiPersona', controUnaPersona\)/, 'Patta e Abbandona non seguono la regola');
-    assert.match(comandi, /mostra\('flipBoardBtn', inDue\)/, 'Ruota non segue la regola');
+    assert.match(comandi, /mostra\('flipBoardBtn', inDue && !state\.facciaAFaccia\)/, 'Ruota non segue la regola');
     assert.match(pagina, /id="comandiPersona"/, 'la riga di Patta e Abbandona non ha un identificativo');
 });
 

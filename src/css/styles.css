@@ -654,7 +654,7 @@ body[data-vista="partita"] .zu-menu { display: none; }
     width: 9px;
     height: 9px;
     flex: none;
-    margin-top: 9px;
+    margin-top: 6px;
     border-radius: 50%;
     background: var(--text-3);
 }
@@ -664,18 +664,39 @@ body[data-vista="partita"] .zu-menu { display: none; }
 @keyframes zu-pulsa { 50% { opacity: 0.35; } }
 
 .zu-stato__testi { flex: 1; min-width: 0; }
+/* Una riga piccola, non un titolo (titolare, 4.12.2026: «pulito e semplice») */
 #gameStatusHeadline {
-    font-family: 'Cormorant Garamond', Georgia, serif;
-    font-size: 24px;
+    font-size: 16px;
     font-weight: 600;
-    line-height: 1.15;
+    line-height: 1.3;
     color: var(--text);
 }
 #gameStatusHeadline[data-state="check"] { color: var(--danger); }
 #gameStatusHeadline[data-state="over"] { color: var(--accent-2); }
-#mouseInstructionBanner { margin-top: 2px; font-size: 15px; color: var(--text-2); }
-#selectedSquareIndicator { font-size: 12px; color: var(--text-3); }
-/* Sul telefono la modalita' la dice gia' la fascia dell'avversario */
+/* Sotto la riga non c'e' altro. L'istruzione e la casa scelta restano per il
+   lettore di schermo; l'istruzione si vede solo mentre si rivede una mossa,
+   perche' dice come si torna alla partita (titolare, 4.12.2026) */
+#mouseInstructionBanner,
+#selectedSquareIndicator {
+    position: absolute;
+    width: 1px; height: 1px;
+    padding: 0; margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+#turnIndicatorDot[data-state="review"] + .zu-stato__testi #mouseInstructionBanner {
+    position: static;
+    width: auto; height: auto;
+    margin: 2px 0 0;
+    overflow: visible;
+    clip-path: none;
+    white-space: normal;
+    font-size: 15px;
+    color: var(--text-2);
+}
+/* La modalita' la dice gia' la fascia dell'avversario: la pastiglia non si
+   vede, nemmeno sul computer (titolare, 4.12.2026) */
 #gameModePill {
     display: none;
     flex: none;
@@ -713,8 +734,8 @@ body[data-vista="partita"] .zu-menu { display: none; }
 .zu-comando:hover { color: var(--text); background: var(--surface-2); border-color: var(--line-2); }
 .zu-comando--attenzione:hover { color: var(--danger); border-color: rgba(224, 122, 110, 0.45); background: var(--danger-soft); }
 
-/* La mossa scritta: solo dove c'e' una tastiera */
-.zu-mossa-scritta { display: none; margin-top: 12px; }
+/* La mossa scritta: solo dove c'e' una tastiera, dentro «Mosse» */
+.zu-mossa-scritta { display: none; margin: 0 4px 10px; }
 .zu-move-input {
     width: 100%;
     min-height: var(--tap);
@@ -1232,10 +1253,6 @@ body[data-attesa] #turnIndicatorDot { display: none; }
         background: var(--surface);
     }
     .zu-stato { padding: 0; }
-    #gameStatusHeadline { font-size: 28px; }
-    /* Sotto il titolo, non accanto: il titolo resta su una riga */
-    .zu-stato__testi { flex-basis: calc(100% - 19px); }
-    #gameModePill { display: inline-block; order: 4; margin: 0 0 0 19px; }
     .zu-comando { background: var(--bg-2); }
     .zu-mossa-scritta { display: block; }
     .zu-mosse { background: var(--bg-2); }
@@ -1584,3 +1601,271 @@ body[data-attesa] #turnIndicatorDot { display: none; }
 #promotionChoices button { background: #EFE9DF; border-color: transparent; }
 #promotionChoices button:hover { background: #FFFFFF; border-color: var(--accent); }
 .zu-promo-label { color: #3B352D; }
+
+/* ============================================================================
+   13. PER IMPARARE E PER GIOCARE DI FRONTE (4.12.2026)
+   Richiesta del titolare: le regole, un allenatore che consiglia mentre si
+   gioca, e la partita in due uno di fronte all'altro senza girare il
+   telefono.
+   ========================================================================= */
+
+/* --- Il menu: «Per imparare», due voci leggere sotto le tre scelte ------- */
+
+.zu-voci { display: flex; flex-direction: column; gap: 4px; }
+/* Colonne come le tre scelte sopra: icona a 54, titolo a 90, freccia a 318
+   su 360 (master-designer, 4.12.2026) */
+.zu-voce {
+    display: grid;
+    grid-template-columns: 44px minmax(0, 1fr) 20px;
+    align-items: center;
+    gap: 14px;
+    width: 100%;
+    min-height: 56px;
+    padding: 8px 15px;
+    border: 0;
+    border-radius: var(--r-md);
+    background: transparent;
+    color: var(--text);
+    text-align: left;
+    transition: background-color 0.16s ease;
+}
+.zu-voce:hover { background: var(--surface-2); }
+.zu-voce__icona {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    justify-self: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    background: var(--surface-2);
+    color: var(--accent);
+}
+.zu-voce__icona .zu-ico { width: 20px; height: 20px; }
+.zu-voce__testo { min-width: 0; }
+.zu-voce__nome { display: block; font-size: 15px; font-weight: 600; line-height: 1.3; }
+.zu-voce__perche { display: block; margin-top: 1px; font-size: 13px; line-height: 1.35; color: var(--text-2); text-wrap: pretty; }
+
+/* Dopo il titolo di un gruppo le scelte partono subito */
+.zu-scelte--strette { margin-top: 0; }
+
+/* --- Uno di fronte all'altro --------------------------------------------- */
+
+/* Chi siede in alto legge la sua fascia dritta */
+body[data-faccia="1"] .zu-posto--alto { transform: rotate(180deg); }
+
+/* Il turno lo dice il «Tocca a te» sul posto di chi muove, e lo scacco la casa
+   rossa del re: la riga sotto la scacchiera, che legge solo chi siede in basso,
+   torna solo per la revisione e per la fine. Senza «Gira» i comandi sono
+   quattro, due per riga (titolare, 4.12.2026) */
+body[data-faccia="1"] .zu-stato:not(:has(#turnIndicatorDot:is([data-state="review"], [data-state="over"]))) { display: none; }
+body[data-faccia="1"] .zu-comando { flex-basis: calc(50% - 4px); }
+
+/* «Tocca a te» sul posto di chi deve muovere: il titolo sotto la scacchiera
+   lo legge solo chi siede in basso */
+.zu-posto__tocca { display: none; }
+body[data-faccia="1"] .zu-posto[data-turno="1"] .zu-posto__tocca {
+    display: inline-flex;
+    align-items: center;
+    flex: none;
+    margin-left: auto;
+    padding: 4px 10px;
+    border-radius: var(--r-pill);
+    background: var(--ok);
+    color: #0E1A13;               /* 7,9:1 su --ok */
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+/* I pezzi di chi siede in alto, il pezzo in mano e la scelta della promozione.
+   Si gira il disegno, non il suo strato: lo strato ha la transizione, e il
+   pezzo farebbe mezzo giro a ogni arrivo e a ogni presa (revisione 4.12.2026) */
+.piece-layer[data-capovolto="1"] > .chess-piece { transform: rotate(180deg); }
+/* Sotto il puntatore il pezzo girato si alza verso il basso dello schermo:
+   per chi siede in alto e' lontano da lui, come per chi siede in basso */
+.square.playable-piece:hover .piece-layer[data-capovolto="1"] { transform: translateY(2px) scale(1.04); }
+#floatingDragPiece[data-capovolto="1"] { transform: translate(-50%, -50%) rotate(180deg); }
+#promotionOverlay[data-capovolto="1"] .zu-promo-scheda { transform: rotate(180deg); }
+
+/* La pastiglia non copre i pezzi presi: il colore lo dice gia' la tessera
+   B / N, e la fila dei pezzi si taglia al bordo invece di passarle sotto
+   (master-designer, 4.12.2026) */
+body[data-faccia="1"] #topPlayerBadge,
+body[data-faccia="1"] #bottomPlayerBadge { display: none; }
+body[data-faccia="1"] #topCapturedPieces,
+body[data-faccia="1"] #bottomCapturedPieces { min-width: 0; overflow: hidden; padding-right: 3px; }
+
+/* --- L'allenatore --------------------------------------------------------- */
+
+/* Misure strette apposta: su 360 x 740 «Aiutami» resta sullo schermo con
+   il giudizio e il consiglio piu' lunghi (master-designer, 4.12.2026) */
+.zu-allenatore {
+    display: none;
+    margin: 8px 0 2px;
+    padding: 8px 14px 12px;
+    border: 1px solid var(--line);
+    border-left: 3px solid var(--accent);
+    border-radius: var(--r-md);
+    background: var(--bg-2);
+    transition: border-color 0.2s ease, background-color 0.2s ease;
+}
+body[data-allenatore="1"] .zu-allenatore { display: block; }
+
+.zu-allenatore__testa { display: flex; align-items: center; gap: 8px; }
+.zu-allenatore__icona { display: inline-flex; color: var(--accent); }
+.zu-allenatore__icona .zu-ico { width: 18px; height: 18px; }
+.zu-allenatore__titolo { flex: 1; font-size: 13px; font-weight: 600; color: var(--text-2); }
+.zu-allenatore__regole {
+    min-height: var(--tap);
+    margin: -12px -8px -12px 0;
+    padding: 0 8px;
+    border: 0;
+    background: transparent;
+    color: var(--text-2);
+    font-size: 13px;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+.zu-allenatore__regole:hover { color: var(--text); }
+
+/* La mossa di prima, in piccolo, con un pallino del suo colore */
+.zu-allenatore__giudizio {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    margin-top: 6px;
+    font-size: 13px;
+    line-height: 1.4;
+    color: var(--text-2);
+}
+.zu-allenatore__giudizio::before {
+    content: '';
+    flex: none;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--text-3);
+    transform: translateY(-1px);
+}
+.zu-allenatore__giudizio[data-voto="ottima"]::before,
+.zu-allenatore__giudizio[data-voto="buona"]::before { background: var(--ok); }
+.zu-allenatore__giudizio[data-voto="imprecisa"]::before { background: var(--accent); }
+.zu-allenatore__giudizio[data-voto="errore"]::before { background: var(--danger); }
+.zu-allenatore__giudizio[data-voto="consiglio"]::before { background: var(--accent); }
+
+.zu-allenatore__frase {
+    margin-top: 4px;
+    min-height: 2.8em;
+    font-size: 15px;
+    line-height: 1.4;
+    color: var(--text);
+}
+
+.zu-allenatore__azioni { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.zu-allenatore__azioni .zu-btn { flex: 1 1 auto; min-height: var(--tap); }
+.zu-allenatore__azioni .zu-btn:disabled { opacity: 0.5; cursor: default; }
+
+/* Il colore del bordo dice che tipo di frase e': forma (il bordo) e parole insieme */
+.zu-allenatore[data-tono="occasione"],
+.zu-allenatore[data-tono="ottima"],
+.zu-allenatore[data-tono="buona"] { border-left-color: var(--ok); }
+.zu-allenatore[data-tono="aiuto"] { border-left-color: var(--focus); }
+.zu-allenatore[data-tono="attenzione"] { border-left-color: var(--danger); }
+.zu-allenatore[data-tono="errore"] { border-left-color: var(--danger); background: var(--danger-soft); }
+
+/* Il bottone «Allenatore» sotto la scacchiera, quando e' acceso */
+.zu-comando[aria-pressed="true"] { color: var(--accent-2); border-color: var(--accent-line); background: var(--accent-soft); }
+
+/* Le case che indica l'allenatore. Prima la forma, poi il colore:
+   doppio anello = «guarda qui», tratteggio rosso = «pericolo». */
+.square.light { --sq-own: var(--sq-light); }
+.square.dark { --sq-own: var(--sq-dark); }
+.square.segno-aiuto {
+    box-shadow:
+        inset 0 0 0 3px var(--mark),
+        inset 0 0 0 6px var(--sq-own),
+        inset 0 0 0 8px var(--mark);
+}
+.square.segno-pericolo { outline: 3px dashed var(--check-ink); outline-offset: -5px; }
+
+/* --- Le regole ------------------------------------------------------------ */
+
+.zu-regole { max-width: 640px; }
+.zu-regola { margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--line); }
+.zu-regola__titolo {
+    font-family: 'Cormorant Garamond', Georgia, serif;
+    font-size: 23px;
+    font-weight: 600;
+    line-height: 1.15;
+    color: var(--text);
+}
+.zu-regola p,
+.zu-regola dd { margin-top: 8px; font-size: 15px; line-height: 1.55; color: var(--text-2); }
+.zu-regola strong { font-weight: 600; color: var(--text); }
+/* h4 e dl non sono nell'azzeramento in cima al foglio: i margini si dicono qui */
+.zu-regola__nome { margin: 16px 0 0; font-size: 15px; font-weight: 600; color: var(--text); }
+.zu-regola__nota { font-size: 14px; }
+.zu-regola__legenda { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 13px; color: var(--text-3); }
+.zu-regola p.zu-regola__legenda { font-size: 13px; color: var(--text-3); }
+.zu-legenda { display: inline-block; flex: none; width: 14px; height: 14px; border-radius: 50%; }
+.zu-legenda--punto { background: var(--text-2); transform: scale(0.55); }
+.zu-legenda--anello { margin-left: 10px; border: 2px solid var(--text-2); }
+
+.zu-pezzo-regola {
+    display: grid;
+    grid-template-columns: 104px minmax(0, 1fr);
+    gap: 14px;
+    align-items: start;
+    margin-top: 16px;
+}
+.zu-pezzo-regola .zu-regola__nome { margin-top: 0; }
+.zu-pezzo-regola p { margin-top: 2px; }
+
+.zu-regola__voci { margin: 0; }
+.zu-regola__voci dt { margin-top: 14px; font-size: 15px; font-weight: 600; color: var(--text); }
+.zu-regola__voci dd { margin-left: 0; }
+.zu-regola__voci dd > p:first-child { margin-top: 0; }
+/* I casi di patta, uno per riga (Revisore, 4.12.2026) */
+.zu-regola__elenco { margin: 6px 0 0; padding-left: 20px; }
+.zu-regola__elenco li { margin-top: 4px; }
+.zu-regola__elenco li::marker { color: var(--text-3); }
+
+/* I disegni: scacchiere piccole, con i colori del tema scelto */
+.zu-schema__griglia {
+    display: grid;
+    grid-template-columns: repeat(var(--colonne), minmax(0, 1fr));
+    width: 100%;
+    border-radius: 6px;
+    overflow: hidden;
+    box-shadow: 0 0 0 1px var(--line-2);
+}
+.zu-schema__casa {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    aspect-ratio: 1 / 1;
+}
+.zu-schema__casa.light { background: var(--sq-light); --mark: var(--mark-on-light); }
+.zu-schema__casa.dark { background: var(--sq-dark); --mark: var(--mark-on-dark); }
+.zu-schema__casa svg { width: 88%; height: 88%; filter: none; }
+/* Un cerchio di 6 px fatto con ::after esce ovale (arrotondamento dei
+   pixel): il punto lo disegna lo sfondo, sempre tondo, largo il 30% della
+   casa (master-designer, 4.12.2026) */
+.zu-schema__casa.zu-schema__casa--punto {
+    background-image: radial-gradient(circle closest-side, var(--mark) calc(30% - 0.5px), transparent calc(30% + 0.5px));
+}
+.zu-schema__casa--presa::after {
+    content: '';
+    position: absolute;
+    inset: 6%;
+    border: 2px solid var(--mark);
+    border-radius: 50%;
+}
+.zu-schema-coppia { display: grid; gap: 10px; margin-top: 12px; max-width: 320px; }
+.zu-schema__didascalia { display: block; margin-bottom: 4px; font-size: 12px; color: var(--text-3); }
+
+@media (min-width: 900px) {
+    .zu-pezzo-regola { grid-template-columns: 120px minmax(0, 1fr); }
+}

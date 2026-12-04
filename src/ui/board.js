@@ -120,6 +120,19 @@ export function renderBoard() {
     const lastFrom = review ? review.from : state.lastMoveSquares.from;
     const lastTo = review ? review.to : state.lastMoveSquares.to;
 
+    /*
+     * Uno di fronte all'altro (4.12.2026): i pezzi di chi siede in alto
+     * sono girati verso di lui. Chi siede in alto ha il colore che non sta
+     * in basso: vale anche dopo «Gira».
+     */
+    const capovolti = state.gameMode === 'local' && state.facciaAFaccia;
+
+    // Le case indicate dall'allenatore: solo nella partita vera, contro il computer
+    const controIlComputer = state.gameMode === 'ai' || state.gameMode === 'world-challenger';
+    const segni = !review && state.allenatore && controIlComputer ? state.segniAllenatore : null;
+    const aiuto = segni ? segni.aiuto : [];
+    const pericolo = segni ? segni.pericolo : [];
+
     for (let vRow = 0; vRow < 8; vRow++) {
         for (let vCol = 0; vCol < 8; vCol++) {
             const sqDiv = squareElementsMap.get(`${vRow}-${vCol}`);
@@ -170,6 +183,9 @@ export function renderBoard() {
                 }
             }
 
+            if (aiuto.includes(squareName)) classList.push('segno-aiuto');
+            if (pericolo.includes(squareName)) classList.push('segno-pericolo');
+
             // Il fuoco della tastiera non si perde quando la scacchiera si ridisegna
             if (sqDiv.classList.contains('keyboard-focus')) classList.push('keyboard-focus');
 
@@ -191,6 +207,8 @@ export function renderBoard() {
                 pieceLayer.dataset.pieceKey = newPieceKey;
                 pieceLayer.innerHTML = newPieceKey ? (PIECE_SVGS[newPieceKey] || '') : '';
             }
+            const capovolto = capovolti && piece && piece.color !== state.boardOrientation ? '1' : '';
+            if (pieceLayer.dataset.capovolto !== capovolto) pieceLayer.dataset.capovolto = capovolto;
         }
     }
 

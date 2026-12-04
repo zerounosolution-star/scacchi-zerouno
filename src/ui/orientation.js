@@ -7,15 +7,17 @@
  *
  * QUANDO girare lo decide src/game/autoflip.js, che non tocca la pagina
  * e si prova fuori dal browser.
+ *
+ * 4.12.2026: la spunta «Gira la scacchiera a ogni mossa» e' diventata due
+ * bottoni nella pagina «Con un amico». «Seduti vicini» la gira a ogni
+ * mossa; «Uno di fronte all'altro» la tiene ferma e gira i pezzi di chi
+ * siede in alto (ui/board.js e styles.css). Lo decide startNewLocalGame().
  */
 
 import { chess, state, dragState } from '../core/state.js';
 import { renderBoard } from './board.js';
 import { updatePlayerCardsUI, renderTimersUI } from './panels.js';
 import { orientationForLocalTurn } from '../game/autoflip.js';
-
-/** La scelta resta tra una visita e l'altra. '0' = spenta. */
-const STORAGE_KEY = 'zerouno_gira_da_sola';
 
 /**
  * Attesa prima di girare: chi ha mosso deve vedere il pezzo arrivare
@@ -91,37 +93,4 @@ export function scheduleLocalAutoFlip() {
         // La situazione si rilegge qui: nel frattempo puo' essere cambiato tutto
         alignLocalBoardNow();
     }, FLIP_DELAY_MS);
-}
-
-function readSaved() {
-    try {
-        return localStorage.getItem(STORAGE_KEY) !== '0';
-    } catch (err) {
-        return true;
-    }
-}
-
-function writeSaved(accesa) {
-    try {
-        if (accesa) localStorage.removeItem(STORAGE_KEY);
-        else localStorage.setItem(STORAGE_KEY, '0');
-    } catch (err) {
-        // Senza memoria locale la scelta vale solo per questa visita
-    }
-}
-
-/** Collega la spunta «Gira la scacchiera a ogni mossa». */
-export function setupAutoFlipToggle() {
-    state.localAutoFlip = readSaved();
-
-    const toggle = document.getElementById('localAutoFlipToggle');
-    if (!toggle) return;
-    toggle.checked = state.localAutoFlip;
-
-    toggle.addEventListener('change', () => {
-        state.localAutoFlip = toggle.checked;
-        writeSaved(state.localAutoFlip);
-        // Riaccesa a partita in corso: la scacchiera si mette subito a posto
-        if (state.localAutoFlip) alignLocalBoardNow();
-    });
 }

@@ -43,6 +43,10 @@ export function saveMatch(extra = {}) {
             timeControlId: state.timeControlId,
             whiteTimeSeconds: state.whiteTimeSeconds,
             blackTimeSeconds: state.blackTimeSeconds,
+            // Dal 4.12.2026: come si giocava, per riprendere la partita uguale
+            facciaAFaccia: state.facciaAFaccia === true,
+            allenatore: state.allenatore === true,
+            senzaOrologio: state.senzaOrologio === true,
             moves,
             ...extra
         };

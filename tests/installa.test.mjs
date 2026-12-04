@@ -109,7 +109,8 @@ test("installa: la fascia aspetta la fine della partita", () => {
     );
     assert.match(
         gameover,
-        /dispatchEvent\(new Event\('zu:partita-finita'\)\)/,
+        // Dal 4.12.2026 l'avviso porta anche chi ha vinto: lo legge l'allenatore
+        /dispatchEvent\(new (?:Custom)?Event\('zu:partita-finita'/,
         'la fine partita non avvisa la fascia'
     );
     const dopoMostra = modulo.split('function mostra()')[1] || '';

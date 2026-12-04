@@ -33,8 +33,23 @@ function mostra(id, visibile) {
 export function refreshBoardControls() {
     const inDue = state.gameMode === 'local';
     const controUnaPersona = inDue || state.gameMode === 'online';
+    const controIlComputer = state.gameMode === 'ai' || state.gameMode === 'world-challenger';
 
-    mostra('flipBoardBtn', inDue);
+    // Uno di fronte all'altro la scacchiera sta ferma: «Gira» non serve
+    // (titolare, 4.12.2026)
+    mostra('flipBoardBtn', inDue && !state.facciaAFaccia);
+
+    /*
+     * 4.12.2026. L'allenatore si accende e si spegne solo contro il
+     * computer. Uno di fronte all'altro gira la fascia di chi siede in
+     * alto: lo dice <body data-faccia>, e styles.css fa il resto. Si
+     * scrivono qui perche' qui passa ogni cambio di partita, anche online.
+     */
+    mostra('coachToggleBtn', controIlComputer);
+    const coach = document.getElementById('coachToggleBtn');
+    if (coach) coach.setAttribute('aria-pressed', controIlComputer && state.allenatore ? 'true' : 'false');
+    document.body.dataset.allenatore = controIlComputer && state.allenatore ? '1' : '';
+    document.body.dataset.faccia = inDue && state.facciaAFaccia ? '1' : '';
 
     /*
      * Online (1.12.2026): una mossa non si ritira e una partita nuova non

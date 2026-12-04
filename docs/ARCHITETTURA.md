@@ -39,6 +39,9 @@ ui/input.js  executeMove
         ├─► ui/panels.js             turno, notazione, catture, orologi
         ├─► ui/gameover.js           controlla matto, stallo, patta
         ├─► online/firestore.js      se la partita e' online, sincronizza
+        ├─► ui/allenatore.js         contro il computer, se l'allenatore e'
+        │                            acceso: guarda la mossa e decide lui
+        │                            quando il computer risponde
         └─► engine/ai.js  makeAiMove se tocca all'AI
                  │
                  ▼
@@ -51,6 +54,60 @@ ui/input.js  executeMove
 La ricerca riceve soltanto una FEN e restituisce una mossa: non vede ne' il
 DOM ne' lo stato dell'applicazione. Per questo lo stesso file gira dentro il
 worker e dentro i test.
+
+L'allenatore (4.12.2026) si aggancia a `executeMove` con
+`setOsservatoreMosse` ([`src/ui/input.js`](../src/ui/input.js)): riceve ogni
+mossa delle partite contro il computer, dopo il controllo di fine partita.
+Se restituisce `true` la risposta del computer la fa partire lui, dopo il
+giudizio; se si ferma su un errore («Riprova» o «Gioca così») il computer
+aspetta, e il suo orologio con lui (`state.orologioFermo`). Se l'allenatore
+si rompe, il computer risponde lo stesso: la chiamata sta in un `try`.
+
+Le ricerche dell'allenatore girano su un secondo lavoratore, con lo stesso
+file `ai.worker.js` ([`src/engine/ai.js`](../src/engine/ai.js), canali
+`computer` e `allenatore`): non fanno mai la fila davanti alla mossa del
+computer. L'allenatore cerca sempre al livello Medio, anche quando il
+computer gioca Facile, perche' il Facile sbaglia apposta. Un numero di giro
+butta via le risposte arrivate tardi, come per l'AI.
+
+Dalla revisione del 4.12.2026:
+
+- `makeAiMove` muove solo per il computer, e solo nelle partite contro di
+  lui: un timer partito prima di un cambio (allenatore spento, partita
+  nuova, mossa annullata) non muove mai i pezzi di chi gioca. Lo stesso
+  controllo si rifa' quando la ricerca finisce: se nel frattempo la partita
+  e' diventata in due, o ne e' partita una nuova dalla stessa posizione, o
+  l'allenatore aspetta di nuovo una scelta, la mossa pensata si butta.
+  Ogni partita ha un numero (`state.partita`, cresce in `nuovaScacchiera` e
+  in `resumeSavedMatch`): i timer che fanno muovere il computer lo passano a
+  `makeAiMove(partita)`, che non muove in un'altra partita.
+  `state.aiThinkingFen` dice su quale posizione il computer sta pensando:
+  una ricerca su una posizione vecchia non conta.
+- Quando la ricerca dopo la mossa vede un matto che quella di prima non
+  vedeva (`mattoNonVisto`), l'allenatore guarda di nuovo la posizione di
+  prima al livello Difficile per 2 secondi (`analizzaPosizione` con
+  `livello`), e solo dopo giudica. Succede di rado. La ricerca a fondo
+  chiede anche `minDepth`, la profondita' di prima piu' uno: `chooseMove`
+  da' ai giri fino a li' fino a quattro volte il tempo, perche' su un
+  telefono lento non si fermi dove si era fermata la prima. Il piano B
+  senza lavoratore non la usa (bloccherebbe la pagina). Da li' in poi, per
+  quella posizione, vale la ricerca a fondo: dopo «Riprova» il consiglio e
+  «Aiutami» non propongono di nuovo la mossa appena fermata.
+- Il pezzo appena promosso e preso non e' un «regalo» se chi impara puo'
+  riprendere, con una mossa legale, il pezzo che l'ha preso (`giudicaMossa`,
+  `promossoDifeso`): ha dato un pedone e ripreso un pezzo, e decide la
+  perdita vera.
+- La pausa dell'allenatore non si salva. Alla ripresa
+  (`avviaAllenatore({ ripresa: true })`) l'ultima mossa di chi impara si
+  giudica di nuovo: se era un errore, il computer aspetta ancora.
+- Una partita salvata che con le regole nuove e' gia' finita (i soli
+  alfieri sullo stesso colore) si chiude alla ripresa con il suo foglio
+  (`resumeSavedMatch` chiama `checkAndHandleGameOver`).
+- A fine partita `concludiPartita` spegne tutti i segni del turno: «Tocca a
+  te», l'orologio che correva e la riga sotto il titolo («Partita finita»).
+- La pausa ferma solo le partite contro il computer: le guardie di
+  `input.js` e `moveinput.js` guardano il modo, e le partite online la
+  azzerano.
 
 Ogni richiesta all'AI porta un numero progressivo. Se parte una partita nuova
 mentre l'AI sta pensando, la risposta vecchia arriva con un numero superato e
@@ -79,6 +136,11 @@ core/state.js ──────────────┘ (crea l'istanza del 
         │   ui/attesa.js         (menu e partita, fogli, sostegno, condividi,
         │                         riquadro d'attesa)
         ├── game/esito.js        (la frase di fine partita: pura)
+        ├── game/allenatore.js   (cosa vede e cosa dice l'allenatore: puro,
+        │                         usa solo il motore e la ricerca)
+        ├── ui/allenatore.js, ui/regole.js
+        │                        (il pannello dell'allenatore; il foglio
+        │                         delle regole con i suoi disegni)
         ├── game/modes.js
         └── online/firestore.js  (usa online/lobby.js, online/sync.js,
                 ▲                 online/invite.js e online/nomi.js, che
@@ -419,6 +481,10 @@ l'ha scritto un'altra persona. Tre regole, tutte coperte da
 | Cambiare dopo quanto la ricerca nel mondo propone il computer | `src/ui/attesa.js`, `ATTESA_PRIMA_DI_PROPORRE_MS` |
 | Cambiare come si sceglie la stanza nel mondo | `src/online/lobby.js`, `pickRoomToJoin` e le due costanti `MATCH_*` |
 | Aggiornare Tone.js | sostituire il file in `assets/vendor/` e l'impronta in `tests/pagina.test.mjs` |
+| Cambiare una frase dell'allenatore | `src/game/allenatore.js`, oggetto `TESTI` (passa dal Revisore: e' testo pubblico) |
+| Cambiare quando una mossa e' un errore per l'allenatore | `src/game/allenatore.js`, `SOGLIA_ERRORE`, `SOGLIA_IMPRECISA` e `SOGLIA_REGALO` (centesimi di pedone; l'ultima vale per un pezzo lasciato da prendere), poi `tests/allenatore.test.mjs` |
+| Cambiare una regola scritta o un disegno delle regole | `index.html` (#rulesSheet) e `SCHEMI` in `src/ui/regole.js`; le prove confrontano i disegni con il motore |
+| Cambiare cosa si gira nel gioco di fronte | `src/css/styles.css`, sezione 13 (`data-faccia`, `data-capovolto`). Si gira il disegno `.chess-piece`, non lo strato `.piece-layer`: lo strato ha la transizione e il pezzo farebbe mezzo giro a ogni arrivo |
 
 ## Limiti noti
 

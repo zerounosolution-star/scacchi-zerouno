@@ -37,8 +37,11 @@ const NOMI_MODO = {
  */
 export function descriviSalvataggio(snapshot) {
     if (!snapshot || typeof snapshot !== 'object') return null;
-    const modo = NOMI_MODO[snapshot.gameMode];
+    let modo = NOMI_MODO[snapshot.gameMode];
     if (!modo) return null;
+    // Dal 4.12.2026 il salvataggio dice anche come si giocava
+    if (snapshot.gameMode === 'ai' && snapshot.allenatore === true) modo = "Con l'allenatore";
+    if (snapshot.gameMode === 'local' && snapshot.facciaAFaccia === true) modo = "Uno di fronte all'altro";
     const mosse = Array.isArray(snapshot.moves) ? snapshot.moves.length : 0;
     if (!mosse) return modo;
     // La mossa che si sta per giocare, contata come la contano i giocatori

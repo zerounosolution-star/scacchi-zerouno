@@ -101,7 +101,12 @@ export function updateStatusAndHistoryUI() {
             if (turn === state.playerColor) chiTocca = 'Tocca a te';
             else chiTocca = controIlComputer ? 'Tocca al computer' : 'Tocca all\'avversario';
         }
-        if (chess.in_check()) {
+        // Dopo un errore l'allenatore ferma il computer: tocca a chi impara
+        // scegliere, e uno scacco dato da una mossa forse tolta non si annuncia
+        // (master-designer, 4.12.2026)
+        const pausaAllenatore = Boolean(state.allenatoreAttende) && controIlComputer;
+        if (pausaAllenatore) chiTocca = 'Tocca a te';
+        if (chess.in_check() && !pausaAllenatore) {
             setText(headline, `Scacco! ${chiTocca}`);
             headline.dataset.state = 'check';
         } else {
@@ -127,6 +132,10 @@ export function updateStatusAndHistoryUI() {
                     ? `Casa ${casa} selezionata — Clicca sulla casella evidenziata per muovere`
                     : 'Clicca o trascina un pezzo, oppure usa le frecce e Invio');
             }
+        } else if (state.allenatoreAttende && controIlComputer) {
+            // Il computer non pensa: aspetta che chi impara scelga cosa fare
+            dot.dataset.state = 'you';
+            setText(banner, 'Il computer aspetta la tua scelta');
         } else {
             dot.dataset.state = 'waiting';
             setText(banner, controIlComputer ? 'Il computer sta pensando…' : 'Aspetta la sua mossa');
@@ -286,6 +295,16 @@ export function formatSeconds(sec) {
     return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
 }
 
+/**
+ * Vero se questa partita gioca senza orologio: solo contro il computer,
+ * con l'allenatore. Con una persona l'orologio c'e' sempre, anche se la
+ * partita prima era senza.
+ */
+export function orologioSpento() {
+    const controIlComputer = state.gameMode === 'ai' || state.gameMode === 'world-challenger';
+    return Boolean(state.senzaOrologio && controIlComputer);
+}
+
 /** Il tempo di gioco scelto per questa partita. */
 export function activeTimeControl() {
     return timeControlById(state.timeControlId);
@@ -298,7 +317,7 @@ export function activeTimeControl() {
  */
 export function applyClockIncrement(colorThatMoved) {
     const increment = activeTimeControl().incrementSeconds;
-    if (!increment || state.matchEnded) return;
+    if (!increment || state.matchEnded || orologioSpento()) return;
 
     if (colorThatMoved === 'w') state.whiteTimeSeconds += increment;
     else state.blackTimeSeconds += increment;
@@ -334,26 +353,38 @@ export function syncTimeControlSelects() {
     });
 }
 
+/** A quel colore e' rimasto solo il re? */
+export function soloIlRe(colore) {
+    return !chess.board().some((riga) => riga.some((p) => p && p.color === colore && p.type !== 'k'));
+}
+
 export function startMatchTimers() {
     if (state.timerInterval) clearInterval(state.timerInterval);
+    state.timerInterval = null;
+    state.orologioFermo = false;
     const control = activeTimeControl();
     state.whiteTimeSeconds = control.seconds;
     state.blackTimeSeconds = control.seconds;
     renderTimersUI();
 
+    // Con l'allenatore si impara con calma: niente orologio
+    if (orologioSpento()) return;
+
     state.timerInterval = setInterval(() => {
-        if (state.matchEnded) return;
+        if (state.matchEnded || state.orologioFermo) return;
         if (chess.history().length === 0) return; // Il timer parte dopo la prima mossa
 
+        // Chi finisce il tempo perde; ma se all'altro e' rimasto solo il re,
+        // il matto non lo puo' dare, ed e' patta (revisione 4.12.2026)
         if (chess.turn() === 'w') {
             state.whiteTimeSeconds--;
             if (state.whiteTimeSeconds <= 0) {
-                concludiPartita({ vincitore: 'b', motivo: MOTIVI.tempo });
+                concludiPartita({ vincitore: soloIlRe('b') ? null : 'b', motivo: MOTIVI.tempo });
             }
         } else {
             state.blackTimeSeconds--;
             if (state.blackTimeSeconds <= 0) {
-                concludiPartita({ vincitore: 'w', motivo: MOTIVI.tempo });
+                concludiPartita({ vincitore: soloIlRe('w') ? null : 'w', motivo: MOTIVI.tempo });
             }
         }
         renderTimersUI();
@@ -388,4 +419,19 @@ export function renderTimersUI() {
 
     bottomTimerEl.dataset.low = bottomSeconds <= LOW_TIME_SECONDS ? '1' : '';
     topTimerEl.dataset.low = topSeconds <= LOW_TIME_SECONDS ? '1' : '';
+
+    // Senza orologio i due riquadri del tempo non servono
+    const spento = orologioSpento();
+    bottomTimerEl.classList.toggle('hidden', spento);
+    topTimerEl.classList.toggle('hidden', spento);
+
+    /*
+     * Di chi e' il turno, scritto sul posto di ognuno: uno di fronte
+     * all'altro chi siede in alto non legge il titolo sotto la scacchiera
+     * (styles.css mostra «Tocca a te» solo in quella partita).
+     */
+    const postoBasso = document.querySelector('.zu-posto--basso');
+    const postoAlto = document.querySelector('.zu-posto--alto');
+    if (postoBasso) postoBasso.dataset.turno = bottomIsRunning ? '1' : '';
+    if (postoAlto) postoAlto.dataset.turno = (!state.matchEnded && !bottomIsRunning) ? '1' : '';
 }

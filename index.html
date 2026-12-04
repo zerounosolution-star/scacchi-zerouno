@@ -129,6 +129,10 @@
                             <svg id="soundOffIcon" class="zu-ico hidden" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5L6.5 9H3.5v6h3l4.5 4V5z"/><path d="M16 9.5l5 5M21 9.5l-5 5"/></svg>
                             <span id="soundToggleLabel">Suoni accesi</span>
                         </button>
+                        <button id="rulesMenuBtn" type="button" class="zu-pop-voce" aria-haspopup="dialog">
+                            <svg class="zu-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5.5A2.5 2.5 0 017.5 3H19v14H7.5A2.5 2.5 0 005 19.5v-14z"/><path d="M5 19.5A2.5 2.5 0 007.5 22H19v-5"/><path d="M9 7.5h6M9 11h4"/></svg>
+                            <span>Le regole degli scacchi</span>
+                        </button>
                         <div class="zu-pop__campo zu-pop-riga--stacco">
                             <label class="zu-etichetta" for="boardThemeSelect">Colori della scacchiera</label>
                             <select id="boardThemeSelect" class="zu-campo">
@@ -185,6 +189,7 @@
                         </div>
                     </div>
                 </div>
+                <span class="zu-posto__tocca" aria-hidden="true">Tocca a te</span>
                 <div id="topTimerBox" aria-label="Tempo del giocatore in alto">10:00</div>
             </div>
 
@@ -246,6 +251,7 @@
                         </div>
                     </div>
                 </div>
+                <span class="zu-posto__tocca" aria-hidden="true">Tocca a te</span>
                 <div id="bottomTimerBox" aria-label="Tempo del giocatore in basso">10:00</div>
             </div>
         </section>
@@ -289,6 +295,27 @@
                         <span class="zu-scelta__testo">
                             <span class="zu-scelta__nome">Online con il mondo</span>
                             <span id="networkText" class="zu-scelta__perche">Con una persona collegata adesso</span>
+                        </span>
+                        <svg class="zu-ico zu-scelta__freccia" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+                    </button>
+                </div>
+
+                <!-- Per imparare (4.12.2026): l'allenatore e le regole -->
+                <p id="imparaTitolo" class="zu-gruppo__titolo">Per imparare</p>
+                <div class="zu-voci" role="group" aria-labelledby="imparaTitolo">
+                    <button id="coachGameBtn" type="button" class="zu-voce">
+                        <span class="zu-voce__icona"><svg class="zu-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 18h5M10.5 21h3"/><path d="M12 3a6 6 0 00-3.6 10.8c.7.6 1.1 1.3 1.1 2.2h5c0-.9.4-1.6 1.1-2.2A6 6 0 0012 3z"/></svg></span>
+                        <span class="zu-voce__testo">
+                            <span class="zu-voce__nome">Gioca con l'allenatore</span>
+                            <span class="zu-voce__perche">Consigli e trucchi mentre giochi</span>
+                        </span>
+                        <svg class="zu-ico zu-scelta__freccia" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+                    </button>
+                    <button id="rulesBtn" type="button" class="zu-voce" aria-haspopup="dialog">
+                        <span class="zu-voce__icona"><svg class="zu-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5.5A2.5 2.5 0 017.5 3H19v14H7.5A2.5 2.5 0 005 19.5v-14z"/><path d="M5 19.5A2.5 2.5 0 007.5 22H19v-5"/><path d="M9 7.5h6M9 11h4"/></svg></span>
+                        <span class="zu-voce__testo">
+                            <span class="zu-voce__nome">Le regole degli scacchi</span>
+                            <span class="zu-voce__perche">Come si muovono i pezzi e come si vince</span>
                         </span>
                         <svg class="zu-ico zu-scelta__freccia" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
                     </button>
@@ -352,20 +379,29 @@
                         <svg class="zu-ico zu-scelta__freccia" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
                     </button>
 
+                </div>
+
+                <!-- Sullo stesso telefono (4.12.2026): due modi, al posto della spunta «Gira la scacchiera» -->
+                <p id="stessoTelefonoTitolo" class="zu-gruppo__titolo">Sullo stesso telefono</p>
+                <div class="zu-scelte zu-scelte--strette" role="group" aria-labelledby="stessoTelefonoTitolo">
+                    <button id="startFacciaMatchBtn" type="button" class="zu-scelta">
+                        <span class="zu-scelta__icona"><svg class="zu-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="7" width="11" height="10" rx="2"/><path d="M12 1.8v3.4M10.3 3.6L12 5.3l1.7-1.7M12 22.2v-3.4M10.3 20.4l1.7-1.7 1.7 1.7"/></svg></span>
+                        <span class="zu-scelta__testo">
+                            <span class="zu-scelta__nome">Uno di fronte all'altro</span>
+                            <span class="zu-scelta__perche">Il telefono sul tavolo: ognuno vede i suoi pezzi dritti</span>
+                        </span>
+                        <svg class="zu-ico zu-scelta__freccia" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+                    </button>
+
                     <button id="startLocalMatchBtn" type="button" class="zu-scelta">
                         <span class="zu-scelta__icona"><svg class="zu-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/></svg></span>
                         <span class="zu-scelta__testo">
-                            <span class="zu-scelta__nome">Sullo stesso telefono</span>
-                            <span class="zu-scelta__perche">Seduti vicini, muovete a turno</span>
+                            <span class="zu-scelta__nome">Seduti vicini</span>
+                            <span class="zu-scelta__perche">La scacchiera si gira verso chi deve muovere</span>
                         </span>
                         <svg class="zu-ico zu-scelta__freccia" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
                     </button>
                 </div>
-
-                <label class="zu-check zu-gruppo" for="localAutoFlipToggle">
-                    <input id="localAutoFlipToggle" type="checkbox" checked>
-                    <span>Gira la scacchiera a ogni mossa</span>
-                </label>
 
                 <div class="zu-gruppo">
                     <label for="localTimeControlSelect" class="zu-etichetta">Tempo per ogni giocatore</label>
@@ -386,6 +422,23 @@
 
         <!-- ================= LA PARTITA ================= -->
         <section id="vistaPartita" class="zu-partita" aria-label="Partita in corso">
+            <!-- L'allenatore: contro il computer, quando e' acceso (ui/allenatore.js).
+                 Sta prima dello stato: sui telefoni piccoli i suoi bottoni restano vicini alla scacchiera. -->
+            <section id="coachPanel" class="zu-allenatore" data-tono="consiglio" aria-labelledby="coachTitle">
+                <div class="zu-allenatore__testa">
+                    <span class="zu-allenatore__icona"><svg class="zu-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 18h5M10.5 21h3"/><path d="M12 3a6 6 0 00-3.6 10.8c.7.6 1.1 1.3 1.1 2.2h5c0-.9.4-1.6 1.1-2.2A6 6 0 0012 3z"/></svg></span>
+                    <h2 id="coachTitle" class="zu-allenatore__titolo">Allenatore</h2>
+                    <button id="coachRulesBtn" type="button" class="zu-allenatore__regole" aria-haspopup="dialog">Le regole</button>
+                </div>
+                <p id="coachVerdict" class="zu-allenatore__giudizio hidden" data-voto=""></p>
+                <p id="coachText" class="zu-allenatore__frase" aria-live="polite">Ciao! A ogni mossa ti do un consiglio.</p>
+                <div class="zu-allenatore__azioni">
+                    <button id="coachHelpBtn" type="button" class="zu-btn zu-btn--secondario"><span>Aiutami</span></button>
+                    <button id="coachRetryBtn" type="button" class="zu-btn zu-btn--primario hidden">Riprova</button>
+                    <button id="coachPlayOnBtn" type="button" class="zu-btn zu-btn--secondario hidden">Gioca così</button>
+                </div>
+            </section>
+
             <div class="zu-stato">
                 <span id="turnIndicatorDot" data-state="you" aria-hidden="true"></span>
                 <div class="zu-stato__testi">
@@ -395,6 +448,7 @@
                 </div>
                 <span id="gameModePill">Contro il computer</span>
             </div>
+
 
             <!-- I comandi: solo quelli che servono in quella partita (ui/comandi.js) -->
             <div class="zu-comandi">
@@ -410,6 +464,10 @@
                     <svg class="zu-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 00-14.9-3M4 4v4h4M4 13a8 8 0 0014.9 3M20 20v-4h-4"/></svg>
                     <span>Nuova partita</span>
                 </button>
+                <button id="coachToggleBtn" type="button" class="zu-comando hidden" aria-pressed="false">
+                    <svg class="zu-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 18h5M10.5 21h3"/><path d="M12 3a6 6 0 00-3.6 10.8c.7.6 1.1 1.3 1.1 2.2h5c0-.9.4-1.6 1.1-2.2A6 6 0 0012 3z"/></svg>
+                    <span>Allenatore</span>
+                </button>
                 <div id="comandiPersona" class="zu-comandi__persona hidden">
                     <button id="drawGameBtn" type="button" class="zu-comando hidden">
                         <svg class="zu-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9.5h14M5 14.5h14"/></svg>
@@ -422,20 +480,21 @@
                 </div>
             </div>
 
-            <!-- Mossa scritta: la via corta per chi gioca da tastiera (solo da computer) -->
-            <div class="zu-mossa-scritta">
-                <label for="notationMoveInput" class="zu-sr">Mossa in notazione</label>
-                <input id="notationMoveInput" type="text" inputmode="text" autocomplete="off"
-                       spellcheck="false" maxlength="10" placeholder="Scrivi la mossa: e4, Nf6, O-O"
-                       aria-describedby="notationMoveHint" class="zu-move-input">
-                <span id="notationMoveHint" class="zu-sr">
-                    Scrivi la mossa in notazione algebrica e premi Invio. Vanno bene anche le due case, per esempio e2e4.
-                </span>
-            </div>
-
             <details id="pannelloMosse" class="zu-mosse">
                 <summary>Mosse <span id="moveCounterBadge">0 mosse</span></summary>
                 <div class="zu-mosse__corpo">
+                    <!-- Mossa scritta: la via corta per chi gioca da tastiera (solo da computer).
+                         Dentro «Mosse», non da sola sotto i comandi: la pagina resta pulita
+                         (titolare, 4.12.2026) -->
+                    <div class="zu-mossa-scritta">
+                        <label for="notationMoveInput" class="zu-sr">Mossa in notazione</label>
+                        <input id="notationMoveInput" type="text" inputmode="text" autocomplete="off"
+                               spellcheck="false" maxlength="10" placeholder="Scrivi la mossa: e4, Nf6, O-O"
+                               aria-describedby="notationMoveHint" class="zu-move-input">
+                        <span id="notationMoveHint" class="zu-sr">
+                            Scrivi la mossa in notazione algebrica e premi Invio. Vanno bene anche le due case, per esempio e2e4.
+                        </span>
+                    </div>
                     <div class="zu-mosse__barra">
                         <button id="exitReviewBtn" type="button" class="zu-btn zu-btn--quieto hidden">Torna alla partita</button>
                         <button id="copyPgnBtn" type="button" class="zu-btn zu-btn--quieto">Copia le mosse</button>
@@ -622,6 +681,131 @@
         </div>
     </div>
 
+    <!--
+        Le regole (4.12.2026, richiesta del titolare). Il testo sta qui, cosi'
+        lo legge chiunque; i disegni li fa ui/regole.js alla prima apertura.
+    -->
+    <div id="rulesSheet" class="zu-velo hidden">
+        <div class="zu-foglio zu-regole" role="dialog" aria-modal="true" aria-labelledby="rulesTitle">
+            <button id="rulesCloseBtn" type="button" class="zu-foglio__chiudi" data-chiudi aria-label="Chiudi le regole">
+                <svg class="zu-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+            </button>
+            <h2 id="rulesTitle" class="zu-foglio__titolo">Le regole degli scacchi</h2>
+            <p class="zu-foglio__testo">Si gioca in due, con sedici pezzi a testa. Il Bianco muove per primo, poi una mossa a testa.</p>
+
+            <section class="zu-regola" aria-labelledby="regolaVincere">
+                <h3 id="regolaVincere" class="zu-regola__titolo">Come si vince</h3>
+                <p>Vince chi dà <strong>scacco matto</strong>: il re avversario è attaccato e non ha modo di salvarsi. Il re non si prende mai: la partita finisce prima.</p>
+            </section>
+
+            <section class="zu-regola" aria-labelledby="regolaPezzi">
+                <h3 id="regolaPezzi" class="zu-regola__titolo">Come si muovono i pezzi</h3>
+                <p class="zu-regola__legenda"><span class="zu-legenda zu-legenda--punto" aria-hidden="true"></span> dove può andare <span class="zu-legenda zu-legenda--anello" aria-hidden="true"></span> cosa può prendere</p>
+                <div class="zu-pezzo-regola">
+                    <div class="zu-schema" data-schema="re" aria-hidden="true"></div>
+                    <div>
+                        <h4 class="zu-regola__nome">Il re</h4>
+                        <p>Una casa sola, in ogni direzione. Non può mai andare su una casa attaccata.</p>
+                    </div>
+                </div>
+                <div class="zu-pezzo-regola">
+                    <div class="zu-schema" data-schema="donna" aria-hidden="true"></div>
+                    <div>
+                        <h4 class="zu-regola__nome">La donna</h4>
+                        <p>Dritta e in diagonale, di quante case vuole, finché trova la strada libera. È il pezzo più forte.</p>
+                    </div>
+                </div>
+                <div class="zu-pezzo-regola">
+                    <div class="zu-schema" data-schema="torre" aria-hidden="true"></div>
+                    <div>
+                        <h4 class="zu-regola__nome">La torre</h4>
+                        <p>Dritta, avanti, indietro e di lato, di quante case vuole.</p>
+                    </div>
+                </div>
+                <div class="zu-pezzo-regola">
+                    <div class="zu-schema" data-schema="alfiere" aria-hidden="true"></div>
+                    <div>
+                        <h4 class="zu-regola__nome">L'alfiere</h4>
+                        <p>In diagonale, di quante case vuole. Resta sempre sulle case del suo colore.</p>
+                    </div>
+                </div>
+                <div class="zu-pezzo-regola">
+                    <div class="zu-schema" data-schema="cavallo" aria-hidden="true"></div>
+                    <div>
+                        <h4 class="zu-regola__nome">Il cavallo</h4>
+                        <p>Salta a forma di L: due case dritte e una di lato. È l'unico pezzo che scavalca gli altri.</p>
+                    </div>
+                </div>
+                <div class="zu-pezzo-regola">
+                    <div class="zu-schema" data-schema="pedone" aria-hidden="true"></div>
+                    <div>
+                        <h4 class="zu-regola__nome">Il pedone</h4>
+                        <p>Avanza di una casa; dalla casa di partenza anche di due. Prende in diagonale, una casa avanti. Non torna mai indietro.</p>
+                    </div>
+                </div>
+                <p class="zu-regola__nota">Per prendere un pezzo avversario si va sulla sua casa. Tranne il cavallo, nessun pezzo scavalca gli altri.</p>
+            </section>
+
+            <section class="zu-regola" aria-labelledby="regolaSpeciali">
+                <h3 id="regolaSpeciali" class="zu-regola__titolo">Tre mosse speciali</h3>
+                <h4 class="zu-regola__nome">L'arrocco</h4>
+                <p>Il re va di due case verso una torre, e la torre gli si mette accanto, dall'altra parte. Si fa una volta sola. Il re e quella torre non devono essersi mai mossi, e fra loro non ci deve essere nessun pezzo. Il re non deve essere sotto scacco, e non può passare né arrivare su una casa attaccata.</p>
+                <div class="zu-schema-coppia" aria-hidden="true">
+                    <div class="zu-schema zu-schema--fila"><span class="zu-schema__didascalia">Prima</span><div data-schema="arroccoPrima"></div></div>
+                    <div class="zu-schema zu-schema--fila"><span class="zu-schema__didascalia">Dopo</span><div data-schema="arroccoDopo"></div></div>
+                </div>
+                <h4 class="zu-regola__nome">La promozione</h4>
+                <p>Il pedone che arriva in fondo alla scacchiera diventa una donna, una torre, un alfiere o un cavallo: scegli tu. Quasi sempre conviene la donna.</p>
+                <h4 class="zu-regola__nome">La presa al varco</h4>
+                <div class="zu-pezzo-regola">
+                    <div class="zu-schema" data-schema="varco" aria-hidden="true"></div>
+                    <p>Se un pedone avversario avanza di due case e si ferma accanto al tuo, alla mossa subito dopo puoi prenderlo come se fosse avanzato di una casa sola. Se aspetti, non puoi più.</p>
+                </div>
+            </section>
+
+            <section class="zu-regola" aria-labelledby="regolaFine">
+                <h3 id="regolaFine" class="zu-regola__titolo">Scacco, matto e patta</h3>
+                <dl class="zu-regola__voci">
+                    <dt>Scacco</dt>
+                    <dd>Il re è attaccato. Va salvato subito: lo sposti, metti un pezzo in mezzo o prendi il pezzo che lo attacca. Nessuna mossa può lasciare il proprio re sotto scacco.</dd>
+                    <dt>Scacco matto</dt>
+                    <dd>Il re è sotto scacco e non c'è modo di salvarlo: la partita è finita.</dd>
+                    <dt>Patta</dt>
+                    <dd>
+                        <p>Nessuno vince quando:</p>
+                        <ul class="zu-regola__elenco">
+                            <li>chi deve muovere non ha mosse e non è sotto scacco (si chiama stallo);</li>
+                            <li>la stessa posizione compare tre volte;</li>
+                            <li>passano cinquanta mosse a testa senza prese e senza mosse di pedone;</li>
+                            <li>restano troppo pochi pezzi per dare matto;</li>
+                            <li>i due giocatori sono d'accordo.</li>
+                        </ul>
+                        <p>I primi quattro casi il gioco li riconosce da solo.</p>
+                    </dd>
+                </dl>
+            </section>
+
+            <section class="zu-regola" aria-labelledby="regolaValori">
+                <h3 id="regolaValori" class="zu-regola__titolo">Quanto valgono i pezzi</h3>
+                <p>Pedone 1, cavallo 3, alfiere 3, torre 5, donna 9. Servono per gli scambi: conviene dare poco per prendere tanto. Il re non ha un valore: senza di lui non si gioca.</p>
+            </section>
+
+            <section class="zu-regola" aria-labelledby="regolaTempo">
+                <h3 id="regolaTempo" class="zu-regola__titolo">Il tempo</h3>
+                <p>Ognuno ha il suo orologio, che corre mentre tocca a lui. Chi finisce il tempo perde. Se però all'avversario è rimasto solo il re, è patta: con il re da solo non si può dare matto. La partita «Gioca con l'allenatore» è senza orologio.</p>
+            </section>
+
+            <section class="zu-regola" aria-labelledby="regolaQui">
+                <h3 id="regolaQui" class="zu-regola__titolo">Come si gioca qui</h3>
+                <p>Tocca un pezzo: i punti mostrano dove può andare, gli anelli cosa può prendere. Poi tocca la casa dove va, oppure trascina il pezzo. Per arroccare tocca il re, poi la casa a due passi verso la torre.</p>
+            </section>
+
+            <div class="zu-foglio__azioni">
+                <button type="button" class="zu-btn zu-btn--primario zu-btn--pieno" data-chiudi>Ho capito</button>
+            </div>
+        </div>
+    </div>
+
     <!-- Notifiche -->
     <div id="toastContainer" aria-live="polite"></div>
 
@@ -676,6 +860,9 @@
     <link rel="modulepreload" href="src/ui/attesa.js">
     <link rel="modulepreload" href="src/ui/schermi.js">
     <link rel="modulepreload" href="src/game/autoflip.js">
+    <link rel="modulepreload" href="src/game/allenatore.js">
+    <link rel="modulepreload" href="src/ui/allenatore.js">
+    <link rel="modulepreload" href="src/ui/regole.js">
     <link rel="modulepreload" href="src/online/firestore.js">
     <link rel="modulepreload" href="src/online/invite.js">
     <link rel="modulepreload" href="src/online/lobby.js">

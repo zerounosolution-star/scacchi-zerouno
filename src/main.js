@@ -12,6 +12,11 @@
  *
  * A ogni partita compare il foglio del sostegno (ui/sostegno.js); a fine
  * partita il foglio dell'esito, con «Gioca ancora».
+ *
+ * Dal 4 dicembre 2026, sotto le tre scelte, «Per imparare»: una partita
+ * con l'allenatore (ui/allenatore.js) e le regole (ui/regole.js). E in due
+ * sullo stesso telefono si sceglie fra «Uno di fronte all'altro» e
+ * «Seduti vicini».
  */
 
 import { SITE_URL } from './config/app.config.js';
@@ -20,7 +25,7 @@ import { saveMatch } from './core/persistence.js';
 import { showToast, copyTextToClipboard } from './core/utils.js';
 import { initPersistentBoardDOM, renderBoard } from './ui/board.js';
 import { setupTimeControlSelects } from './ui/panels.js';
-import { flipBoard, alignLocalBoardNow, setupAutoFlipToggle } from './ui/orientation.js';
+import { flipBoard, alignLocalBoardNow } from './ui/orientation.js';
 import { setupReviewControls, exitReview } from './ui/review.js';
 import { setupNotationInput } from './ui/moveinput.js';
 import { setupNameEditing } from './ui/nameedit.js';
@@ -35,6 +40,8 @@ import { setupSostegno, chiediSostegno } from './ui/sostegno.js';
 import { setupCondividi, apriCondividi } from './ui/condividi.js';
 import { continuaRicerca, modoAttesa } from './ui/attesa.js';
 import { setupSchermi, vaiAlMenu, vaiAllaPartita } from './ui/schermi.js';
+import { setupAllenatore, avviaAllenatore } from './ui/allenatore.js';
+import { setupRegole } from './ui/regole.js';
 import { pickRandomZeroUnoVideo, loadZeroUnoVideoInModal, concludiPartita, closeGameOverModal } from './ui/gameover.js';
 import { startNewAiGame, startNewLocalGame, resumeSavedMatch, faiMuovereIlComputerSeTocca, livelloValido } from './game/modes.js';
 import { titoloNeutro, MOTIVI } from './game/esito.js';
@@ -47,19 +54,37 @@ import {
 /* Le partite                                                           */
 /* ------------------------------------------------------------------ */
 
-/** Contro il computer: il sostegno prima, poi il computer muove se tocca a lui. */
-function giocaControIlComputer(livello, colore) {
+/**
+ * Contro il computer: il sostegno prima, poi il computer muove se tocca a lui.
+ *
+ * @param {number} livello
+ * @param {string} colore  'w', 'b' o 'random'
+ * @param {object} [opzioni]
+ * @param {boolean} [opzioni.allenatore]     con i consigli dell'allenatore
+ * @param {boolean} [opzioni.senzaOrologio]  senza tempo
+ */
+function giocaControIlComputer(livello, colore, { allenatore = false, senzaOrologio = false } = {}) {
     state.aiDifficulty = livelloValido(livello);
     state.aiColorChoice = ['w', 'b', 'random'].includes(colore) ? colore : 'w';
-    startNewAiGame({ aspetta: true });
+    startNewAiGame({ aspetta: true, allenatore, senzaOrologio });
     vaiAllaPartita();
+    avviaAllenatore();
     chiediSostegno({ poi: () => faiMuovereIlComputerSeTocca() });
 }
 
-/** In due sullo stesso telefono. */
-function giocaInDue() {
-    startNewLocalGame();
+/** Per imparare: col Bianco, contro il computer Facile, senza orologio, con l'allenatore. */
+function giocaConAllenatore() {
+    giocaControIlComputer(1, 'w', { allenatore: true, senzaOrologio: true });
+}
+
+/**
+ * In due sullo stesso telefono.
+ * @param {boolean} [faccia]  uno di fronte all'altro; altrimenti seduti vicini
+ */
+function giocaInDue(faccia = false) {
+    startNewLocalGame({ faccia });
     vaiAllaPartita();
+    avviaAllenatore();
     chiediSostegno();
 }
 
@@ -89,11 +114,17 @@ function dopoAverMandatoInvito() {
 /** «Gioca ancora» e «Nuova partita»: un'altra partita come quella appena finita. */
 function giocaAncora() {
     closeGameOverModal();
-    if (state.gameMode === 'local') giocaInDue();
+    if (state.gameMode === 'local') giocaInDue(state.facciaAFaccia);
     else if (state.gameMode === 'online') {
         if (state.onlinePrivata) invitaUnAmico();
         else giocaConIlMondo();
-    } else giocaControIlComputer(state.aiDifficulty, state.aiColorChoice);
+    } else {
+        // La stessa partita: con l'allenatore e senza orologio, se era cosi'
+        giocaControIlComputer(state.aiDifficulty, state.aiColorChoice, {
+            allenatore: state.allenatore,
+            senzaOrologio: state.senzaOrologio
+        });
+    }
 }
 
 /** Torna al menu. Contro una persona chiede prima: per lei vale come abbandono. */
@@ -167,7 +198,9 @@ export function setupEventListeners() {
     disegnaSuoni();
 
     // Le scelte del menu
-    su('startLocalMatchBtn', giocaInDue);
+    su('startFacciaMatchBtn', () => giocaInDue(true));
+    su('startLocalMatchBtn', () => giocaInDue(false));
+    su('coachGameBtn', giocaConAllenatore);
     su('createPrivateRoomBtn', invitaUnAmico);
     su('findWorldMatchBtn', giocaConIlMondo);
     su('joinRoomByCodeBtn', () => {
@@ -214,6 +247,11 @@ export function setupEventListeners() {
         // In due sullo stesso schermo tocca di nuovo a chi aveva mosso: la scacchiera lo segue
         alignLocalBoardNow();
         saveMatch();
+        // L'allenatore riparte dalla posizione di adesso (e smette di aspettare)
+        avviaAllenatore();
+        // Annullata la prima mossa del computer (chi gioca ha il Nero): tocca
+        // di nuovo a lui, e senza questo la partita restava ferma
+        faiMuovereIlComputerSeTocca();
         showToast('Mossa annullata');
     });
 
@@ -280,20 +318,23 @@ window.onload = async function () {
     setupSchermi({
         computer: giocaControIlComputer,
         riprendi: () => {
-            if (resumeSavedMatch()) vaiAllaPartita();
-            else vaiAlMenu();
+            if (resumeSavedMatch()) {
+                vaiAllaPartita();
+                avviaAllenatore({ ripresa: true });
+            } else vaiAlMenu();
         }
     });
 
     setupReviewControls();
     setupTimeControlSelects();
     setupNotationInput();
-    // Prima di riprendere una partita salvata: in due decide da che parte guardarla
-    setupAutoFlipToggle();
     setupNameEditing();
     setupFullscreen();
     setupInstall();
     setupImpostazioni();
+    // Dopo le impostazioni: la voce «Le regole» prima chiude la finestrella, poi apre il foglio
+    setupRegole();
+    setupAllenatore();
     initAnalytics();
 
     // All'apertura: la scacchiera ferma, e la domanda «Come vuoi giocare?»

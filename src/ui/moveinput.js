@@ -38,6 +38,11 @@ export function playNotation(text) {
         showToast('La partita e\' conclusa.');
         return false;
     }
+    // L'allenatore ha fermato la partita: si sceglie prima, come con le dita
+    if (state.allenatoreAttende && (state.gameMode === 'ai' || state.gameMode === 'world-challenger')) {
+        showToast('Prima scegli: «Riprova» o «Gioca così».');
+        return false;
+    }
     if (!canHumanControlCurrentTurn()) {
         showToast('Attendi la mossa dell\'avversario...');
         return false;
