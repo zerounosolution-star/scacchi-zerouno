@@ -466,8 +466,26 @@ body[data-vista="menu"] .zu-solo-partita { display: none !important; }
 #topPlayerAvatar[data-color="b"], #bottomPlayerAvatar[data-color="b"] { background: #0B0A09; color: var(--text); box-shadow: inset 0 0 0 1px var(--line-2); }
 
 #topPlayerBadge, #bottomPlayerBadge { font-size: 13px; color: var(--text-3); }
-#topCapturedPieces, #bottomCapturedPieces { display: flex; align-items: center; }
+/* I pezzi presi. La fila resta dentro il suo posto: quando i pezzi sono tanti
+   la fila si stringe e i pezzi rimpiccioliscono, invece di passare sotto
+   l'orologio. Era la regola del 4.12, solo per «uno di fronte all'altro» (li'
+   la fila passava sotto il «Tocca a te»); dal 9.12.2026 vale in tutti i modi */
+#topCapturedPieces, #bottomCapturedPieces { display: flex; align-items: center; min-width: 0; overflow: hidden; padding-right: 3px; }
 #topCapturedPieces span, #bottomCapturedPieces span { display: inline-block; width: 16px; height: 16px; margin-right: -3px; }
+/* I neri presi, scuri sul fondo scuro (1,18:1), non si vedevano (titolare,
+   9.12.2026: «non si vedono sotto perche il sfondo e nero»). Si posano su una
+   casa chiara della scacchiera, come in partita, e la casa segue il tema
+   scelto: 13,3:1 con Avorio & Noce, 11,8:1 con Onice & Pietra, 13,6:1 con
+   Verde Torneo. Senza l'ombra dei pezzi grandi: a 16 px sporca, e faceva
+   disegnare i pezzi sopra l'orologio. Scelta di tre giudici indipendenti,
+   master-designer compreso (9.12.2026) */
+#topCapturedPieces .chess-piece, #bottomCapturedPieces .chess-piece { filter: none; }
+#topCapturedPieces[data-colore="b"]:not(:empty),
+#bottomCapturedPieces[data-colore="b"]:not(:empty) {
+    padding: 1px 6px 1px 3px;
+    border-radius: 5px;
+    background: var(--sq-light);
+}
 #topMaterialDiff, #bottomMaterialDiff { font-size: 12px; font-weight: 600; color: var(--text-2); }
 
 #topTimerBox, #bottomTimerBox {
@@ -1689,12 +1707,11 @@ body[data-faccia="1"] .zu-posto[data-turno="1"] .zu-posto__tocca {
 #promotionOverlay[data-capovolto="1"] .zu-promo-scheda { transform: rotate(180deg); }
 
 /* La pastiglia non copre i pezzi presi: il colore lo dice gia' la tessera
-   B / N, e la fila dei pezzi si taglia al bordo invece di passarle sotto
-   (master-designer, 4.12.2026) */
+   B / N (master-designer, 4.12.2026). La fila che si stringe invece di
+   passarle sotto ora vale in tutti i modi e sta con i posti dei giocatori
+   (9.12.2026) */
 body[data-faccia="1"] #topPlayerBadge,
 body[data-faccia="1"] #bottomPlayerBadge { display: none; }
-body[data-faccia="1"] #topCapturedPieces,
-body[data-faccia="1"] #bottomCapturedPieces { min-width: 0; overflow: hidden; padding-right: 3px; }
 
 /* --- L'allenatore --------------------------------------------------------- */
 

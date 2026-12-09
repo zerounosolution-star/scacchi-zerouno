@@ -233,8 +233,17 @@ export function updateCapturedMaterialUI() {
     const renderMiniPieces = (arr, prefix) =>
         arr.map(t => `<span>${PIECE_SVGS[prefix + t.toUpperCase()] || ''}</span>`).join('');
 
-    document.getElementById('bottomCapturedPieces').innerHTML = renderMiniPieces(bottomCaptures, bottomPiecePrefix);
-    document.getElementById('topCapturedPieces').innerHTML = renderMiniPieces(topCaptures, topPiecePrefix);
+    /*
+     * La fila dice di che colore sono i suoi pezzi: i neri, scuri sul
+     * fondo scuro, non si vedevano (titolare, 9.12.2026). Il fondo
+     * giusto lo mette il foglio di stile.
+     */
+    const bottomRow = document.getElementById('bottomCapturedPieces');
+    const topRow = document.getElementById('topCapturedPieces');
+    bottomRow.innerHTML = renderMiniPieces(bottomCaptures, bottomPiecePrefix);
+    topRow.innerHTML = renderMiniPieces(topCaptures, topPiecePrefix);
+    bottomRow.dataset.colore = bottomPiecePrefix;
+    topRow.dataset.colore = topPiecePrefix;
 
     const diff = whiteScore - blackScore;
     const bottomDiffEl = document.getElementById('bottomMaterialDiff');

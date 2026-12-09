@@ -353,7 +353,9 @@ test('di fronte: «Tocca a te» c\'e\' su tutte e due le carte, e si vede solo d
 test('di fronte: la pastiglia non copre i pezzi presi', () => {
     // Con cinque pezzi presi la pastiglia copriva due pezzi e il «+8» (master-designer, 4.12.2026)
     assert.match(stile, /body\[data-faccia="1"\] #topPlayerBadge,\s*body\[data-faccia="1"\] #bottomPlayerBadge \{ display: none; \}/);
-    assert.match(stile, /body\[data-faccia="1"\] #topCapturedPieces,\s*body\[data-faccia="1"\] #bottomCapturedPieces \{ min-width: 0; overflow: hidden;/);
+    // La fila dei pezzi si stringe invece di passarle sotto: dal 9.12.2026 in
+    // tutti i modi, non solo di fronte (tests/pezzi-presi.test.mjs)
+    assert.match(stile, /#topCapturedPieces, #bottomCapturedPieces \{ display: flex; align-items: center; min-width: 0; overflow: hidden; padding-right: 3px; \}/);
 });
 
 /* ------------------------------------------------------------------ */

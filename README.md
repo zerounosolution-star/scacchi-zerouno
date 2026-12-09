@@ -37,7 +37,7 @@ npx serve .
 npm test
 ```
 
-258 prove che girano fuori dal browser, senza dipendenze.
+262 prove che girano fuori dal browser, senza dipendenze.
 
 Le regole: arrocco, presa en passant, promozione, scacco matto, stallo,
 materiale insufficiente (anche i soli alfieri, tutti sullo stesso colore),
@@ -145,6 +145,7 @@ spegne «Tocca a te», l'orologio che correva e la riga sotto il titolo.
     ├── menu.test.mjs           Test del menu, del sostegno, della condivisione e della ricerca nel mondo
     ├── allenatore.test.mjs     Test dell'allenatore, con posizioni vere e il motore del gioco
     ├── imparare.test.mjs       Test delle regole, del pannello dell'allenatore e del gioco di fronte
+    ├── pezzi-presi.test.mjs    Test dei pezzi presi: la casa chiara sotto i neri, la fila che non passa sotto l'orologio
     └── regole.test.mjs         Test che gioco e regole del database vadano d'accordo
 ```
 
