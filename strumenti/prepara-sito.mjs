@@ -30,6 +30,8 @@ export const DA_PUBBLICARE = [
     'manifest.webmanifest',
     'sw.js',
     'CNAME',
+    'robots.txt',
+    'sitemap.xml',
     'assets',
     'src'
 ];

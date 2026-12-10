@@ -52,6 +52,23 @@ test("pubblicazione: niente note, niente prove, niente package.json", () => {
     assert.ok(!dentro.some((f) => f.toLowerCase().endsWith('.md')), 'ci sono ancora note nel pacchetto');
 });
 
+test("pubblicazione: i file per Google escono davvero sul sito", () => {
+    /*
+     * Difetto vero del 10.12.2026: robots.txt e sitemap.xml erano nel
+     * repository, le prove li vedevano, ma non erano nella lista di quello
+     * che si pubblica. Sul sito rispondevano 404. La prova guarda il
+     * pacchetto, non il repository.
+     */
+    assert.ok(existsSync(join(uscita, 'robots.txt')), 'manca robots.txt dal pacchetto');
+    assert.ok(existsSync(join(uscita, 'sitemap.xml')), 'manca sitemap.xml dal pacchetto');
+    const robots = readFileSync(join(uscita, 'robots.txt'), 'utf8');
+    assert.ok(!robots.includes('Disallow'), 'nessun Disallow: Google deve poter leggere la pagina');
+    assert.ok(robots.includes('Sitemap: https://scacchi.zerounosolution.com/sitemap.xml'),
+        'robots.txt deve indicare la mappa');
+    assert.ok(readFileSync(join(uscita, 'sitemap.xml'), 'utf8')
+        .includes('<loc>https://scacchi.zerounosolution.com/</loc>'), 'la mappa deve contenere la radice');
+});
+
 test("pubblicazione: c'e' tutto quello che serve a giocare", () => {
     for (const serve of ['index.html', 'manifest.webmanifest', 'sw.js', 'CNAME',
         join('src', 'main.js'), join('src', 'css', 'styles.css'),
