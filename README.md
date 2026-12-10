@@ -37,7 +37,7 @@ npx serve .
 npm test
 ```
 
-262 prove che girano fuori dal browser, senza dipendenze.
+298 prove che girano fuori dal browser, senza dipendenze.
 
 Le regole: arrocco, presa en passant, promozione, scacco matto, stallo,
 materiale insufficiente (anche i soli alfieri, tutti sullo stesso colore),
@@ -146,6 +146,7 @@ spegne «Tocca a te», l'orologio che correva e la riga sotto il titolo.
     ├── allenatore.test.mjs     Test dell'allenatore, con posizioni vere e il motore del gioco
     ├── imparare.test.mjs       Test delle regole, del pannello dell'allenatore e del gioco di fronte
     ├── pezzi-presi.test.mjs    Test dei pezzi presi: la casa chiara sotto i neri, la fila che non passa sotto l'orologio
+    ├── invito.test.mjs         Test dell'invito con tutte le app: Telegram, SMS, email e la copia che dice la verità
     └── regole.test.mjs         Test che gioco e regole del database vadano d'accordo
 ```
 
@@ -207,9 +208,12 @@ chi invita dopo che ha mandato il link e a chi riceve l'invito prima di entrare.
 «Condividi», in alto in ogni schermata, apre un foglio che propone prima una
 partita con un amico e poi l'indirizzo del gioco, con WhatsApp per primo
 ([`src/ui/condividi.js`](src/ui/condividi.js)). Nell'invito a una partita il
-riquadro sulla scacchiera ha due strade: «Invia su WhatsApp» e «Altre app»
-(sul telefono) o «Copia il link» (sul computer). Il link `wa.me` apre WhatsApp
-con il messaggio gia' scritto.
+riquadro sulla scacchiera ha «Invia su WhatsApp» e, sotto, «Altre app», che apre
+il foglio di condivisione del telefono. Dove quel foglio non c'e' (il computer,
+certe app), e dentro Facebook, Instagram e Messenger su Android, al suo posto
+c'e' una riga con «Copia link», «Telegram», «SMS» (solo sul telefono) ed
+«Email». Il messaggio e' gia' scritto in tutte le app. Se la copia non riesce il
+gioco lo dice, e mostra il link intero, gia' selezionato.
 
 ## Giocare in due sullo stesso telefono
 

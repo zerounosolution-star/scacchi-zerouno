@@ -140,10 +140,21 @@ test('pagina: sullo stesso telefono due modi, e prima quello di fronte (4.12.202
 });
 
 test('pagina: chi aspetta l\'amico ha una cosa sola da fare, mandargli il link', () => {
-    const invito = attesa.slice(attesa.indexOf('zu-attesa__azioni zu-solo-invito'), attesa.indexOf('</div>', attesa.indexOf('zu-attesa__azioni zu-solo-invito')));
+    const inizio = attesa.indexOf('zu-attesa__azioni zu-solo-invito');
+    const invito = attesa.slice(inizio, attesa.indexOf('<p class="zu-attesa__codice', inizio));
     assert.match(invito, /id="inviteWhatsappLink"/, 'manca WhatsApp');
-    assert.match(invito, /id="shareInviteBtn"/, 'manca la seconda strada (altre app o copia)');
-    assert.equal([...invito.matchAll(/<(a|button)\b/g)].length, 2, 'nell invito: WhatsApp e altre app, niente altro');
+    assert.match(invito, /id="shareInviteBtn"/, 'manca la seconda strada (altre app)');
+    /*
+     * Dal 9.12.2026 non solo WhatsApp (il titolare: «uno che usa altre app
+     * non riesce invitare»). Dove il telefono non ha il suo foglio di
+     * condivisione, al posto di «Altre app» compare una riga con le altre
+     * strade. Mai tutte e due: in vista restano WhatsApp e una seconda
+     * strada (chi decide quale: tests/invito.test.mjs).
+     */
+    const riga = invito.slice(invito.indexOf('id="inviteAltreStrade"'), invito.indexOf('</div>', invito.indexOf('id="inviteAltreStrade"')));
+    assert.match(invito, /id="inviteAltreStrade" class="zu-attesa__strade hidden"/, 'la riga delle altre strade nasce chiusa');
+    assert.equal([...riga.matchAll(/<(a|button)\b/g)].length, 4, 'nella riga: copia, Telegram, SMS, email');
+    assert.equal([...invito.matchAll(/<(a|button)\b/g)].length, 6, 'nell invito: WhatsApp, Altre app e la riga, niente altro');
     assert.ok(attesa.includes('id="waitingRoomCodeDisplay"'), 'il codice resta leggibile per chi lo detta a voce');
     assert.ok(attesa.includes('id="cancelMatchmakingBtn"'));
 });

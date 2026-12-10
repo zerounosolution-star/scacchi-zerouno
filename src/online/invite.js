@@ -50,3 +50,35 @@ export function gameShareMessage(siteUrl) {
 export function whatsappLink(testo) {
     return `https://wa.me/?text=${encodeURIComponent(String(testo ?? ''))}`;
 }
+
+/* ------------------------------------------------------------------ */
+/* Le altre app, una per una                                            */
+/* ------------------------------------------------------------------ */
+/*
+ * Per chi non ha il foglio di condivisione del telefono, o ne ha uno che non
+ * e' il suo: certe app, e il computer. Prima restava solo WhatsApp, piu' un
+ * «Copia il link» che diceva «copiato» anche quando non copiava (il titolare,
+ * 9.12.2026: «uno che usa altre app non riesce invitare»).
+ */
+
+/** L'oggetto dell'email d'invito. */
+export const INVITE_SUBJECT = 'Ti sfido a scacchi';
+
+/**
+ * Telegram mette il link sopra e la frase sotto: i due punti finali
+ * dell'invito, li', resterebbero appesi, e diventano un punto.
+ */
+export function telegramLink(link, testo = INVITE_TEXT) {
+    const frase = String(testo ?? '').replace(/:\s*$/, '.');
+    return `https://t.me/share/url?url=${encodeURIComponent(String(link ?? ''))}&text=${encodeURIComponent(frase)}`;
+}
+
+/** L'SMS col messaggio gia' scritto: «sms:?&body=» lo capiscono iPhone e Android. */
+export function smsLink(testo) {
+    return `sms:?&body=${encodeURIComponent(String(testo ?? ''))}`;
+}
+
+/** L'email con oggetto e messaggio gia' scritti. */
+export function emailLink(oggetto, testo) {
+    return `mailto:?subject=${encodeURIComponent(String(oggetto ?? ''))}&body=${encodeURIComponent(String(testo ?? ''))}`;
+}

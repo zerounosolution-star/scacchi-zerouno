@@ -887,6 +887,26 @@ body[data-vista="partita"] .zu-menu { display: none; }
 }
 .zu-attesa__testo { max-width: 30ch; font-size: 14px; color: var(--text-2); }
 .zu-attesa__azioni { display: flex; flex-direction: column; gap: 8px; width: min(100%, 280px); }
+/* L'invito dove il foglio di condivisione del telefono non c'e' o non e' il
+   suo (dentro certe app, sul computer): al posto di «Altre app», le altre
+   strade in una riga sola, cosi' il riquadro non si allunga. Il titolare,
+   9.12.2026: «uno che usa altre app non riesce invitare».
+   Un bottone non scende mai sotto la sua scritta: col testo ingrandito
+   l'ultimo va a capo, invece di uscire dal bordo (master-designer, 9.12) */
+.zu-attesa__strade { display: flex; flex-wrap: wrap; gap: 8px 6px; }
+.zu-attesa__strade .zu-btn { flex: 1 0 auto; min-width: var(--tap); min-height: var(--tap); padding: 0 6px; font-size: 14px; }
+@media (max-width: 359.98px) {
+    .zu-attesa__strade .zu-btn { font-size: 13px; }
+}
+/* Come si copia a mano, attaccato alla casella: l'avviso in fondo sparisce
+   dopo tre secondi, questa riga resta */
+.zu-attesa__aiuto { margin: 4px 0 -4px; font-size: 14px; line-height: 1.4; color: var(--text-2); text-wrap: balance; }
+/* Il link in chiaro quando la copia non riesce: e' la casella del foglio
+   «Condividi» (.zu-link-pronto), qui piu' bassa. Due classi: .zu-link-pronto
+   e' scritta piu' sotto e altrimenti il suo margine vincerebbe. Un tocco
+   lungo prende tutto il link, non una parola sola. Senza legature: il
+   carattere disegnava «https: //» */
+.zu-attesa__link.zu-link-pronto { margin-top: 0; padding: 8px 12px; font-variant-ligatures: none; }
 .zu-attesa__codice { font-size: 13px; color: var(--text-3); }
 #waitingRoomCodeDisplay {
     margin-left: 6px;
@@ -901,6 +921,15 @@ body[data-vista="partita"] .zu-menu { display: none; }
 .zu-attesa[data-modo="invito"] .zu-attesa__giro,
 .zu-attesa[data-scaduta="1"] .zu-attesa__giro { display: none; }
 .zu-attesa { overflow-y: auto; gap: 10px; }
+/* Nell'invito il contenuto puo' crescere (il link da copiare a mano). Con
+   justify-content: center quello che esce in alto non si raggiunge neanche
+   scorrendo, e il titolo restava tagliato. I margini automatici centrano
+   finche' c'e' posto, poi si parte dall'alto e si scorre */
+.zu-attesa[data-modo="invito"] { justify-content: flex-start; }
+.zu-attesa[data-modo="invito"] .zu-attesa__titolo { margin-top: auto; }
+.zu-attesa[data-modo="invito"] #cancelMatchmakingBtn { margin-bottom: auto; }
+/* Mentre si copia a mano, l'istruzione prende il posto del sottotitolo */
+.zu-attesa[data-modo="invito"][data-copia="a-mano"] .zu-attesa__testo { display: none; }
 
 /* Mentre si aspetta, sotto la scacchiera non c'e' niente da fare */
 body[data-attesa] .zu-comandi,
@@ -1051,6 +1080,9 @@ body[data-attesa] #turnIndicatorDot { display: none; }
     font-size: 13px;
     color: var(--text-2);
     overflow-wrap: anywhere;
+    /* Un tocco prende l'indirizzo intero: si copia a mano anche dove la copia non riesce (9.12.2026) */
+    -webkit-user-select: all;
+    user-select: all;
 }
 
 /* ============================================================================
@@ -1102,6 +1134,8 @@ body[data-attesa] #turnIndicatorDot { display: none; }
     transition: opacity 0.3s ease, transform 0.3s ease;
 }
 .zu-toast[data-tone="gold"] { border-color: var(--accent-line); }
+/* La copia che non riesce non si confonde con quella riuscita (9.12.2026) */
+.zu-toast[data-tone="errore"] .zu-toast-dot { background: var(--danger); }
 .zu-toast-dot { width: 7px; height: 7px; flex: none; border-radius: 50%; background: var(--accent); }
 
 .zu-update-banner {

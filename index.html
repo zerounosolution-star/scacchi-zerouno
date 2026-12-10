@@ -221,7 +221,22 @@
                             <svg class="zu-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11.6a8.4 8.4 0 01-12.4 7.4L3.5 20l1.1-3.9A8.4 8.4 0 1120 11.6z"/></svg>
                             Invia su WhatsApp<span class="zu-sr"> (si apre in una scheda nuova)</span>
                         </a>
-                        <button id="shareInviteBtn" type="button" class="zu-btn zu-btn--secondario">Copia il link</button>
+                        <!-- Col foglio di condivisione del telefono: tutte le app con un tocco -->
+                        <button id="shareInviteBtn" type="button" class="zu-btn zu-btn--secondario">
+                            <svg class="zu-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5v11.5M8 7.5l4-4 4 4"/><path d="M5.5 12.5V18a2 2 0 002 2h9a2 2 0 002-2v-5.5"/></svg>
+                            Altre app
+                        </button>
+                        <!-- Dove quel foglio non c'è, o non è quello del telefono (certe app, il computer): le altre strade una per una -->
+                        <div id="inviteAltreStrade" class="zu-attesa__strade hidden" role="group" aria-label="Altri modi per mandare l'invito">
+                            <button id="inviteCopyBtn" type="button" class="zu-btn zu-btn--secondario">Copia link</button>
+                            <a id="inviteTelegramLink" class="zu-btn zu-btn--secondario" href="https://t.me/share/url" target="_blank" rel="noopener">Telegram<span class="zu-sr"> (si apre in una scheda nuova)</span></a>
+                            <a id="inviteSmsLink" class="zu-btn zu-btn--secondario" href="sms:">SMS</a>
+                            <a id="inviteEmailLink" class="zu-btn zu-btn--secondario" href="mailto:" rel="noopener">Email<span class="zu-sr"> (si apre nella tua posta)</span></a>
+                        </div>
+                        <!-- Solo se la copia non riesce: come si fa a mano, e il link intero, che un tocco prende tutto.
+                             aria-live="off": lo dice già l'avviso, e il link prende il fuoco; il riquadro non va riletto -->
+                        <p id="inviteLinkAiuto" class="zu-attesa__aiuto hidden" aria-live="off"></p>
+                        <p id="inviteLinkField" class="zu-link-pronto zu-attesa__link hidden" tabindex="-1" aria-live="off"></p>
                     </div>
                     <p class="zu-attesa__codice zu-solo-invito">Codice<span id="waitingRoomCodeDisplay">------</span></p>
 
@@ -374,7 +389,7 @@
                         <span class="zu-scelta__icona"><svg class="zu-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1"/></svg></span>
                         <span class="zu-scelta__testo">
                             <span class="zu-scelta__nome">Invita con un link</span>
-                            <span class="zu-scelta__perche">Lo mandi su WhatsApp: chi lo apre gioca subito con te</span>
+                            <span class="zu-scelta__perche">Lo mandi su WhatsApp o con un'altra app: chi lo apre gioca subito con te</span>
                         </span>
                         <svg class="zu-ico zu-scelta__freccia" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
                     </button>

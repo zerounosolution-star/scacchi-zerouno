@@ -17,7 +17,7 @@ import { nomeOffensivo } from '../online/nomi.js';
  * eseguirebbe codice nella pagina di chi lo legge.
  *
  * @param {string} message
- * @param {'info'|'gold'} [type]
+ * @param {'info'|'gold'|'errore'} [type]
  */
 export function showToast(message, type = 'info') {
     const container = document.getElementById('toastContainer');
@@ -41,20 +41,68 @@ export function showToast(message, type = 'info') {
     }, 3200);
 }
 
-export function copyTextToClipboard(text, confirmMessage = "Copiato negli appunti") {
-    const textarea = document.createElement('textarea');
-    textarea.value = text;
-    textarea.style.position = 'fixed';
-    textarea.style.opacity = '0';
-    document.body.appendChild(textarea);
-    textarea.select();
-    try {
-        document.execCommand('copy');
-        showToast(confirmMessage, 'gold');
-    } catch (err) {
-        showToast("Impossibile copiare automaticamente");
+/**
+ * Copia un testo negli appunti e dice la verita' su com'e' andata.
+ *
+ * Fino al 9.12.2026 la copia diceva sempre «copiato», anche quando non
+ * riusciva: execCommand non lancia errori, risponde false. Nel banco con
+ * Chrome succedeva, e chi poi incollava l'invito in un'altra app non trovava
+ * niente (il titolare: «uno che usa altre app non riesce invitare»).
+ *
+ * Prima la strada di oggi (navigator.clipboard: serve https e un tocco),
+ * poi quella vecchia, che vale ancora in molti browser dentro le app.
+ *
+ * @param {string} text
+ * @returns {Promise<boolean>} true solo se il testo e' davvero negli appunti
+ */
+export async function copiaTesto(text) {
+    const testo = String(text ?? '');
+    const appunti = typeof navigator !== 'undefined' ? navigator.clipboard : null;
+    if (appunti && typeof appunti.writeText === 'function' && globalThis.isSecureContext !== false) {
+        try {
+            await appunti.writeText(testo);
+            return true;
+        } catch (err) {
+            // Permesso negato o strada spenta: si prova quella vecchia
+        }
     }
-    document.body.removeChild(textarea);
+    const area = document.createElement('textarea');
+    area.value = testo;
+    area.setAttribute('readonly', '');
+    // Dentro lo schermo e a 16 px: fuori schermo l'iPhone non seleziona,
+    // sotto i 16 px ingrandisce la pagina
+    area.style.position = 'fixed';
+    area.style.top = '0';
+    area.style.left = '0';
+    area.style.fontSize = '16px';
+    area.style.opacity = '0';
+    document.body.appendChild(area);
+    let copiato = false;
+    try {
+        area.focus();
+        area.select();
+        area.setSelectionRange(0, testo.length);
+        copiato = document.execCommand('copy') === true;
+    } catch (err) {
+        copiato = false;
+    }
+    document.body.removeChild(area);
+    return copiato;
+}
+
+/**
+ * Copia e lo dice con una notifica: quella di conferma solo se e' vero.
+ *
+ * @param {string} text
+ * @param {string} [confirmMessage]  se la copia e' riuscita
+ * @param {string} [failMessage]     se non e' riuscita
+ * @returns {Promise<boolean>}
+ */
+export async function copyTextToClipboard(text, confirmMessage = "Copiato negli appunti", failMessage = "Impossibile copiare automaticamente") {
+    const copiato = await copiaTesto(text);
+    if (copiato) showToast(confirmMessage, 'gold');
+    else showToast(failMessage, 'errore');
+    return copiato;
 }
 
 /** Chiave del nome scelto, ricordato tra una visita e l'altra. */
