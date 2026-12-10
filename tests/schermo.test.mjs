@@ -205,14 +205,24 @@ test("dominio: il gioco sta sul sottodominio di ZeroUno", () => {
     assert.ok(pagina.includes('<link rel="canonical" href="https://scacchi.zerounosolution.com/">'), 'manca indirizzo ufficiale');
 
     /*
-     * Fino al 9 dicembre 2026 il gioco sta fuori dall'indice: si sta
-     * misurando come esce il nome «ZeroUno» su Google e la proprieta'
-     * di Search Console e' di tipo Dominio. Niente sitemap in questo
-     * periodo: mandare a Google un indirizzo con il noindex produce
-     * solo avvisi. Il canonical invece vale dal primo giorno.
+     * Dal 10 dicembre 2026 il gioco sta dentro l'indice, col si' del
+     * titolare: niente piu' riga che lo tiene fuori, e robots.txt e
+     * sitemap.xml devono esserci e dire la stessa cosa. Il canonical
+     * vale dal primo giorno.
      */
-    assert.ok(pagina.includes('<meta name="robots" content="noindex">'), 'manca il noindex');
-    assert.ok(!esiste('sitemap.xml'), 'la mappa non va mandata finche c e il noindex');
-    assert.ok(!esiste('robots.txt') || !leggi('robots.txt').includes('Disallow'),
-        'nessun Disallow: Google deve poter leggere il noindex');
+    assert.ok(!pagina.includes('content="noindex"'), 'la riga che tiene fuori dall indice non deve piu esserci');
+    assert.ok(esiste('robots.txt'), 'manca robots.txt');
+    assert.ok(!leggi('robots.txt').includes('Disallow'), 'nessun Disallow: Google deve poter leggere la pagina');
+    assert.ok(leggi('robots.txt').includes('Sitemap: https://scacchi.zerounosolution.com/sitemap.xml'),
+        'robots.txt deve indicare la mappa');
+    assert.ok(esiste('sitemap.xml'), 'manca sitemap.xml');
+    assert.ok(leggi('sitemap.xml').includes('<loc>https://scacchi.zerounosolution.com/</loc>'),
+        'la mappa deve contenere la radice del sottodominio');
+
+    /* La scheda per i motori di ricerca deve essere leggibile davvero. */
+    const scheda = pagina.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/);
+    assert.ok(scheda, 'manca la scheda per i motori di ricerca');
+    const datiScheda = JSON.parse(scheda[1]);
+    assert.strictEqual(datiScheda['@type'], 'WebApplication', 'la scheda deve essere di tipo WebApplication');
+    assert.strictEqual(datiScheda.name, 'Scacchi ZeroUno', 'nome sbagliato nella scheda');
 });

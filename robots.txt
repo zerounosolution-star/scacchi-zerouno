@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://scacchi.zerounosolution.com/sitemap.xml

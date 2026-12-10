@@ -21,16 +21,12 @@
     <meta property="og:description" content="Dal telefono o dal computer, senza registrarti. Un progetto di ZeroUno Solution.">
     <meta property="og:locale" content="it_IT">
     <!--
-        FUORI DALL'INDICE FINO AL 9 DICEMBRE 2026.
-        Fino all'8.12 si misura come esce il nome «ZeroUno» su Google, e la
-        proprieta' di Search Console e' di tipo Dominio: un indirizzo nuovo
-        sotto zerounosolution.com finirebbe negli stessi numeri e sporcherebbe
-        la misura. Gli inviti e i link funzionano lo stesso: il noindex tiene
-        fuori dall'indice, non dalla rete.
-        Mercoledi' 9.12, col si' del titolare: togliere questa riga, e
-        aggiungere robots.txt e sitemap.xml come chiesto da SEO.
+        Dentro l'indice dal 10 dicembre 2026, col si' del titolare.
+        Prima la pagina restava fuori dall'indice, per non sporcare la misura
+        del nome «ZeroUno» su Google (la proprieta' di Search Console e' di
+        tipo Dominio). Da oggi il gioco si fa trovare: robots.txt e
+        sitemap.xml stanno accanto a questo file.
     -->
-    <meta name="robots" content="noindex">
     <link rel="canonical" href="https://scacchi.zerounosolution.com/">
     <meta property="og:url" content="https://scacchi.zerounosolution.com/">
     <meta property="og:image" content="https://scacchi.zerounosolution.com/assets/og-scacchi-zerouno.jpg">
@@ -65,6 +61,14 @@
         c'e' piu': niente da costruire, niente da scaricare a ogni rilascio.
     -->
     <link rel="stylesheet" href="src/css/styles.css">
+    <!--
+        Scheda del gioco per i motori di ricerca: lega Scacchi ZeroUno
+        all'azienda (proposta di SEO del 28.11.2026). Niente voti ne' prezzi
+        inventati: senza voti veri Google non mostra stelle, e va bene cosi'.
+    -->
+    <script type="application/ld+json">
+    {"@context":"https://schema.org","@type":"WebApplication","@id":"https://scacchi.zerounosolution.com/#app","name":"Scacchi ZeroUno","url":"https://scacchi.zerounosolution.com/","description":"Gioca gratis agli scacchi di ZeroUno Solution, senza registrazione: contro il computer o in due, sullo stesso schermo o online con un amico.","applicationCategory":"GameApplication","operatingSystem":"Any","browserRequirements":"Requires JavaScript","inLanguage":"it","isAccessibleForFree":true,"image":"https://scacchi.zerounosolution.com/assets/og-scacchi-zerouno.jpg","author":{"@type":"Organization","@id":"https://zerounosolution.com/#organization","name":"ZeroUno Solution","url":"https://zerounosolution.com/"},"publisher":{"@type":"Organization","@id":"https://zerounosolution.com/#organization","name":"ZeroUno Solution","url":"https://zerounosolution.com/"}}
+    </script>
 </head>
 <!--
     Due vedute sulla stessa pagina: «menu» (si sceglie come giocare) e
