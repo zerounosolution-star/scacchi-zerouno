@@ -121,7 +121,8 @@ export function concludiPartita({ vincitore = null, motivo = MOTIVI.patta } = {}
     document.getElementById('modalOutcomeSubtitle').textContent = motivo;
 
     loadZeroUnoVideoInModal(pickRandomZeroUnoVideo());
-    apriFoglio('gameOverModal', { fuoco: 'modalPlayAgainBtn', alChiudere: fermaVideo });
+    // Chi sta scrivendo un messaggio non deve far partire un'altra partita con lo spazio
+    const scrive = document.activeElement && document.activeElement.id === 'messaggioInput';
 
     /*
      * La fascia dell'installazione aspetta qui: chi ha appena giocato
@@ -129,6 +130,9 @@ export function concludiPartita({ vincitore = null, motivo = MOTIVI.patta } = {}
      * arrivato no. Vedi ui/install.js.
      */
     window.dispatchEvent(new CustomEvent('zu:partita-finita', { detail: { vincitore, motivo } }));
+
+    // Per ultimo: il pannello dei messaggi si e' gia' chiuso, e chiudendo il foglio il fuoco torna su qualcosa che si vede
+    apriFoglio('gameOverModal', { fuoco: scrive ? 'modalOutcomeTitle' : 'modalPlayAgainBtn', alChiudere: fermaVideo });
 }
 
 export function closeGameOverModal() {

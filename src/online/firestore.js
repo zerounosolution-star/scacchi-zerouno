@@ -30,8 +30,10 @@ import { exitReview } from '../ui/review.js';
 import { vaiAllaPartita } from '../ui/schermi.js';
 import { visibleLobbyRooms, displayName, isValidRoomCode, pickRoomToJoin, MATCH_HEARTBEAT_MS } from './lobby.js';
 import { nomeAutomatico, NOME_NASCOSTO } from './nomi.js';
+import { apriMessaggi, chiudiMessaggi } from '../ui/messaggi.js';
+import { cassetteAperte, segnaAperta, segnaChiusa } from './messaggi.js';
 import { findMoveToFen } from './sync.js';
-import { vincitoreDaTitolo } from '../game/esito.js';
+import { vincitoreDaTitolo, MOTIVI } from '../game/esito.js';
 
 /*
  * REGOLA DI QUESTO MODULO: tutto cio' che arriva da Firestore o
@@ -54,7 +56,7 @@ import { vincitoreDaTitolo } from '../game/esito.js';
 const FIREBASE = 'https://www.gstatic.com/firebasejs/11.6.1/';
 
 let initializeApp, getAuth, signInAnonymously, onAuthStateChanged;
-let doc, getDoc, setDoc, updateDoc, deleteDoc, onSnapshot, collection, getFirestore, query, orderBy, limit;
+let doc, getDoc, setDoc, updateDoc, deleteDoc, onSnapshot, collection, getFirestore, query, where, orderBy, limit;
 
 async function caricaFirebase() {
     const [app, auth, firestore] = await Promise.all([
@@ -64,14 +66,15 @@ async function caricaFirebase() {
     ]);
     ({ initializeApp } = app);
     ({ getAuth, signInAnonymously, onAuthStateChanged } = auth);
-    ({ doc, getDoc, setDoc, updateDoc, deleteDoc, onSnapshot, collection, getFirestore, query, orderBy, limit } = firestore);
+    ({ doc, getDoc, setDoc, updateDoc, deleteDoc, onSnapshot, collection, getFirestore, query, where, orderBy, limit } = firestore);
 }
 
-/** Titoli di fine partita scritti dall'avversario: testo corto, non un romanzo. */
-function shortText(value, fallback) {
-    if (typeof value !== 'string' || !value.trim()) return fallback;
-    return value.trim().slice(0, 80);
-}
+/**
+ * Perche' e' finita, detto dall'altra parte. Si mostrano solo i nostri motivi:
+ * con un gioco modificato li' ci si poteva scrivere quello che si voleva, anche
+ * a uno sconosciuto (19.12.2026).
+ */
+const motivoNostro = (scritto) => (Object.values(MOTIVI).includes(scritto) ? scritto : 'Partita finita');
 
 /**
  * Una partita con una persona parte da una scacchiera pulita: via la mossa che
@@ -86,9 +89,43 @@ function scacchieraPulita() {
     state.lastMoveSquares = { from: null, to: null };
 }
 
-/** Il percorso di una stanza nel database. */
-function stanzaRef(code) {
-    return doc(state.db, 'artifacts', APP_ID, 'public', 'data', 'chess_matches', code);
+/** Il percorso di una stanza nel database, o di qualcosa che sta dentro la stanza. */
+function stanzaRef(code, ...dentro) {
+    return doc(state.db, 'artifacts', APP_ID, 'public', 'data', 'chess_matches', code, ...dentro);
+}
+
+/**
+ * La posta fra i due giocatori di una stanza (19.12.2026). Cosa si scrive lo
+ * decide messaggi.js, che spiega anche le cassette; chi puo' scriverlo, le
+ * regole del database. Ogni scrittura e' la cassetta intera: cosi' svuotandola
+ * le parole spariscono dal database.
+ */
+function postaFra(code, lui, privata) {
+    const io = state.currentUser.uid;
+    const mia = stanzaRef(code, 'messaggi', io);
+    const sua = stanzaRef(code, 'messaggi', lui);
+    const ascolta = (cassetta) => (fn, guasto) => onSnapshot(cassetta, (letta) => fn(letta.exists() ? letta.data() : null), guasto);
+    return {
+        ascoltaMia: ascolta(mia),
+        ascoltaSua: ascolta(sua),
+        apri: () => {
+            // Anche prima: se il telefono si spegne senza la conferma, la cassetta puo' esserci lo stesso
+            segnaAperta(code);
+            return setDoc(mia, { da: lui, privata, n: 0 }).then(() => segnaAperta(code));
+        },
+        prendi: (n) => setDoc(mia, { da: lui, privata, n }),
+        metti: (n, messaggio) => setDoc(sua, { da: io, privata, n, ...messaggio }),
+        riprendi: (n) => setDoc(sua, { da: io, privata, n }),
+        chiudi: () => deleteDoc(mia).then(() => segnaChiusa(code))
+    };
+}
+
+/** Le cassette rimaste aperte da partite di prima (telefono spento di colpo) si tolgono. */
+function togliCassetteDimenticate(tranne) {
+    for (const code of cassetteAperte()) {
+        if (code === tranne || code === state.currentMatchId) continue;
+        deleteDoc(stanzaRef(code, 'messaggi', state.currentUser.uid)).then(() => segnaChiusa(code), () => {});
+    }
 }
 
 const TESTI_RETE = {
@@ -149,8 +186,21 @@ function nonPronto(senzaRete, senzaGoogle) {
 /** Vero mentre si prova: piu' tocchi insieme non fanno partire piu' prove. */
 let inAvvio = false;
 
-/** Chi chiude la pagina mentre aspetta toglie la sua stanza dalla sala. */
+/**
+ * I messaggi sono un di piu': se li' si rompe qualcosa, la partita va avanti.
+ * Con un errore nell'avvio restava «In attesa del tuo amico» con l'amico gia' seduto.
+ */
+function senzaFermare(fai) {
+    try {
+        fai();
+    } catch (err) {
+        console.error('Errore nei messaggi:', err);
+    }
+}
+
+/** Chi chiude la pagina smette di ricevere; se aspettava, toglie la sua stanza dalla sala. */
 function quandoSiChiude() {
+    senzaFermare(chiudiMessaggi);
     if (state.currentMatchId && !state.matchEnded) cleanupActiveOnlineMatch();
 }
 
@@ -193,7 +243,8 @@ export async function initFirebase() {
             if (user) {
                 setNetworkStatus('online');
                 subscribeToGlobalLobby();
-                joinRoomFromInviteLink();
+                // Chi riapre l'invito torna nella stessa stanza: quella cassetta serve ancora
+                togliCassetteDimenticate(joinRoomFromInviteLink());
             }
         });
     } catch (err) {
@@ -224,6 +275,7 @@ export function setAlInvito(fn) {
     alInvito = typeof fn === 'function' ? fn : null;
 }
 
+/** @returns {string|undefined} il codice dell'invito, se c'e' ed e' buono */
 function joinRoomFromInviteLink() {
     if (inviteConsumed) return;
     inviteConsumed = true;
@@ -253,6 +305,7 @@ function joinRoomFromInviteLink() {
     const entra = () => joinOnlineMatchById(code);
     if (alInvito) alInvito(entra);
     else entra();
+    return code;
 }
 
 /* ------------------------------------------------------------------ */
@@ -276,10 +329,15 @@ export function subscribeToGlobalLobby() {
     /*
      * Ogni documento consegnato dall'ascolto costa una lettura a ogni
      * persona collegata. Il limite tiene i consumi dentro il piano
-     * gratuito di Firestore. `orderBy` su un solo campo usa un indice
-     * automatico. Lo stato della stanza si filtra poi in memoria.
+     * gratuito di Firestore. Lo stato della stanza si filtra poi in memoria.
+     *
+     * Le stanze private non si chiedono nemmeno (19.12.2026). Prima
+     * arrivavano a tutti col loro codice, e le nascondeva solo il gioco: chi
+     * l'avesse modificato poteva sedersi al posto dell'amico invitato, e
+     * adesso anche scrivergli. Le regole del database rifiutano la domanda
+     * senza questo filtro; serve l'indice in firebase/firestore.indexes.json.
      */
-    const lobbyQuery = query(matchesColRef, orderBy('createdAt', 'desc'), limit(LOBBY_MAX_ROOMS));
+    const lobbyQuery = query(matchesColRef, where('isPrivate', '==', false), orderBy('createdAt', 'desc'), limit(LOBBY_MAX_ROOMS));
 
     state.lobbyUnsubscribe = onSnapshot(
         lobbyQuery,
@@ -358,12 +416,23 @@ async function tentaAbbinamento() {
     if (ricerca) {
         ricerca.occupato = false;
         if (!ricerca.stanza) await apriStanzaPubblica();
+        // Provando a entrare il riquadro era gia' sparito
+        if (ricerca) mostraRicerca();
     }
     return false;
 }
 
 async function apriStanzaPubblica() {
+    /*
+     * Intanto non si entra nella stanza di un altro. Se la sala arrivava proprio
+     * adesso si facevano tutte e due le cose: lui ci vedeva seduti al suo tavolo,
+     * noi eravamo al nostro, e aspettavano tutti e due (20.12.2026). La sala si
+     * riguarda appena la stanza e' aperta.
+     */
+    const mia = ricerca;
+    mia.occupato = true;
     const creata = await apriStanza(false);
+    mia.occupato = false;
     if (!creata || !ricerca) return false;
     ricerca.stanza = creata;
     fermaBattito();
@@ -394,7 +463,8 @@ export async function findOrCreateWorldMatch() {
     if (await tentaAbbinamento()) return 'trovato';
     if (!ricerca) return false;
 
-    if (!(await apriStanzaPubblica())) {
+    // Dopo un ingresso rifiutato la nostra stanza c'e' gia': una seconda resterebbe nella sala senza nessuno
+    if (!ricerca.stanza && !(await apriStanzaPubblica())) {
         fermaRicerca();
         nascondiAttesa();
         showToast('Adesso non riesco a cercare un avversario. Riprova tra poco.');
@@ -542,8 +612,17 @@ export async function joinOnlineMatchById(roomCodeInput, { soloSeLibera = false,
             state.boardOrientation = 'b';
             await updateDoc(matchDocRef, {
                 blackUid: state.currentUser.uid,
-                blackName: myName,
+                // Chi rientra tiene il nome con cui si e' seduto: a partita cominciata non si cambia
+                ...(!data.blackUid && { blackName: myName }),
                 status: 'active',
+                /*
+                 * Chi cerca nel mondo si siede solo a un tavolo pubblico. Fra
+                 * quando lo si vede nella sala e adesso, chi l'ha aperto puo'
+                 * averlo rifatto privato con lo stesso codice, per scrivere a
+                 * uno sconosciuto quello che vuole. Dirlo qui basta: se non e'
+                 * piu' vero le regole rifiutano l'ingresso, nello stesso istante.
+                 */
+                ...(dalMondo && { isPrivate: false }),
                 updatedAt: Date.now()
             });
         } else {
@@ -611,6 +690,13 @@ export function listenToActiveMatch(roomCode) {
                     const chi = blackName === NOME_NASCOSTO ? 'un giocatore' : blackName;
                     showToast(`È arrivato ${chi}: tocca a te, hai il Bianco.`, 'gold');
                 }
+                // I due al tavolo si possono scrivere; chi guarda no
+                const hoIlBianco = state.playerColor === 'w';
+                const lui = hoIlBianco ? data.blackUid : data.whiteUid;
+                if (!state.spectator && typeof lui === 'string' && lui) {
+                    const privata = data.isPrivate === true;
+                    senzaFermare(() => apriMessaggi({ privata, nome: hoIlBianco ? blackName : whiteName, posta: postaFra(roomCode, lui, privata) }));
+                }
             }
 
             const io = state.currentUser ? state.currentUser.uid : null;
@@ -664,7 +750,7 @@ export function listenToActiveMatch(roomCode) {
             if (data.status === 'finished' && !state.matchEnded) {
                 concludiPartita({
                     vincitore: vincitoreDaTitolo(data.winnerTitle),
-                    motivo: shortText(data.winnerSubtitle, 'Partita finita')
+                    motivo: motivoNostro(data.winnerSubtitle)
                 });
             }
         },
@@ -730,6 +816,7 @@ export async function syncOnlineMove(moveObj) {
  * @param {boolean} [opzioni.tieniRicerca]  chi sta entrando in un'altra stanza dalla ricerca
  */
 export async function cleanupActiveOnlineMatch({ tieniRicerca = false } = {}) {
+    senzaFermare(chiudiMessaggi);
     nascondiAttesa();
     if (!tieniRicerca) fermaRicerca();
     else fermaBattito();

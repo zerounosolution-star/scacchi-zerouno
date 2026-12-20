@@ -228,6 +228,8 @@ test('sicurezza: nei moduli online e nelle notifiche nessun testo entra come HTM
         'src/online/firestore.js',
         'src/online/lobby.js',
         'src/online/sync.js',
+        'src/online/messaggi.js',
+        'src/ui/messaggi.js',
         'src/core/utils.js'
     ];
 

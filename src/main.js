@@ -35,13 +35,15 @@ import { setupInstall } from './ui/install.js';
 import { setupImpostazioni } from './ui/impostazioni.js';
 import { refreshBoardControls } from './ui/comandi.js';
 import { initAnalytics } from './core/analytics.js';
-import { setupFogli, apriFoglio, chiudiFoglio, chiudiFogli } from './ui/fogli.js';
+import { setupFogli, apriFoglio, chiudiFoglio } from './ui/fogli.js';
+import * as fogli from './ui/fogli.js';
 import { setupSostegno, chiediSostegno } from './ui/sostegno.js';
 import { setupCondividi, apriCondividi } from './ui/condividi.js';
 import { continuaRicerca, modoAttesa } from './ui/attesa.js';
 import { setupSchermi, vaiAlMenu, vaiAllaPartita } from './ui/schermi.js';
 import { setupAllenatore, avviaAllenatore } from './ui/allenatore.js';
 import { setupRegole } from './ui/regole.js';
+import { setupMessaggi } from './ui/messaggi.js';
 import { pickRandomZeroUnoVideo, loadZeroUnoVideoInModal, concludiPartita, closeGameOverModal } from './ui/gameover.js';
 import { startNewAiGame, startNewLocalGame, resumeSavedMatch, faiMuovereIlComputerSeTocca, livelloValido } from './game/modes.js';
 import { titoloNeutro, MOTIVI } from './game/esito.js';
@@ -309,6 +311,13 @@ export function setupEventListeners() {
 /* Avvio                                                                */
 /* ------------------------------------------------------------------ */
 
+/*
+ * Subito dopo una pubblicazione il browser puo' avere ancora il fogli.js di
+ * prima, che chiudiFogli non ce l'ha. Chiesta per nome nell'import, fermerebbe
+ * tutto il gioco: cosi' manca solo lei.
+ */
+const chiudiFogli = () => fogli.chiudiFogli?.();
+
 window.onload = async function () {
     initPersistentBoardDOM();
     setupEventListeners();
@@ -335,6 +344,7 @@ window.onload = async function () {
     // Dopo le impostazioni: la voce «Le regole» prima chiude la finestrella, poi apre il foglio
     setupRegole();
     setupAllenatore();
+    setupMessaggi();
     initAnalytics();
 
     // All'apertura: la scacchiera ferma, e la domanda «Come vuoi giocare?»

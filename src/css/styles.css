@@ -1119,7 +1119,7 @@ body[data-attesa] #turnIndicatorDot { display: none; }
 .zu-social--tiktok .zu-social__marchio { background: #010101; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14), -2px -2px 0 -1px rgba(37, 244, 238, 0.85), 2px 2px 0 -1px rgba(254, 44, 85, 0.85); }
 
 /* Fine partita */
-.zu-esito { text-align: left; }
+.zu-esito { text-align: left; overflow-anchor: none; } /* lo scorrimento lo tiene fermo ui/messaggi.js */
 #modalOutcomeTitle {
     font-family: 'Cormorant Garamond', Georgia, serif;
     font-size: 40px;
@@ -1989,4 +1989,223 @@ body[data-allenatore="1"] .zu-allenatore { display: block; }
 
 @media (min-width: 900px) {
     .zu-pezzo-regola { grid-template-columns: 120px minmax(0, 1fr); }
+}
+
+/* ============================================================================
+   14. I MESSAGGI FRA I DUE GIOCATORI (19.12.2026)
+   Si vedono solo online, quando l'altro li riceve: lo dice <body data-messaggi>,
+   che scrive ui/messaggi.js ('' niente, 'si' ci sono, 'aperti' sul telefono).
+   ========================================================================= */
+
+.zu-messaggi, .zu-messaggi-btn, .zu-fumetto { display: none; }
+
+.zu-messaggi__nota { font-size: 14px; line-height: 1.4; text-wrap: balance; color: var(--text-2); }
+.zu-messaggi__elenco { position: relative; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.zu-messaggio { position: relative; display: flex; flex-direction: column; align-items: flex-start; }
+.zu-messaggio + .zu-messaggio { margin-top: 6px; }
+.zu-messaggio[data-mio="1"] { align-items: flex-end; }
+.zu-messaggio .zu-sr { left: 0; } /* a destra allargherebbe l'elenco di un punto */
+.zu-messaggio__testo {
+    max-width: 88%;
+    padding: 6px 11px;
+    border-radius: 12px 12px 12px 4px;
+    background: var(--surface-3);
+    font-size: 15px;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+}
+.zu-messaggio[data-mio="1"] .zu-messaggio__testo { border-radius: 12px 12px 4px 12px; background: var(--accent-soft); color: var(--accent-2); }
+.zu-messaggio__stato { margin-top: 2px; font-size: 13px; color: var(--text-2); }
+.zu-messaggio__stato:empty { display: none; }
+
+.zu-messaggi__scrivi { display: flex; gap: 8px; }
+.zu-messaggi__scrivi .zu-campo { min-width: 0; min-height: var(--tap); padding-block: 8px; text-overflow: ellipsis; }
+.zu-messaggi__scrivi .zu-btn { min-height: var(--tap); padding: 0 16px; }
+/* Oro solo quando c'e' qualcosa da mandare */
+.zu-messaggi__scrivi .zu-campo:placeholder-shown + .zu-btn { border-color: var(--line-2); background: var(--surface-2); color: var(--text-2); }
+/* Tre per riga. Col testo ingrandito una frase va a capo intera: non esce dal suo bottone */
+.zu-messaggi__frasi { display: flex; flex-wrap: wrap; gap: 6px; }
+.zu-frase {
+    flex: 1 1 30%;
+    min-height: var(--tap);
+    padding: 4px 6px;
+    white-space: nowrap;
+    border: 1px solid var(--line-2);
+    border-radius: var(--r-md);
+    background: var(--surface-2);
+    font-size: 14px;
+    line-height: 1.2;
+    color: var(--text);
+    transition: background-color 0.16s ease, border-color 0.16s ease, transform 0.12s ease;
+}
+.zu-frase:hover { background: var(--surface-3); border-color: var(--accent-line); }
+.zu-frase:active { transform: scale(0.98); }
+.zu-frase:disabled, .zu-messaggi__scrivi .zu-btn:disabled { opacity: 0.45; pointer-events: none; }
+/* Dove lo spazio e' poco, i telefoni stretti e la colonna del computer: una riga sola */
+@media (max-width: 359.98px), (min-width: 900px) {
+    .zu-frase { padding-inline: 4px; font-size: 13px; }
+}
+.zu-messaggi:focus { outline: none; }
+
+/* Quello che l'altro scrive a partita finita, nel foglio dell'esito */
+.zu-esito__messaggio {
+    width: fit-content;
+    max-width: 100%;
+    margin-top: 12px;
+    padding: 8px 12px;
+    border-radius: 12px 12px 12px 4px;
+    background: var(--surface-3);
+    font-size: 15px;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+}
+#modalOutcomeTitle:focus { outline: none; }
+
+/* --- Sul telefono: un bottone, e il pannello in alto -------------------- */
+
+@media (max-width: 899.98px) {
+    /* La riga e' alta quanto il bottone gia' dall'inizio: quando compare,
+       Patta e Abbandona non si spostano sotto il dito */
+    body[data-online="1"] .zu-stato { align-items: center; min-height: 48px; padding: 2px 0 2px 4px; }
+    body[data-online="1"] #turnIndicatorDot { margin-top: 0; }
+    /* Col testo ingrandito il bottone va sotto, non sopra la scritta */
+    body[data-online="1"] .zu-stato__testi { min-width: min-content; }
+
+    body:is([data-messaggi="si"], [data-messaggi="aperti"]) .zu-messaggi-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        flex: none;
+        min-width: 120px;
+        min-height: var(--tap);
+        padding: 0 10px;
+        border: 1px solid var(--line);
+        border-radius: var(--r-md);
+        background: var(--surface);
+        font-size: 14px;
+        font-weight: 500;
+        color: var(--text-2);
+        transition: color 0.16s ease, background-color 0.16s ease, border-color 0.16s ease;
+    }
+    /* Si accende solo quando c'e' qualcosa da leggere */
+    .zu-messaggi-btn:has(.zu-messaggi-nuovi:not(.hidden)) { border-color: var(--accent-line); color: var(--text); }
+    .zu-messaggi-nuovi {
+        min-width: 22px;
+        padding: 0 6px;
+        border-radius: var(--r-pill);
+        background: var(--accent);
+        font-size: 13px;
+        font-weight: 600;
+        line-height: 22px;
+        text-align: center;
+        color: var(--accent-ink);
+    }
+
+    /* In alto: in basso ci sta la tastiera. Copre la testata e il nome
+       dell'avversario, e finisce dove cominciano i pezzi */
+    body[data-messaggi="aperti"] .zu-messaggi {
+        position: fixed;
+        inset: 0 0 auto;
+        z-index: 45;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) var(--tap);
+        align-items: center;
+        column-gap: 4px;
+        padding: 0 8px 6px;
+        border-bottom: 1px solid var(--line-2);
+        background: var(--surface);
+        box-shadow: var(--ombra-1);
+        animation: zu-messaggi-scende 0.2s var(--esce) both;
+    }
+    .zu-messaggi__titolo {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+    }
+    .zu-messaggi__letti { padding: 4px 0 6px 4px; }
+    /* 114 = cinque righe, il messaggio piu' lungo: si legge tutto senza scorrere */
+    .zu-messaggi__elenco { max-height: clamp(34px, var(--da-leggere, 34px), 114px); }
+    .zu-messaggio__testo { max-width: 100%; }
+    .zu-messaggi__chiudi {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        align-self: start;
+        width: var(--tap);
+        height: var(--tap);
+        border: 0;
+        border-radius: var(--r-md);
+        background: transparent;
+        color: var(--text-2);
+    }
+    /* Dentro: fuori lo taglia il bordo dello schermo e lo copre «Invia» */
+    .zu-messaggi__chiudi:focus-visible { outline-offset: -4px; }
+    .zu-messaggi__scrivi, .zu-messaggi__frasi { grid-column: 1 / -1; }
+    .zu-messaggi__scrivi:not(.hidden) + .zu-messaggi__frasi { margin-top: 6px; }
+
+    /* Quello che arriva: un fumetto accanto a chi l'ha scritto. Non copre ne'
+       l'orologio ne' un pezzo */
+    .zu-posto--alto { position: relative; }
+    /* Il nome si fa da parte: sotto un «Ciao!» ne uscirebbe un pezzo */
+    .zu-posto--alto:has(> .zu-fumetto:not(.hidden)) .zu-posto__nomi { opacity: 0; }
+    .zu-fumetto:not(.hidden) {
+        position: absolute;
+        top: 50%;
+        left: 42px;
+        right: 104px;
+        display: flex;
+        align-items: center;
+        width: fit-content;
+        min-height: 48px;
+        padding: 5px 12px;
+        border: 0;
+        border-radius: 14px 14px 14px 4px;
+        background: var(--text);
+        font-size: 15px;
+        font-weight: 500;
+        line-height: 1.25;
+        text-align: left;
+        color: var(--accent-ink);
+        box-shadow: var(--ombra-1);
+        transform: translateY(-50%);
+        animation: zu-fumetto-entra 0.24s var(--esce) both;
+    }
+    .zu-fumetto__testo {
+        display: -webkit-box;
+        overflow: hidden;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
+        overflow-wrap: anywhere;
+    }
+}
+@media (max-width: 899.98px) and (hover: hover) {
+    body .zu-messaggi-btn:hover { border-color: var(--line-2); background: var(--surface-2); color: var(--text); }
+    .zu-messaggi__chiudi:hover { background: var(--surface-2); color: var(--text); }
+}
+@keyframes zu-messaggi-scende { from { transform: translateY(-12px); opacity: 0; } }
+@keyframes zu-fumetto-entra { from { transform: translateY(-50%) scale(0.94); opacity: 0; } }
+
+/* --- Sul computer: a destra, sempre aperti ------------------------------- */
+
+@media (min-width: 900px) {
+    body:is([data-messaggi="si"], [data-messaggi="aperti"]) .zu-messaggi {
+        display: block;
+        margin-top: 12px;
+        padding: 12px 14px 14px;
+        border: 1px solid var(--line);
+        border-radius: var(--r-md);
+        background: var(--bg-2);
+    }
+    .zu-messaggi__titolo { font-size: 14px; font-weight: 600; color: var(--text); }
+    /* Alto sempre uguale: quando arriva un messaggio il campo non scappa sotto le dita */
+    .zu-messaggi__letti { display: flex; flex-direction: column; justify-content: flex-end; height: 136px; margin: 8px 0 10px; }
+    .zu-messaggi__nota { margin-top: 6px; }
+    .zu-messaggi__chiudi { display: none; }
+    /* Con «Mosse» aperto ci stanno tutti e due */
+    body[data-messaggi="si"] #moveHistoryContainer { max-height: min(24vh, 220px); }
+    .zu-messaggi__frasi { margin-top: 8px; }
 }

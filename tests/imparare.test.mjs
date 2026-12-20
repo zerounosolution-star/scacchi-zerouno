@@ -127,7 +127,8 @@ test('regole: ci sono tutte le parti, nell\'ordine in cui si imparano', () => {
         'Scacco, matto e patta',
         'Quanto valgono i pezzi',
         'Il tempo',
-        'Come si gioca qui'
+        'Come si gioca qui',
+        'I messaggi'
     ]);
     const nomi = [...foglio.matchAll(/<h4 class="zu-regola__nome">([^<]+)<\/h4>/g)].map((m) => m[1]);
     assert.deepEqual(nomi, ['Il re', 'La donna', 'La torre', 'L\'alfiere', 'Il cavallo', 'Il pedone',

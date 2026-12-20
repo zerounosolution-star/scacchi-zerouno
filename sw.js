@@ -25,7 +25,7 @@
  * la versione vecchia fino alla scadenza della cache del browser.
  */
 
-const CACHE_VERSION = 'v41';
+const CACHE_VERSION = 'v42';
 const CACHE_NAME = `scacchi-zerouno-${CACHE_VERSION}`;
 
 /** File indispensabili per giocare senza rete. */
@@ -80,15 +80,37 @@ const APP_SHELL = [
     './src/game/allenatore.js',
     './src/ui/allenatore.js',
     './src/ui/regole.js',
+    './src/ui/messaggi.js',
     './src/online/firestore.js',
     './src/online/invite.js',
     './src/online/lobby.js',
+    './src/online/messaggi.js',
     './src/online/nomi.js',
     './src/online/sync.js'
 ];
 
 /** Icone, suoni e caratteri: se uno manca, il gioco si apre lo stesso. */
 const SI_GIOCA_SENZA = /^\.\/(assets\/|manifest)/;
+
+/** Oltre questo tempo una pubblicazione e' arrivata dappertutto: GitHub Pages tiene le sue copie dieci minuti. */
+const A_META_MS = 30 * 60 * 1000;
+
+/**
+ * Vero se i file appena messi via non sono tutti della stessa pubblicazione.
+ * GitHub Pages da' a tutti la stessa data, ma nei primi minuti qualcuno puo'
+ * arrivare ancora da una copia di prima. Mischiati resterebbero cosi' fino alla
+ * versione dopo (provato il 20.12.2026 con un sito finto). Passata mezz'ora, due
+ * date diverse vogliono dire altro: non si ferma nessuno.
+ */
+async function aMeta(cache) {
+    const date = new Set();
+    for (const url of APP_SHELL) {
+        const copia = await cache.match(url);
+        const data = copia ? Date.parse(copia.headers.get('last-modified')) : NaN;
+        if (data) date.add(data);
+    }
+    return date.size > 1 && Date.now() - Math.max(...date) < A_META_MS;
+}
 
 self.addEventListener('install', (event) => {
     event.waitUntil((async () => {
@@ -118,6 +140,7 @@ self.addEventListener('install', (event) => {
                 if (!SI_GIOCA_SENZA.test(url)) throw err;
             }
         }));
+        if (await aMeta(cache)) throw new Error('pubblicazione a meta\', si riprova alla visita dopo');
         await self.skipWaiting();
     })());
 });

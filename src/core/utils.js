@@ -34,11 +34,13 @@ export function showToast(message, type = 'info') {
     toast.append(dot, text);
 
     container.appendChild(toast);
+    // Uno lungo resta di piu', il tempo di leggerlo con calma. Non copre niente: i tocchi gli passano attraverso
+    const resta = Math.max(3200, text.textContent.length * 75);
     setTimeout(() => {
         toast.style.opacity = '0';
         toast.style.transform = 'translateY(6px)';
         setTimeout(() => toast.remove(), 300);
-    }, 3200);
+    }, resta);
 }
 
 /**

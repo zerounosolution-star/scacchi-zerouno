@@ -303,7 +303,7 @@ const NON_ORA = { finito: true, pronto: false, rete: 'errore', scritta: 'Adesso 
 /** Firebase acceso una volta, l'invito che compare, una stanza, una mossa, e l'ingresso dall'invito: cosa succede, in ordine. */
 const TUTTO_ACCESO = [
     'initializeApp prova', 'getAuth true', 'getFirestore', 'signInAnonymously', 'onAuthStateChanged',
-    'collection', 'orderBy createdAt', 'limit 25', 'query', 'onSnapshot', 'invito',
+    'collection', 'where isPrivate == false', 'orderBy createdAt', 'limit 25', 'query', 'onSnapshot', 'invito',
     '--- stanza', 'doc', 'setDoc', 'doc', 'onSnapshot',
     '--- mossa', 'doc', 'updateDoc fen,pgn,lastFrom,lastTo,updatedAt',
     '--- ingresso', 'doc', 'getDoc', 'doc', 'getDoc', 'updateDoc blackUid,blackName,status,updatedAt', 'doc', 'onSnapshot',
@@ -436,4 +436,11 @@ test('fogli: chiudiFogli li chiude tutti, dall\'ultimo al primo, e nessun seguit
     } finally {
         Object.assign(globalThis, prima);
     }
+});
+
+test('fogli: chi ha ancora il fogli.js di prima, senza chiudiFogli, gioca lo stesso', () => {
+    // Un nome che manca in un import ferma tutto il gioco, anche contro il computer
+    const main = leggi('src/main.js');
+    for (const [, nomi] of main.matchAll(/import \{([^}]*)\} from '\.\/ui\/fogli\.js'/g)) assert.doesNotMatch(nomi, /\bchiudiFogli\b/);
+    assert.match(main, /const chiudiFogli = \(\) => fogli\.chiudiFogli\?\.\(\);/);
 });

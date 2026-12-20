@@ -57,6 +57,7 @@ export function refreshBoardControls() {
      * Abbandona; per uscire c'e' «Menu», che chiede prima.
      */
     const online = state.gameMode === 'online';
+    document.body.dataset.online = online ? '1' : '';
     mostra('undoMoveBtn', !online);
     mostra('newGameQuickBtn', !online);
 

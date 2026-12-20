@@ -55,5 +55,9 @@ function trigger(type) {
         // Due note: una chiusura, non un semplice tocco
         state.moveSynth.triggerAttackRelease('C4', '16n', now, 0.9);
         state.moveSynth.triggerAttackRelease('G4', '8n', now + 0.13, 0.9);
+    } else if (type === 'messaggio') {
+        // Come chi bussa: due colpi uguali, leggeri. L'altro giocatore ha scritto
+        state.moveSynth.triggerAttackRelease('A4', '32n', now, 0.5);
+        state.moveSynth.triggerAttackRelease('A4', '32n', now + 0.14, 0.5);
     }
 }

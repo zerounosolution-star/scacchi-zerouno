@@ -18,6 +18,8 @@ rules_version = '2';
  * - una partita finita non si tocca piu';
  * - una stanza nasce a proprio nome, in attesa, senza avversario gia'
  *   assegnato e con una data di creazione vera.
+ * Dal 19 dicembre 2026 le stanze private non compaiono in nessun elenco, e i
+ * due giocatori possono scriversi (in fondo al file).
  *
  * Prima di pubblicarle:   npm run regole     (le prova nell'emulatore)
  * Pubblicazione:          firebase deploy --only firestore:rules --project scacchi-zerouno
@@ -109,8 +111,9 @@ service cloud.firestore {
       }
 
       // Uno dei due giocatori: muove, oppure chiude la partita.
-      // Il posto dell'avversario non si tocca, il nome dell'altro neppure,
-      // e una partita finita resta com'e'.
+      // I posti e i nomi non si toccano, nemmeno il proprio: cambiandolo di
+      // continuo si scriveva a uno sconosciuto (19.12.2026). Una partita
+      // finita resta com'e'.
       function playerUpdates() {
         return isPlayer()
           && resource.data.status != 'finished'
@@ -118,16 +121,18 @@ service cloud.firestore {
           && (request.resource.data.status == resource.data.status
               || request.resource.data.status == 'finished')
           && changed().hasOnly(['fen', 'pgn', 'lastFrom', 'lastTo', 'updatedAt', 'status',
-                                'winnerTitle', 'winnerSubtitle', 'whiteName', 'blackName'])
-          && (!changed().hasAny(['whiteName']) || resource.data.whiteUid == request.auth.uid)
-          && (!changed().hasAny(['blackName']) || resource.data.get('blackUid', null) == request.auth.uid);
+                                'winnerTitle', 'winnerSubtitle']);
       }
 
       // Lettura di una stanza: serve essere autenticati (ci si entra col codice).
       allow get: if signedIn();
 
-      // Elenco per la sala: sempre con un limite, mai tutta la raccolta in un colpo.
-      allow list: if signedIn() && request.query.limit <= 50;
+      // Elenco per la sala: sempre con un limite, mai tutta la raccolta in un
+      // colpo, e mai una stanza privata. Chi ne vedesse il codice potrebbe
+      // sedersi al posto dell'amico invitato (19.12.2026).
+      allow list: if signedIn()
+        && request.query.limit <= 50
+        && resource.data.isPrivate == false;
 
       // Creazione: a proprio nome, in attesa, senza avversario gia' assegnato,
       // con un codice ben fatto e una data di creazione vera.
@@ -145,11 +150,110 @@ service cloud.firestore {
         && sameIdentity()
         && (joinsOpenRoom() || playerUpdates());
 
-      // Cancellazione: solo chi ha creato la stanza, e solo se nessuno la
-      // sta giocando (in attesa, oppure finita).
+      // Cancellazione: solo chi ha creato la stanza, e solo finche' aspetta.
+      // Una partita finita il gioco non la cancella mai. Chi l'avesse modificato
+      // la toglieva e la rifaceva con lo stesso codice: altri nomi, scelti da
+      // lui, sullo schermo di chi era ancora li' (20.12.2026).
       allow delete: if signedIn()
         && resource.data.whiteUid == request.auth.uid
-        && resource.data.status in ['waiting', 'finished'];
+        && resource.data.status == 'waiting';
+
+      /*
+       * I MESSAGGI FRA I DUE GIOCATORI (19.12.2026)
+       *
+       * Ogni giocatore ha una cassetta, che porta il suo uid. La apre lui: se
+       * non c'e', vuol dire che non riceve (versione vecchia del gioco,
+       * messaggi spenti, uscito). L'altro ci mette un messaggio alla volta, e
+       * il prossimo solo dopo che lui ha preso quello e ha svuotato: il passo
+       * lo decide chi riceve. Non sta nel documento della partita perche'
+       * quello lo legge chiunque abbia il codice.
+       *
+       * Un messaggio e' il codice di una frase pronta, oppure, solo nelle
+       * stanze private, un testo. Fra sconosciuti il testo non passa nemmeno
+       * se il gioco e' stato modificato: dall'altra parte puo' esserci un
+       * bambino.
+       *
+       * Sta in fondo al blocco apposta: tests/regole.test.mjs legge il primo
+       * elenco di campi e la prima creazione del file.
+       */
+      match /messaggi/{chi} {
+
+        // L'interruttore generale: con false nessuno puo' piu' scrivere a
+        // nessuno. Basta ripubblicare le regole, il gioco non si tocca.
+        function accesi() {
+          return true;
+        }
+
+        function tavolo() {
+          return get(/databases/$(database)/documents/artifacts/scacchi-zerouno-world/public/data/chess_matches/$(matchId)).data;
+        }
+
+        // La cassetta e' di uno dei due, e «da» e' l'altro.
+        function diQuestaPartita(d) {
+          let partita = tavolo();
+          return d.da is string && chi != d.da
+            && [partita.whiteUid, partita.get('blackUid', null)].hasAll([chi, d.da])
+            && d.privata == partita.get('isPrivate', false);
+        }
+
+        function vuota(d) {
+          return d.keys().hasOnly(['da', 'privata', 'n']);
+        }
+
+        function conUnMessaggio(d) {
+          return (d.keys().hasOnly(['da', 'privata', 'n', 'frase'])
+              && d.get('frase', null) is string
+              && d.get('frase', '').matches('^[a-z]{2,16}$'))
+            || (d.privata == true
+              && d.keys().hasOnly(['da', 'privata', 'n', 'testo'])
+              && isText(d.get('testo', null), 140)
+              && d.get('testo', '').size() > 0);
+        }
+
+        // Prendere un messaggio: la cassetta resta, vuota, con lo stesso
+        // numero. Lo fa chi riceve; chi ha scritto puo' riprendersi il suo.
+        function siSvuota() {
+          return (request.auth.uid == chi || request.auth.uid == resource.data.da)
+            && vuota(request.resource.data)
+            && request.resource.data.n == resource.data.n;
+        }
+
+        // Mettere un messaggio: solo l'altro, solo se e' vuota, e il numero
+        // sale di uno. Il tetto e' per partita.
+        function siRiempie() {
+          return accesi()
+            && request.auth.uid == resource.data.da
+            && vuota(resource.data)
+            && request.resource.data.n == resource.data.n + 1
+            && request.resource.data.n <= 500
+            && conUnMessaggio(request.resource.data);
+        }
+
+        /*
+         * La leggono solo i due. Chi e' l'altro sta scritto nella cassetta:
+         * cosi' la partita non si rilegge a ogni mossa. Finche' non c'e', si
+         * guarda chi siede al tavolo: senza, un terzo potrebbe mettersi in
+         * ascolto prima che nasca.
+         */
+        allow get: if signedIn()
+          && (request.auth.uid == chi
+            || (resource != null && resource.data.da == request.auth.uid)
+            || (resource == null && request.auth.uid in [tavolo().whiteUid, tavolo().get('blackUid', null)]));
+
+        allow create: if accesi()
+          && signedIn()
+          && request.auth.uid == chi
+          && vuota(request.resource.data)
+          && request.resource.data.n == 0
+          && diQuestaPartita(request.resource.data);
+
+        allow update: if signedIn()
+          && request.resource.data.da == resource.data.da
+          && request.resource.data.privata == resource.data.privata
+          && (siSvuota() || siRiempie());
+
+        allow delete: if signedIn() && request.auth.uid == chi;
+      }
     }
 
     // Tutto il resto e' chiuso.

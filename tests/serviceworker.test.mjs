@@ -77,8 +77,9 @@ const ORIGINE = 'https://sito.test';
  * @param {object} [opzioni]
  * @param {string} [opzioni.perso]  un file che dalla rete non arriva
  * @param {number} [opzioni.volte]  quante volte non arriva; di solito mai
+ * @param {(url: string) => number} [opzioni.data]  quando il sito dice che un file e' cambiato; di solito non lo dice
  */
-function avviaServiceWorker({ perso = null, volte = Infinity } = {}) {
+function avviaServiceWorker({ perso = null, volte = Infinity, data = null } = {}) {
     const ascolti = {};
     const chiesti = [];
     const fatti = [];
@@ -89,7 +90,8 @@ function avviaServiceWorker({ perso = null, volte = Infinity } = {}) {
         if (perso && richieste.some((r) => r.url.endsWith(perso)) && persi++ < volte) throw new TypeError('Failed to fetch');
         chiesti.push(...richieste);
     };
-    const dispensa = { match: async () => new Response('dalla dispensa'), put: async () => {}, add: (cosa) => addAll([cosa]), addAll };
+    const match = async (url) => new Response('dalla dispensa', { headers: data ? { 'Last-Modified': new Date(data(url)).toUTCString() } : {} });
+    const dispensa = { match, put: async () => {}, add: (cosa) => addAll([cosa]), addAll };
     // Nel browser gli indirizzi partono da quello di sw.js: in Node bisogna dirglielo
     const Request = class extends globalThis.Request {
         constructor(url, opzioni) { super(new URL(url, `${ORIGINE}/sw.js`), opzioni); }
@@ -214,6 +216,30 @@ test('service worker: senza un\'icona, un suono o un carattere la versione nuova
         await succede(ascolti, 'install');
         assert.deepEqual(fatti, [`apre ${nome}`, `subentra con ${appShell.length - 1} file`], voce);
     }
+});
+
+test('service worker: una pubblicazione arrivata a meta\' non si mette via, e non blocca mai per sempre', async () => {
+    /*
+     * GitHub Pages da' a tutti i file la stessa data (52 su 52, letti sul sito
+     * vero il 20.12.2026). Nei primi minuti qualcuno puo' arrivare ancora da
+     * una copia di prima: la versione nuova si riempiva di file mischiati, e
+     * restava cosi' fino alla pubblicazione dopo.
+     */
+    const MINUTO = 60_000;
+    const adesso = Date.now();
+    const subentra = async (data) => {
+        const { ascolti, fatti, nome, appShell } = avviaServiceWorker({ data });
+        const guasto = await succede(ascolti, 'install').then(() => null, (e) => e.message);
+        assert.deepEqual(fatti, guasto ? [`apre ${nome}`] : [`apre ${nome}`, `subentra con ${appShell.length} file`]);
+        return guasto;
+    };
+    const tranne = (file, vecchia, nuova) => (url) => (url === file ? vecchia : nuova);
+    for (const file of ['./', './src/main.js', './src/online/sync.js']) {
+        assert.match(await subentra(tranne(file, adesso - 9 * 24 * 60 * MINUTO, adesso - MINUTO)), /a meta/, file);
+        // Passata mezz'ora le copie di prima non ci sono piu': due date diverse vogliono dire altro
+        assert.equal(await subentra(tranne(file, adesso - 9 * 24 * 60 * MINUTO, adesso - 31 * MINUTO)), null, file);
+    }
+    assert.equal(await subentra(() => adesso - MINUTO), null, 'appena pubblicata, e intera');
 });
 
 test('service worker: se la prima installazione non riesce, tornando sulla scheda si riprova', async () => {

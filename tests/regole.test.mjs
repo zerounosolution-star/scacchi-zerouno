@@ -22,6 +22,7 @@ import { fileURLToPath } from 'node:url';
 
 import { ZeroUnoChessEngine } from '../src/engine/chess-engine.js';
 import { isValidRoomCode } from '../src/online/lobby.js';
+import { LOBBY_MAX_ROOMS } from '../src/config/app.config.js';
 
 const radice = join(dirname(fileURLToPath(import.meta.url)), '..');
 const regole = readFileSync(join(radice, 'firebase', 'firestore.rules'), 'utf8');
@@ -102,4 +103,33 @@ test('regole: i codici stanza del gioco passano, e la sala e le regole usano la 
     for (const prova of ['ZU4819', 'ABCD', 'ABCD1234', 'zuab12', 'A', 'TROPPOLUNGO1', 'ZU AB', '<b>', '']) {
         assert.equal(forma.test(prova), isValidRoomCode(prova), `regole e sala non concordano su «${prova}»`);
     }
+});
+
+test('regole: l\'interruttore generale ferma i messaggi a tutti, anche a chi sta gia\' giocando', () => {
+    assert.match(regole, /allow create: if accesi\(\)\s*&&/);
+    assert.match(regole, /function siRiempie\(\) \{\s*return accesi\(\)\s*&&/);
+});
+
+test('regole: la sala chiede solo le stanze pubbliche, e ha l\'indice per farlo', () => {
+    /*
+     * Tre posti devono dire la stessa cosa: se il gioco chiede senza filtro le
+     * regole rifiutano tutta la sala; se manca l'indice la rifiuta il database
+     * vero (l'emulatore no: qui e' l'unico controllo).
+     */
+    const domanda = gioco.match(/const lobbyQuery = query\(matchesColRef, where\('(\w+)', '==', (\w+)\), orderBy\('(\w+)', '(\w+)'\), limit\(LOBBY_MAX_ROOMS\)\);/);
+    assert.ok(domanda, 'la domanda della sala e\' scritta in un altro modo');
+    const [, campo, valore, ordine, verso] = domanda;
+    assert.deepEqual([campo, valore], ['isPrivate', 'false']);
+
+    const elenco = regole.slice(regole.indexOf('allow list:'), regole.indexOf(';', regole.indexOf('allow list:')));
+    assert.ok(elenco.includes(`resource.data.${campo} == ${valore}`), 'le regole non chiedono lo stesso filtro');
+    const tetto = Number(elenco.match(/request\.query\.limit <= (\d+)/)[1]);
+    assert.ok(LOBBY_MAX_ROOMS <= tetto, 'il gioco chiede piu\' stanze di quante ne permettano le regole');
+
+    const { indexes } = JSON.parse(readFileSync(join(radice, 'firebase', 'firestore.indexes.json'), 'utf8'));
+    assert.deepEqual(indexes, [{
+        collectionGroup: 'chess_matches',
+        queryScope: 'COLLECTION',
+        fields: [{ fieldPath: campo, order: 'ASCENDING' }, { fieldPath: ordine, order: verso === 'desc' ? 'DESCENDING' : 'ASCENDING' }]
+    }]);
 });

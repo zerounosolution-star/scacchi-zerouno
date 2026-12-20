@@ -146,6 +146,9 @@ core/state.js ──────────────┘ (crea l'istanza del 
         │                        (il pannello dell'allenatore; il foglio
         │                         delle regole con i suoi disegni)
         ├── game/modes.js
+        ├── ui/messaggi.js       (i messaggi sullo schermo; la conversazione
+        │                         sta in online/messaggi.js, che non conosce
+        │                         ne' la pagina ne' Firebase)
         └── online/firestore.js  (usa online/lobby.js, online/sync.js,
                 ▲                 online/invite.js e online/nomi.js, che
                 │                 non toccano ne' pagina ne' rete)
@@ -431,10 +434,81 @@ artifacts/{APP_ID}/public/data/chess_matches/{codiceStanza}
 | `whiteUid` / `blackUid` | stringa | Identita' anonime dei due giocatori |
 | `whiteName` / `blackName` | stringa | Nomi scelti nella lobby |
 | `createdAt` | numero | Millisecondi, usato per ordinare la lobby |
-| `isPrivate` | booleano | Le stanze private non compaiono nella lobby |
+| `isPrivate` | booleano | Le stanze private non compaiono nella lobby: il gioco non le chiede e le regole non le danno |
 
 Il codice stanza (`ZU` + 4 caratteri) e' anche l'identificativo del documento:
 entrare in una stanza e' una lettura diretta, non una ricerca.
+
+### I messaggi fra i due giocatori
+
+Dal 19.12.2026. Non stanno nel documento della partita: quello lo legge
+chiunque abbia il codice, e ogni scrittura farebbe ridisegnare la scacchiera ai
+due. Stanno sotto, una **cassetta** per giocatore:
+
+```
+.../chess_matches/{codiceStanza}/messaggi/{uid di chi riceve}
+```
+
+| Campo | Significato |
+|---|---|
+| `da` | l'uid dell'altro, l'unico che ci puo' mettere qualcosa |
+| `privata` | copiata dalla stanza: solo se e' vera si accetta `testo` |
+| `n` | quanti messaggi sono passati di qui; sale di uno a ogni messaggio, fino a 500 |
+| `frase` | il codice di una frase pronta (`ciao`, `bellamossa`, ...) |
+| `testo` | fino a 140 caratteri, solo fra amici |
+
+**La cassetta e' di chi riceve.** La apre lui, vuota; se non c'e', vuol dire che
+non riceve: ha il gioco di prima, ha spento i messaggi, e' uscito. L'altro ci
+mette un messaggio quando e' vuota. Chi riceve lo prende e la svuota, e solo
+allora entra il prossimo. Da qui vengono quasi tutte le proprieta' che servono:
+
+- il passo lo decide chi riceve: sul suo schermo non arriva piu' di un messaggio
+  al secondo, nemmeno da un gioco modificato, e mai uno se li ha spenti. Nel
+  database chi scrive puo' riprendersi il suo e metterne un altro piu' in fretta:
+  l'altro non li vede, e a 500 la cassetta non ne prende piu';
+- «Inviato» e' vero: la cassetta e' tornata vuota, quindi l'altro gioco l'ha preso;
+- «Non inviato» anche. Un «no» del database da solo non basta: se la rete cade prima
+  della conferma, Firebase rimanda la scrittura, e le regole rifiutano il doppione di
+  un messaggio gia' letto. Si guarda la cassetta. Quando l'altro e' uscito e non si
+  puo' sapere, si dice «Forse non arrivato»;
+- le parole restano nel database finche' l'altro non le prende, non per sempre;
+- nessun orologio del telefono conta: l'ordine lo da' `n`.
+
+`online/messaggi.js` tiene la conversazione (fila, conferme, attese) e riceve la
+posta come un oggetto di sette funzioni; `online/firestore.js` quelle funzioni le
+attacca a Firestore. Cosi' la conversazione si prova senza rete.
+
+Quello che le regole garantiscono, anche contro un gioco modificato: leggono solo
+i due giocatori; fra sconosciuti passano solo codici di frasi; chi scrive non
+cancella e non azzera il conto; chi riceve non puo' fabbricare parole dell'altro.
+
+Perche' sia vero servono anche quattro cose fuori dalle cassette (20.12.2026).
+Chi arriva da «Online con il mondo» scrive `isPrivate: false` mentre si siede: se
+il tavolo intanto e' stato rifatto privato con lo stesso codice, le regole
+rifiutano l'ingresso. I nomi non cambiano a partita cominciata. Una partita
+cominciata o finita non si cancella: si poteva togliere e rifare con lo stesso
+codice, e altri nomi comparivano sullo schermo di chi era ancora li'. E del
+perche' di una fine si mostra solo una frase nostra (`MOTIVI`). Resta un testo
+che uno sconosciuto sceglie: il suo nome, prima di sedersi, 22 caratteri, che
+passa da `displayName()`.
+
+Quello che **non** garantiscono: che un messaggio sparisca dai server di Google
+nello stesso momento (le copie di sicurezza durano mesi), e che chi amministra il
+database non possa leggerlo. I testi del gioco non lo promettono.
+
+`accesi()` nelle regole e' l'interruttore generale: con `false`, ripubblicando
+solo le regole, nessuno puo' piu' scrivere a nessuno, e il gioco va avanti.
+
+Sullo schermo (`ui/messaggi.js`) tre cose che a leggere di corsa sembrano di troppo:
+
+- **un tocco partito prima non vale.** Quando il pannello si apre, o una riga in
+  piu' sposta «Invia» e le frasi, i clic del dito non contano per mezzo secondo:
+  due tocchi svelti sul fumetto mandavano una frase mai scelta. Quelli fatti con
+  un tasto contano sempre;
+- **nel foglio dell'esito scorre il foglio, non i bottoni.** Il messaggio che
+  arriva starebbe sopra, e «Gioca ancora» finirebbe dove c'era «Torna al menu»;
+- **un guasto nei messaggi non ferma la partita.** `online/firestore.js` li chiama
+  dentro `senzaFermare()`: l'errore si scrive nella console, e si gioca.
 
 ### I dati degli altri
 
@@ -448,8 +522,10 @@ l'ha scritto un'altra persona. Tre regole, tutte coperte da
    eseguiva codice sullo schermo di chiunque avesse la sala aperta, e cosi'
    un link d'invito truccato.
 2. **Cosa compare nella sala lo decide `online/lobby.js`**: stanze in attesa,
-   recenti, con un codice ben fatto; le private solo a chi le ha create; il
-   nome ripulito e accorciato da `displayName()`.
+   recenti, con un codice ben fatto; il nome ripulito e accorciato da
+   `displayName()`. Le private non arrivano nemmeno. Fino alla v40
+   arrivavano a tutti col loro codice, e le nascondeva solo il gioco: chi lo
+   avesse modificato poteva sedersi al posto dell'amico invitato.
 3. **La mossa dell'avversario si ricostruisce, non si carica.** Sul documento
    viaggia la posizione. `online/sync.js` trova la mossa legale che ci porta
    e la gioca sul motore: cosi' restano lista delle mosse, catture,
@@ -475,6 +551,9 @@ l'ha scritto un'altra persona. Tre regole, tutte coperte da
 | Cambiare cosa compare nella sala online | `src/online/lobby.js` |
 | Cambiare i nomi che il filtro ferma | `src/online/nomi.js` (`RADICI` si cercano anche dentro una parola, `PAROLE` solo intere), poi le prove in `tests/nomi.test.mjs` con i nomi veri che devono passare |
 | Cambiare la frase o il link dell'invito a un amico | `src/online/invite.js` |
+| Aggiungere o cambiare una frase pronta dei messaggi | `src/online/messaggi.js`, `FRASI` e i due elenchi sotto (passa dal Revisore: e' testo pubblico). Un codice gia' usato non si toglie: chi ha il gioco di prima puo' ancora mandarlo |
+| Spegnere i messaggi a tutti, subito | `accesi()` in `firebase/firestore.rules`, e si ripubblicano le regole |
+| Cambiare la domanda della sala | `subscribeToGlobalLobby` in `src/online/firestore.js`, la regola `allow list` **e** `firebase/firestore.indexes.json` (`npm test` li confronta). L'indice si pubblica per primo |
 | Cambiare quando la scacchiera si gira da sola (in due) | `src/game/autoflip.js`; l'attesa prima di girare e' `FLIP_DELAY_MS` in `src/ui/orientation.js` |
 | Togliere un bottone o un campo dalla pagina | `index.html` **e** il codice che lo cerca (`npm test` lo ricorda) |
 | Cambiare la notazione accettata quando si scrive | `src/engine/notation.js` |
@@ -536,6 +615,16 @@ l'ha scritto un'altra persona. Tre regole, tutte coperte da
   legale. E non mettono un freno al numero di stanze che uno puo' creare:
   per quello serve App Check.
 - I documenti delle partite finite non vengono mai cancellati.
+- Se un telefono si spegne di colpo, o la pagina si chiude prima che la rete
+  faccia in tempo, la sua cassetta dei messaggi resta nel database, con l'ultimo
+  messaggio non letto se ce n'era uno. Si toglie da sola
+  quando quella persona riapre il gioco sullo stesso telefono; se non torna piu',
+  resta. La possono leggere solo i due giocatori.
+- I messaggi non controllano le parole: fra amici si legge quello che l'amico ha
+  scritto. Chi non vuole li spegne.
+- Chi ha ancora il gioco di prima non riceve messaggi, e l'altro non vede il
+  bottone. Nel mondo, chi ha il gioco di prima non vede piu' la sala: lo trova
+  chi ha quello nuovo e arriva dopo di lui. Passa ricaricando la pagina.
 - La mossa scritta accetta solo le lettere inglesi dei pezzi (K Q R B N).
   In italiano la R vorrebbe dire re mentre qui vuol dire torre: accettare
   tutte e due le notazioni renderebbe ambigue le mosse. Per farlo

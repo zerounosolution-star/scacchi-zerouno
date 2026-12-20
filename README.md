@@ -38,7 +38,7 @@ npx serve .
 npm test
 ```
 
-329 prove che girano fuori dal browser, senza dipendenze.
+Le prove girano tutte fuori dal browser, senza dipendenze.
 
 Le regole: arrocco, presa en passant, promozione, scacco matto, stallo,
 materiale insufficiente (anche i soli alfieri, tutti sullo stesso colore),
@@ -60,6 +60,11 @@ nuova arrivata a meta' non prende il posto di quella buona.
 Senza Google (10.12.2026): per aprirsi la pagina non aspetta nessun altro
 sito. Il modulo del gioco online parte anche quando Firebase tace, rifiuta o
 arriva tardi, e quando Firebase ritorna basta un tocco.
+
+I messaggi fra i due giocatori (19.12.2026): la conversazione contro un
+database finto che si comporta come quello vero (ritardi, rete che cade,
+pagina ricaricata, un gioco modificato che insiste), e lo schermo su una
+pagina finta fatta con gli elementi veri.
 
 Il gioco in due: la scacchiera che si gira verso chi deve muovere, il link
 d'invito, la linguetta che tiene tutto insieme, e una guardia generale: ogni
@@ -129,6 +134,7 @@ spegne «Tocca a te», l'orologio che correva e la riga sotto il titolo.
 │   │   ├── orientation.js      Gira la scacchiera: bottone Ruota e rotazione automatica
 │   │   ├── allenatore.js       L'allenatore sullo schermo: consigli, aiuto, «Riprova»
 │   │   ├── regole.js           Il foglio delle regole e i suoi disegni
+│   │   ├── messaggi.js         I messaggi sullo schermo: bottone, pannello, fumetto
 │   │   └── gameover.js         Fine partita e video del canale
 │   ├── game/
 │   │   ├── modes.js            Avvio delle modalita' di gioco
@@ -137,6 +143,7 @@ spegne «Tocca a te», l'orologio che correva e la riga sotto il titolo.
 │   └── online/
 │       ├── firestore.js        Multiplayer in tempo reale
 │       ├── lobby.js            Quali stanze si vedono nella sala (puro, testabile)
+│       ├── messaggi.js         La conversazione fra i due giocatori (puro, testabile)
 │       ├── nomi.js             I nomi offensivi che non si mostrano (puro, testabile)
 │       ├── invite.js           Il link d'invito per l'amico (puro, testabile)
 │       └── sync.js             La mossa dell'avversario dalla posizione (puro, testabile)
@@ -155,7 +162,9 @@ spegne «Tocca a te», l'orologio che correva e la riga sotto il titolo.
     ├── pezzi-presi.test.mjs    Test dei pezzi presi: la casa chiara sotto i neri, la fila che non passa sotto l'orologio
     ├── invito.test.mjs         Test dell'invito con tutte le app: Telegram, SMS, email e la copia che dice la verità
     ├── senza-google.test.mjs   Test che il gioco si apra senza Google: caratteri in casa, Firebase che manca o ritorna
-    ├── aiuti/                  Un Firebase finto per provare il modulo online fuori dal browser
+    ├── messaggi.test.mjs       Test della conversazione: ordine, ritardi, rete che cade, chi esce
+    ├── messaggi-schermo.test.mjs  Test dei messaggi sullo schermo e del filo col modulo online
+    ├── aiuti/                  Un Firebase finto e una pagina finta, per provare fuori dal browser
     └── regole.test.mjs         Test che gioco e regole del database vadano d'accordo
 ```
 
@@ -223,6 +232,34 @@ certe app), e dentro Facebook, Instagram e Messenger su Android, al suo posto
 c'e' una riga con «Copia link», «Telegram», «SMS» (solo sul telefono) ed
 «Email». Il messaggio e' gia' scritto in tutte le app. Se la copia non riesce il
 gioco lo dice, e mostra il link intero, gia' selezionato.
+
+## Scriversi mentre si gioca
+
+Richiesta del titolare (19.12.2026): «deve essere la possibilita di scrivere
+messaggi live quando si gioca». Durante una partita online i due giocatori si
+possono scrivere. Chi guarda no, e non legge.
+
+**Nelle partite su invito** si scrive quello che si vuole, fino a 140 caratteri.
+Il gioco non sa se i due si conoscono: sa solo che uno ha mandato il link
+all'altro. **In «Online con il mondo»** si usano solo sei frasi pronte:
+dall'altra parte puo' esserci un bambino, e nessuno controlla quello che si
+scrive. Non e' una cortesia del gioco: li' il testo libero lo rifiutano le
+regole del database, anche a chi avesse modificato il gioco. Per lo stesso motivo
+il nome si sceglie prima: a partita cominciata non cambia.
+
+Sul computer il pannello sta nella colonna di destra. Sul telefono c'e' un
+bottone «Messaggi» accanto a «Tocca a te»: il pannello si apre in alto, perche'
+la tastiera copre il basso, e dopo l'invio si chiude. Quello che arriva compare
+in un fumetto per dieci secondi; dopo tre fumetti non aperti cresce solo il
+numero, e il suono si sente al massimo ogni dieci secondi.
+
+Il bottone compare solo se l'altro puo' ricevere. «Inviato» si legge quando il
+messaggio e' arrivato davvero sull'altro schermo; se dopo dieci secondi non c'e',
+il gioco lo dice. «Messaggi accesi», nelle impostazioni, li spegne subito e per
+le partite dopo.
+
+Come viaggiano lo spiega [`src/online/messaggi.js`](src/online/messaggi.js), e il
+documento sull'[architettura](docs/ARCHITETTURA.md) dice perche' cosi'.
 
 ## Giocare in due sullo stesso telefono
 
@@ -524,8 +561,12 @@ connessione a internet». Per attivare le partite fra persone:
 
 ```bash
 npm run regole
+firebase deploy --only firestore:indexes --project scacchi-zerouno
 firebase deploy --only firestore:rules --project scacchi-zerouno
 ```
+
+   Prima l'indice, e si aspetta che sia pronto: senza, la sala del mondo non
+   risponde. L'emulatore non lo chiede, il database vero si'.
 
 `npm run regole` mette in moto l'emulatore di Firestore sul computer e gli
 manda tutto cio' che il gioco scrive davvero (deve passare) e una serie di
@@ -558,7 +599,12 @@ non dal segreto delle chiavi. Vanno comunque limitate nella console Google
 Il piano gratuito Firestore concede circa 50.000 letture e 20.000 scritture al
 giorno. Ogni documento consegnato dalla lobby costa una lettura a ogni persona
 collegata: per questo l'ascolto della lobby e' limitato a
-`LOBBY_MAX_ROOMS` stanze (25) e le stanze finite vengono cancellate.
+`LOBBY_MAX_ROOMS` stanze (25). Le stanze finite restano nel database: il gioco
+cancella solo quella ancora in attesa, quando chi l'ha aperta se ne va.
+
+Un messaggio costa due scritture (chi manda, chi prende) e quattro letture,
+contando i due giocatori. Venti messaggi in una partita sono una quarantina di
+scritture, oltre a quelle delle mosse.
 
 ---
 

@@ -136,6 +136,12 @@
                             <svg id="soundOffIcon" class="zu-ico hidden" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5L6.5 9H3.5v6h3l4.5 4V5z"/><path d="M16 9.5l5 5M21 9.5l-5 5"/></svg>
                             <span id="soundToggleLabel">Suoni accesi</span>
                         </button>
+                        <!-- I messaggi online (19.12.2026): spenti, non si scrive e non si riceve -->
+                        <button id="messagesToggleBtn" type="button" class="zu-pop-voce" aria-pressed="true">
+                            <svg id="messagesOnIcon" class="zu-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4.5h12a2 2 0 012 2v8a2 2 0 01-2 2h-6.5L7 20v-3.5H6a2 2 0 01-2-2v-8a2 2 0 012-2z"/></svg>
+                            <svg id="messagesOffIcon" class="zu-ico hidden" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 4.5H18a2 2 0 012 2v8c0 .6-.2 1.1-.6 1.4M16 16.5h-4.5L7 20v-3.5H6a2 2 0 01-2-2v-8c0-.4.1-.7.3-1M3.5 3.5l17 17"/></svg>
+                            <span id="messagesToggleLabel">Messaggi accesi</span>
+                        </button>
                         <button id="rulesMenuBtn" type="button" class="zu-pop-voce" aria-haspopup="dialog">
                             <svg class="zu-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5.5A2.5 2.5 0 017.5 3H19v14H7.5A2.5 2.5 0 005 19.5v-14z"/><path d="M5 19.5A2.5 2.5 0 007.5 22H19v-5"/><path d="M9 7.5h6M9 11h4"/></svg>
                             <span>Le regole degli scacchi</span>
@@ -198,6 +204,8 @@
                 </div>
                 <span class="zu-posto__tocca" aria-hidden="true">Tocca a te</span>
                 <div id="topTimerBox" aria-label="Tempo del giocatore in alto">10:00</div>
+                <!-- Sul telefono: il messaggio appena arrivato, accanto a chi l'ha scritto -->
+                <button id="messaggioArrivato" type="button" class="zu-fumetto hidden"><span id="messaggioArrivatoTesto" class="zu-fumetto__testo" dir="auto"></span><span class="zu-sr"> (apri i messaggi)</span></button>
             </div>
 
             <!-- La scacchiera: cornice scura, coordinate incise nel bordo -->
@@ -469,6 +477,12 @@
                     <p id="selectedSquareIndicator"></p>
                 </div>
                 <span id="gameModePill">Contro il computer</span>
+                <!-- Solo online e solo sul telefono: sul computer i messaggi sono sempre aperti (ui/messaggi.js) -->
+                <button id="messaggiBtn" hidden type="button" class="zu-messaggi-btn" aria-expanded="false" aria-controls="messaggi">
+                    <svg class="zu-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4.5h12a2 2 0 012 2v8a2 2 0 01-2 2h-6.5L7 20v-3.5H6a2 2 0 01-2-2v-8a2 2 0 012-2z"/></svg>
+                    <span id="messaggiBtnTesto">Messaggi</span>
+                    <span id="messaggiNuovi" class="zu-messaggi-nuovi hidden"></span>
+                </button>
             </div>
 
 
@@ -501,6 +515,25 @@
                     </button>
                 </div>
             </div>
+
+            <!-- I messaggi con l'altro giocatore (19.12.2026): online, se li riceve.
+                 Sul telefono il pannello si apre in alto, sopra la tastiera (ui/messaggi.js) -->
+            <section id="messaggi" hidden class="zu-messaggi" aria-labelledby="messaggiTitolo" tabindex="-1">
+                <h2 id="messaggiTitolo" class="zu-messaggi__titolo">Messaggi</h2>
+                <div class="zu-messaggi__letti">
+                    <div id="messaggiElenco" class="zu-messaggi__elenco hidden"></div>
+                    <p id="messaggiNota" class="zu-messaggi__nota hidden"></p>
+                </div>
+                <button id="messaggiChiudi" type="button" class="zu-messaggi__chiudi" aria-label="Chiudi i messaggi">
+                    <svg class="zu-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+                </button>
+                <form id="messaggiForm" class="zu-messaggi__scrivi" autocomplete="off">
+                    <label for="messaggioInput" class="zu-sr">Scrivi un messaggio</label>
+                    <input id="messaggioInput" type="text" maxlength="140" autocomplete="off" enterkeyhint="send" dir="auto" class="zu-campo">
+                    <button id="messaggiInvia" type="submit" class="zu-btn zu-btn--primario">Invia</button>
+                </form>
+                <div id="messaggiFrasi" class="zu-messaggi__frasi" role="group" aria-label="Frasi pronte"></div>
+            </section>
 
             <details id="pannelloMosse" class="zu-mosse">
                 <summary>Mosse <span id="moveCounterBadge">0 mosse</span></summary>
@@ -537,6 +570,7 @@
                     </div>
                 </div>
             </details>
+            <p id="messaggiAnnuncio" class="zu-sr" aria-live="polite"></p>
         </section>
     </main>
 
@@ -659,8 +693,10 @@
             <button id="closeGameOverModalBtn" type="button" class="zu-foglio__chiudi" aria-label="Chiudi e guarda la scacchiera">
                 <svg class="zu-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
             </button>
-            <h2 id="modalOutcomeTitle" class="zu-foglio__titolo">Partita finita</h2>
+            <h2 id="modalOutcomeTitle" class="zu-foglio__titolo" tabindex="-1">Partita finita</h2>
             <p id="modalOutcomeSubtitle">Scacco matto</p>
+            <!-- Quello che l'altro scrive a partita finita -->
+            <p id="modalMessaggio" class="zu-esito__messaggio hidden"></p>
 
             <div class="zu-foglio__azioni">
                 <button id="modalPlayAgainBtn" type="button" class="zu-btn zu-btn--primario">Gioca ancora</button>
@@ -669,6 +705,7 @@
             <div class="zu-foglio__azioni">
                 <button id="modalReviewBoardBtn" type="button" class="zu-btn zu-btn--quieto">Guarda la scacchiera</button>
                 <button id="challengeFriendBtn" type="button" class="zu-btn zu-btn--quieto">Sfida un amico</button>
+                <button id="modalScriviBtn" type="button" class="zu-btn zu-btn--quieto hidden">Scrivi un messaggio</button>
             </div>
 
             <section class="zu-video" aria-labelledby="videoTitolo">
@@ -822,6 +859,15 @@
                 <p>Tocca un pezzo: i punti mostrano dove può andare, gli anelli cosa può prendere. Poi tocca la casa dove va, oppure trascina il pezzo. Per arroccare tocca il re, poi la casa a due passi verso la torre.</p>
             </section>
 
+            <!-- Cosa succede a quello che si scrive: si dice qui, dove si legge con calma (19.12.2026) -->
+            <section class="zu-regola" aria-labelledby="regolaMessaggi">
+                <h3 id="regolaMessaggi" class="zu-regola__titolo">I messaggi</h3>
+                <p>Quando giochi online puoi scrivere all'altro giocatore, se anche lui ha i messaggi accesi. In «Online con il mondo» ci sono solo frasi pronte. Con un invito, invece, si scrive quello che si vuole: usa gli inviti solo con chi conosci.</p>
+                <p>I messaggi li possono leggere i due giocatori, non chi guarda la partita. ZeroUno Solution, che gestisce il gioco, non li controlla, ma tecnicamente può leggerli. Quello che mandi passa dai computer di Google e resta lì finché il gioco dell'altro non lo riceve. Google può tenerne una copia di sicurezza fino a circa sei mesi.</p>
+                <!-- Prima la foto, poi spegnere: spegnendo i messaggi spariscono, e con loro la prova -->
+                <p>Se ricevi qualcosa di brutto, fai una foto dello schermo e parlane con una persona di cui ti fidi. Poi spegni i messaggi nelle impostazioni (l'ingranaggio in alto a destra): da quel momento non li vedi più.</p>
+            </section>
+
             <div class="zu-foglio__azioni">
                 <button type="button" class="zu-btn zu-btn--primario zu-btn--pieno" data-chiudi>Ho capito</button>
             </div>
@@ -890,9 +936,11 @@
     <link rel="modulepreload" href="src/game/allenatore.js">
     <link rel="modulepreload" href="src/ui/allenatore.js">
     <link rel="modulepreload" href="src/ui/regole.js">
+    <link rel="modulepreload" href="src/ui/messaggi.js">
     <link rel="modulepreload" href="src/online/firestore.js">
     <link rel="modulepreload" href="src/online/invite.js">
     <link rel="modulepreload" href="src/online/lobby.js">
+    <link rel="modulepreload" href="src/online/messaggi.js">
     <link rel="modulepreload" href="src/online/nomi.js">
     <link rel="modulepreload" href="src/online/sync.js">
 

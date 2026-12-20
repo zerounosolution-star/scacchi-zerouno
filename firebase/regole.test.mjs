@@ -83,11 +83,16 @@ function aggiorna(chi, id, parziale) {
 }
 
 const leggi = (chi, id, raccolta) => chiedi('GET', percorso(id, raccolta), chi);
-const cancella = (chi, id) => chiedi('DELETE', percorso(id), chi);
+const cancella = (chi, id, raccolta) => chiedi('DELETE', percorso(id, raccolta), chi);
 
-/** Come la sala del gioco: le stanze piu' recenti, con un limite. */
-function elenca(chi, limite) {
+/**
+ * Come la sala del gioco: le stanze pubbliche piu' recenti, con un limite.
+ * «privata» e' cio' che si chiede: false come il gioco, true, oppure null per
+ * non dire niente (la domanda del gioco fino al 18.12.2026).
+ */
+function elenca(chi, limite, privata = false) {
     const domanda = { from: [{ collectionId: 'chess_matches' }], orderBy: [{ field: { fieldPath: 'createdAt' }, direction: 'DESCENDING' }] };
+    if (privata !== null) domanda.where = { fieldFilter: { field: { fieldPath: 'isPrivate' }, op: 'EQUAL', value: { booleanValue: privata } } };
     if (limite !== undefined) domanda.limit = limite;
     return chiedi('POST', `${DOCUMENTI}/artifacts/scacchi-zerouno-world/public/data:runQuery`, chi, { structuredQuery: domanda });
 }
@@ -123,8 +128,11 @@ const stanzaNuova = (uid, extra = {}) => {
         winnerTitle: null, winnerSubtitle: null, createdAt: ora, updatedAt: ora, ...extra
     };
 };
-/** joinOnlineMatchById */
+/** joinOnlineMatchById: la prima volta, e quando si rientra (il nome resta quello) */
 const ingresso = (uid, nome = 'Bruno') => ({ blackUid: uid, blackName: nome, status: 'active', updatedAt: Date.now() });
+const rientro = (uid) => ({ blackUid: uid, status: 'active', updatedAt: Date.now() });
+/** Lo stesso, arrivando da «Online con il mondo»: solo a un tavolo pubblico */
+const ingressoDalMondo = (uid) => ({ ...ingresso(uid), isPrivate: false });
 /** syncOnlineMove */
 const mossa = (motore, fatta) => ({ fen: motore.fen(), pgn: motore.pgn(), lastFrom: fatta.from, lastTo: fatta.to, updatedAt: Date.now() });
 /** finishOnlineMatch */
@@ -222,12 +230,21 @@ test('gioco: patta, e chi ha creato la stanza che chiude mentre aspetta', async 
 
 test('gioco: il nero che rientra nella sua partita (pagina ricaricata)', async () => {
     const id = await prepara('active');
-    await permesso(aggiorna(BRUNO, id, ingresso(BRUNO, 'Bruno col nome nuovo')), 'rientro del nero');
+    await permesso(aggiorna(BRUNO, id, rientro(BRUNO)), 'rientro del nero');
+    // La versione di prima riscrive il nome: se e' lo stesso non cambia niente
+    await permesso(aggiorna(BRUNO, id, ingresso(BRUNO)), 'rientro del nero con la versione di prima');
 });
 
-test('gioco: chi ha creato la stanza la cancella se e\' in attesa o finita', async () => {
+test('gioco: chi cerca nel mondo entra in una stanza pubblica', async () => {
+    const id = await prepara('waiting');
+    await permesso(aggiorna(BRUNO, id, ingressoDalMondo(BRUNO)), 'dal mondo in una stanza pubblica');
+    assert.equal((await leggi('amministratore', id)).corpo.fields.status.stringValue, 'active');
+});
+
+test('gioco: chi ha creato la stanza la cancella solo finche\' aspetta', async () => {
     await permesso(cancella(ANNA, await prepara('waiting')), 'cancellare una stanza in attesa');
-    await permesso(cancella(ANNA, await prepara('finished')), 'cancellare una partita finita');
+    // Finita, si toglieva e si rifaceva con lo stesso codice: altri nomi sullo schermo di chi era ancora li'
+    await negato(cancella(ANNA, await prepara('finished')), 'cancellare una partita finita');
 });
 
 /* ====================================================================== */
@@ -253,7 +270,27 @@ test('fuori: la sala non si scarica tutta in un colpo', async () => {
     await prepara('waiting');
     await negato(elenca(BRUNO, undefined), 'elenco senza limite');
     await negato(elenca(BRUNO, 1000), 'elenco con limite 1000');
+    await negato(elenca(BRUNO, 51), 'elenco con limite 51');
     await permesso(elenca(BRUNO, 50), 'elenco con limite 50');
+});
+
+test('fuori: una stanza privata non compare in nessun elenco', async () => {
+    /*
+     * Fino al 18.12.2026 compariva, col suo codice: il gioco la nascondeva, il
+     * database no. Con un gioco modificato ci si sedeva al posto dell'amico.
+     */
+    await svuota();
+    const pubblica = await prepara('waiting');
+    const privata = await prepara('waiting', { isPrivate: true });
+    await negato(elenca(CARLA, 25, null), 'elenco di tutte le stanze');
+    await negato(elenca(CARLA, 1, null), 'elenco di tutte le stanze, una alla volta');
+    await negato(elenca(CARLA, 25, true), 'elenco delle sole private');
+    const sala = await permesso(elenca(CARLA, 25), 'elenco delle pubbliche');
+    const viste = sala.corpo.filter((r) => r.document).map((r) => r.document.name.split('/').at(-1));
+    assert.deepEqual(viste, [pubblica]);
+    // Chi ha il codice, cioe' l'amico invitato, entra come sempre
+    await permesso(leggi(BRUNO, privata), 'leggere la stanza col codice');
+    await permesso(aggiorna(BRUNO, privata, ingresso(BRUNO)), 'entrare nella stanza privata col codice');
 });
 
 /* ====================================================================== */
@@ -335,6 +372,22 @@ test('ingresso: non si cambia altro mentre si entra', async () => {
     }
 });
 
+test('ingresso: chi cerca nel mondo non finisce in una stanza privata, nemmeno se la si scambia mentre entra', async () => {
+    /*
+     * Lo scambio: si apre una stanza pubblica, uno sconosciuto la vede, e
+     * mentre entra la si rifa' privata con lo stesso codice. Li' si scrive
+     * quello che si vuole (trovato il 19.12.2026, 8 volte su 10).
+     */
+    const id = codice();
+    await permesso(scrivi(ANNA, id, stanzaNuova(ANNA)), 'la stanza pubblica');
+    await permesso(cancella(ANNA, id), 'via la pubblica');
+    await permesso(scrivi(ANNA, id, stanzaNuova(ANNA, { isPrivate: true })), 'la stessa, privata');
+    await negato(aggiorna(BRUNO, id, ingressoDalMondo(BRUNO)), 'dal mondo in una stanza diventata privata');
+    assert.equal((await leggi('amministratore', id)).corpo.fields.status.stringValue, 'waiting');
+    // L'amico col link invece entra
+    await permesso(aggiorna(BRUNO, id, ingresso(BRUNO)), 'dall\'invito nella stanza privata');
+});
+
 test('ingresso: non si mette al posto del nero un\'altra persona, ne\' si entra due volte', async () => {
     await negato(aggiorna(CARLA, await prepara('waiting'), ingresso(BRUNO)), 'far entrare un altro al proprio posto');
     await negato(aggiorna(CARLA, await prepara('active'), ingresso(CARLA)), 'prendere il posto di chi e\' gia\' entrato');
@@ -385,9 +438,15 @@ test('giocatori: non si tocca l\'identita\' della partita', async () => {
     for (const [chi, parziale, cosa] of prove) {
         await negato(aggiorna(chi, await prepara('active'), { ...parziale, updatedAt: Date.now() }), cosa);
     }
-    // Ognuno puo' invece cambiare il proprio nome
-    await permesso(aggiorna(ANNA, await prepara('active'), { whiteName: 'Anna M.' }), 'il bianco cambia il suo nome');
-    await permesso(aggiorna(BRUNO, await prepara('active'), { blackName: 'Bruno R.' }), 'il nero cambia il suo nome');
+    /*
+     * Nemmeno il proprio nome, a partita cominciata: il gioco non lo fa, e chi
+     * lo modificava ci scriveva una frase dopo l'altra a uno sconosciuto
+     * («Quanti anni hai?», «Dove abiti?», provato il 19.12.2026).
+     */
+    await negato(aggiorna(ANNA, await prepara('active'), { whiteName: 'Dove abiti?' }), 'il bianco cambia il suo nome');
+    await negato(aggiorna(BRUNO, await prepara('active'), { blackName: 'Dove abiti?' }), 'il nero cambia il suo nome');
+    await negato(aggiorna(BRUNO, await prepara('active'), ingresso(BRUNO, 'Dove abiti?')), 'il nero rientra con un altro nome');
+    await negato(aggiorna(ANNA, await prepara('waiting'), { whiteName: 'Dove abiti?' }), 'chi aspetta cambia il suo nome');
 });
 
 test('giocatori: una partita finita non si tocca piu\'', async () => {
@@ -403,4 +462,149 @@ test('giocatori: la cancellazione non interrompe una partita in corso', async ()
     await negato(cancella(ANNA, await prepara('active')), 'chi ha creato la stanza cancella la partita in corso');
     await negato(cancella(BRUNO, await prepara('active')), 'il nero cancella la partita');
     await negato(cancella(BRUNO, await prepara('finished')), 'il nero cancella la partita finita');
+});
+
+/* ====================================================================== */
+/* 7. I messaggi fra i due giocatori (19.12.2026)                          */
+/* ====================================================================== */
+
+/** Dove stanno le cassette di una partita: una per giocatore, col suo uid. */
+const messaggi = (id) => `${PARTITE}/${id}/messaggi`;
+/** La cassetta vuota, come la apre il gioco: «da» e' l'altro giocatore. */
+const cassetta = (da, privata, n = 0, dentro = {}) => ({ da, privata, n, ...dentro });
+
+/** Una partita cominciata, con le cassette di tutti e due gia' aperte. */
+async function tavoloConCassette(privata) {
+    const id = await prepara('active', { isPrivate: privata });
+    await permesso(scrivi(ANNA, ANNA, cassetta(BRUNO, privata), messaggi(id)), 'Anna apre la sua cassetta');
+    await permesso(scrivi(BRUNO, BRUNO, cassetta(ANNA, privata), messaggi(id)), 'Bruno apre la sua cassetta');
+    return id;
+}
+
+test('messaggi: due amici si scrivono, uno alla volta, e alla fine non resta niente', async () => {
+    const id = await tavoloConCassette(true);
+    const dove = messaggi(id);
+    await permesso(scrivi(BRUNO, ANNA, cassetta(BRUNO, true, 1, { testo: 'Ciao Anna, hai visto la torre?' }), dove), 'Bruno scrive ad Anna');
+    await permesso(leggi(ANNA, ANNA, dove), 'Anna legge');
+    await permesso(leggi(BRUNO, ANNA, dove), 'Bruno vede se Anna l\'ha preso');
+    await permesso(scrivi(ANNA, ANNA, cassetta(BRUNO, true, 1), dove), 'Anna lo prende: la cassetta torna vuota');
+    await permesso(scrivi(ANNA, BRUNO, cassetta(ANNA, true, 1, { frase: 'bellamossa' }), dove), 'Anna manda una frase pronta');
+    await permesso(scrivi(BRUNO, BRUNO, cassetta(ANNA, true, 1), dove), 'Bruno la prende');
+    await permesso(scrivi(BRUNO, ANNA, cassetta(BRUNO, true, 2, { testo: 'x'.repeat(140) }), dove), '140 caratteri');
+    await permesso(scrivi(BRUNO, ANNA, cassetta(BRUNO, true, 2), dove), 'Bruno si riprende il suo');
+    await permesso(cancella(ANNA, ANNA, dove), 'Anna esce');
+    await permesso(cancella(BRUNO, BRUNO, dove), 'Bruno esce');
+    for (const chi of [ANNA, BRUNO]) assert.equal((await leggi('amministratore', chi, dove)).stato, 404, 'e\' rimasto qualcosa');
+});
+
+test('messaggi: anche a partita finita ci si puo\' salutare', async () => {
+    const id = await prepara('finished', { isPrivate: true });
+    await permesso(scrivi(ANNA, ANNA, cassetta(BRUNO, true), messaggi(id)), 'Anna riapre dopo la fine');
+    await permesso(scrivi(BRUNO, ANNA, cassetta(BRUNO, true, 1, { testo: 'Bella partita!' }), messaggi(id)), 'Bruno saluta');
+});
+
+test('messaggi: fra sconosciuti passano solo le frasi pronte', async () => {
+    const id = await tavoloConCassette(false);
+    const dove = messaggi(id);
+    await permesso(scrivi(BRUNO, ANNA, cassetta(BRUNO, false, 1, { frase: 'ciao' }), dove), 'una frase pronta');
+    await permesso(scrivi(ANNA, ANNA, cassetta(BRUNO, false, 1), dove), 'Anna la prende');
+    await negato(scrivi(BRUNO, ANNA, cassetta(BRUNO, false, 2, { testo: 'dove abiti?' }), dove), 'un testo libero');
+    await negato(scrivi(BRUNO, ANNA, cassetta(BRUNO, true, 2, { testo: 'dove abiti?' }), dove), 'un testo libero dicendo che e\' privata');
+    await negato(scrivi(BRUNO, ANNA, cassetta(BRUNO, false, 2, { frase: 'ciao', testo: 'dove abiti?' }), dove), 'frase e testo insieme');
+    for (const frase of ['Ciao', 'ciao a te', 'x', 'a'.repeat(17), '3391234567', 'www.sito', '', 'ciao\n', 'cià']) {
+        await negato(scrivi(BRUNO, ANNA, cassetta(BRUNO, false, 2, { frase }), dove), `un testo travestito da codice: «${frase}»`);
+    }
+    // E nemmeno chi riceve puo' aprire una cassetta che accetta il testo libero
+    await permesso(cancella(ANNA, ANNA, dove), 'Anna chiude');
+    await negato(scrivi(ANNA, ANNA, cassetta(BRUNO, true), dove), 'una cassetta «privata» in una partita col mondo');
+});
+
+test('messaggi: un terzo non legge, non ascolta, non scrive e non toglie', async () => {
+    const id = await prepara('active', { isPrivate: true });
+    const dove = messaggi(id);
+    // Prima che nasca: i due giocatori possono guardare se c'e', lui no
+    assert.equal((await leggi(BRUNO, ANNA, dove)).stato, 404, 'Bruno guarda se Anna riceve');
+    assert.equal((await leggi(ANNA, ANNA, dove)).stato, 404, 'Anna guarda la sua');
+    await negato(leggi(CARLA, ANNA, dove), 'Carla si mette in ascolto prima che nasca');
+    await negato(leggi(null, ANNA, dove), 'senza accesso');
+
+    await permesso(scrivi(ANNA, ANNA, cassetta(BRUNO, true), dove), 'Anna apre');
+    for (const momento of ['vuota', 'piena']) {
+        if (momento === 'piena') await permesso(scrivi(BRUNO, ANNA, cassetta(BRUNO, true, 1, { testo: 'solo per te' }), dove), 'Bruno scrive');
+        await negato(leggi(CARLA, ANNA, dove), `Carla legge (${momento})`);
+        await negato(scrivi(CARLA, ANNA, cassetta(BRUNO, true, 1), dove), `Carla svuota (${momento})`);
+        await negato(cancella(CARLA, ANNA, dove), `Carla cancella (${momento})`);
+        await negato(scrivi(CARLA, ANNA, cassetta(CARLA, true, 2, { testo: 'sono io' }), dove), `Carla scrive (${momento})`);
+        await negato(scrivi(CARLA, ANNA, cassetta(BRUNO, true, 2, { testo: 'sono Bruno' }), dove), `Carla si finge Bruno (${momento})`);
+        await negato(scrivi(null, ANNA, cassetta(BRUNO, true, 2, { testo: 'nessuno' }), dove), `senza accesso (${momento})`);
+    }
+    await negato(scrivi(CARLA, CARLA, cassetta(ANNA, true), dove), 'Carla apre una cassetta sua a quel tavolo');
+    await negato(scrivi(CARLA, BRUNO, cassetta(ANNA, true), dove), 'Carla apre quella di Bruno');
+    await negato(scrivi(BRUNO, BRUNO, cassetta(CARLA, true), dove), 'Bruno fa entrare Carla nella sua');
+    await negato(chiedi('GET', `${DOCUMENTI}/${dove}`, CARLA), 'Carla chiede l\'elenco');
+    await negato(chiedi('GET', `${DOCUMENTI}/${dove}`, ANNA), 'nemmeno i giocatori hanno un elenco');
+});
+
+test('messaggi: chi scrive rispetta il passo di chi riceve', async () => {
+    const id = await tavoloConCassette(true);
+    const dove = messaggi(id);
+    const testo = { testo: 'ciao' };
+    await negato(scrivi(BRUNO, ANNA, cassetta(BRUNO, true, 0, testo), dove), 'lo stesso numero');
+    await negato(scrivi(BRUNO, ANNA, cassetta(BRUNO, true, 2, testo), dove), 'un numero saltato');
+    await permesso(scrivi(BRUNO, ANNA, cassetta(BRUNO, true, 1, testo), dove), 'il primo');
+    await negato(scrivi(BRUNO, ANNA, cassetta(BRUNO, true, 2, testo), dove), 'un secondo sopra il primo');
+    await negato(scrivi(BRUNO, ANNA, cassetta(BRUNO, true, 1, { testo: 'cambiato' }), dove), 'il primo cambiato');
+    await negato(cancella(BRUNO, ANNA, dove), 'Bruno toglie la cassetta di Anna');
+    await permesso(scrivi(BRUNO, ANNA, cassetta(BRUNO, true, 1), dove), 'Bruno si riprende il suo');
+    await negato(scrivi(BRUNO, ANNA, cassetta(BRUNO, true, 0), dove), 'Bruno azzera il conto');
+    await permesso(scrivi(BRUNO, ANNA, cassetta(BRUNO, true, 2, testo), dove), 'il prossimo, col numero dopo');
+
+    // Il tetto per partita
+    await scrivi('amministratore', ANNA, cassetta(BRUNO, true, 499), dove);
+    await permesso(scrivi(BRUNO, ANNA, cassetta(BRUNO, true, 500, testo), dove), 'il cinquecentesimo');
+    await permesso(scrivi(ANNA, ANNA, cassetta(BRUNO, true, 500), dove), 'Anna lo prende');
+    await negato(scrivi(BRUNO, ANNA, cassetta(BRUNO, true, 501, testo), dove), 'uno di piu\'');
+
+    // Anna ha chiuso: Bruno non le scrive piu', e non puo' riaprirla lui
+    await permesso(cancella(ANNA, ANNA, dove), 'Anna chiude');
+    await negato(scrivi(BRUNO, ANNA, cassetta(BRUNO, true, 1, testo), dove), 'scrivere a chi ha chiuso');
+    await negato(scrivi(BRUNO, ANNA, cassetta(BRUNO, true), dove), 'riaprirla al posto suo');
+});
+
+test('messaggi: chi riceve non fabbrica parole dell\'altro', async () => {
+    const id = await tavoloConCassette(true);
+    const dove = messaggi(id);
+    await negato(scrivi(ANNA, ANNA, cassetta(BRUNO, true, 1, { testo: 'l\'ha detto Bruno' }), dove), 'Anna scrive nella sua');
+    await negato(scrivi(ANNA, ANNA, cassetta(ANNA, true, 0), dove), 'Anna si mette al posto di Bruno');
+    await negato(scrivi(ANNA, ANNA, cassetta(CARLA, true, 0), dove), 'Anna cambia con chi parla');
+    await negato(scrivi(ANNA, ANNA, cassetta(BRUNO, false, 0), dove), 'Anna cambia «privata»');
+    await permesso(cancella(ANNA, ANNA, dove), 'Anna chiude');
+    await negato(scrivi(ANNA, ANNA, cassetta(BRUNO, true, 0, { testo: 'l\'ha detto Bruno' }), dove), 'una cassetta che nasce piena');
+    await negato(scrivi(ANNA, ANNA, cassetta(BRUNO, true, 7), dove), 'una cassetta che nasce col conto avanti');
+    await negato(scrivi(ANNA, ANNA, cassetta(ANNA, true), dove), 'una cassetta per parlare da sola');
+});
+
+test('messaggi: solo i campi previsti, del tipo giusto e di misura ragionevole', async () => {
+    const id = await tavoloConCassette(true);
+    const dove = messaggi(id);
+    const sbagliati = [
+        ['141 caratteri', { testo: 'x'.repeat(141) }], ['vuoto', { testo: '' }], ['niente dentro', {}],
+        ['un numero', { testo: 5 }], ['nullo', { testo: null }], ['vero', { testo: true }],
+        ['un campo in piu\'', { testo: 'ciao', foto: 'x' }], ['una frase che e\' un numero', { frase: 5 }], ['una frase nulla', { frase: null }]
+    ];
+    for (const [cosa, dentro] of sbagliati) await negato(scrivi(BRUNO, ANNA, cassetta(BRUNO, true, 1, dentro), dove), cosa);
+    for (const n of ['1', 1.5, null, true]) await negato(scrivi(BRUNO, ANNA, cassetta(BRUNO, true, n, { testo: 'ciao' }), dove), `numero: ${n}`);
+    await negato(scrivi(BRUNO, ANNA, { privata: true, n: 1, testo: 'ciao' }, dove), 'senza dire da chi');
+    await negato(scrivi(BRUNO, ANNA, { da: BRUNO, n: 1, testo: 'ciao' }, dove), 'senza dire se e\' privata');
+    await negato(scrivi(BRUNO, ANNA, { da: BRUNO, privata: true, testo: 'ciao' }, dove), 'senza numero');
+    await permesso(scrivi(BRUNO, ANNA, cassetta(BRUNO, true, 1, { testo: 'ciao' }), dove), 'quello giusto passa ancora');
+});
+
+test('messaggi: niente cassette dove non c\'e\' una partita in due', async () => {
+    const aspetta = await prepara('waiting', { isPrivate: true });
+    await negato(scrivi(ANNA, ANNA, cassetta(BRUNO, true), messaggi(aspetta)), 'prima che arrivi l\'amico');
+    await negato(scrivi(ANNA, ANNA, cassetta(null, true), messaggi(aspetta)), 'con nessuno');
+    await negato(scrivi(ANNA, ANNA, cassetta(BRUNO, true), messaggi('ZUNESSUNA')), 'in una stanza che non c\'e\'');
+    const id = await tavoloConCassette(true);
+    await negato(scrivi(BRUNO, 'altro', cassetta(BRUNO, true, 1, { testo: 'x' }), `${messaggi(id)}/${ANNA}/sotto`), 'sotto la cassetta');
 });
