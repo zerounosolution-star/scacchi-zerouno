@@ -2,4 +2,5 @@
 *.png binary
 *.ico binary
 *.jpg binary
+*.woff2 binary
 assets/vendor/** -text

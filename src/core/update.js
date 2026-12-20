@@ -96,11 +96,15 @@ export function registerServiceWorker() {
              * Il browser controlla sw.js a ogni navigazione, ma chi
              * tiene il gioco aperto per ore non naviga: si controlla
              * da soli, a ogni ritorno sulla scheda e ogni quarto d'ora.
+             * register() rende la registrazione che c'e' gia'. Se la prima
+             * installazione non e' riuscita il browser l'ha buttata: qui si
+             * rifa', e da li' in poi si controlla quella.
              */
+            const ricontrolla = () => navigator.serviceWorker.register('sw.js').then((r) => r.update()).catch(() => {});
             document.addEventListener('visibilitychange', () => {
-                if (document.visibilityState === 'visible') reg.update().catch(() => {});
+                if (document.visibilityState === 'visible') ricontrolla();
             });
-            setInterval(() => reg.update().catch(() => {}), 15 * 60 * 1000);
+            setInterval(ricontrolla, 15 * 60 * 1000);
         })
         .catch((err) => console.warn('Service worker non registrato:', err.message));
 }

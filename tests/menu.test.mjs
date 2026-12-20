@@ -196,7 +196,7 @@ test('sostegno: compare a ogni partita, e il computer aspetta che si chiuda', ()
     const mondo = main.slice(main.indexOf('async function giocaConIlMondo'), main.indexOf('async function invitaUnAmico'));
     assert.match(mondo, /chiediSostegno\(/, 'nella ricerca nel mondo il foglio non compare');
     // Chi arriva da un invito lo vede prima di entrare
-    assert.match(main, /setAlInvito\(\(entra\) => chiediSostegno\(/);
+    assert.match(main, /setAlInvito\(\(entra\) => \{\s*chiudiFogli\(\);\s*chiediSostegno\(/);
 });
 
 /* ------------------------------------------------------------------ */

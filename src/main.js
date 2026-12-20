@@ -35,7 +35,7 @@ import { setupInstall } from './ui/install.js';
 import { setupImpostazioni } from './ui/impostazioni.js';
 import { refreshBoardControls } from './ui/comandi.js';
 import { initAnalytics } from './core/analytics.js';
-import { setupFogli, apriFoglio, chiudiFoglio } from './ui/fogli.js';
+import { setupFogli, apriFoglio, chiudiFoglio, chiudiFogli } from './ui/fogli.js';
 import { setupSostegno, chiediSostegno } from './ui/sostegno.js';
 import { setupCondividi, apriCondividi } from './ui/condividi.js';
 import { continuaRicerca, modoAttesa } from './ui/attesa.js';
@@ -343,12 +343,19 @@ window.onload = async function () {
     refreshBoardControls();
     vaiAlMenu();
 
-    // Chi arriva da un invito vede prima il sostegno, poi entra
-    setAlInvito((entra) => chiediSostegno({
-        titolo: 'Ti hanno invitato a una partita',
-        etichetta: 'Entra in partita',
-        poi: entra
-    }));
+    /*
+     * Chi arriva da un invito vede prima il sostegno, poi entra. L'online puo'
+     * arrivare tardi: intanto si possono aprire le regole, o finire una partita
+     * col computer, e quel foglio coprirebbe l'invito. Prima si chiude.
+     */
+    setAlInvito((entra) => {
+        chiudiFogli();
+        chiediSostegno({
+            titolo: 'Ti hanno invitato a una partita',
+            etichetta: 'Entra in partita',
+            poi: entra
+        });
+    });
 
     registerServiceWorker();
     await initFirebase();

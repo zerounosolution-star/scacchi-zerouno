@@ -168,12 +168,12 @@ test('allenatore: nel finale i trucchi del finale', () => {
 test('allenatore: il motore migliora il consiglio solo quando vede un guadagno vero', () => {
     // La donna del computer e' da prendere
     const presa = '4k3/8/8/3q4/8/8/8/3QK3 w - - 0 20';
-    const c1 = consiglioDallAnalisi({ fen: presa, analisi: chooseMove(presa, 2, { timeBudgetMs: 700 }) });
+    const c1 = consiglioDallAnalisi({ fen: presa, analisi: chooseMove(presa, 2, { timeBudgetMs: 5000 }) });
     assert.deepEqual(c1, { tipo: 'presa', testo: TESTI.presa });
 
     // La forchetta di cavallo al re e alla torre (con i pedoni la torre vale davvero)
     const forchetta = 'r3k3/pp6/8/1N6/8/8/PP6/4K3 w - - 0 20';
-    const c2 = consiglioDallAnalisi({ fen: forchetta, analisi: chooseMove(forchetta, 2, { timeBudgetMs: 700 }) });
+    const c2 = consiglioDallAnalisi({ fen: forchetta, analisi: chooseMove(forchetta, 2, { timeBudgetMs: 5000 }) });
     assert.deepEqual(c2, { tipo: 'forchetta', testo: TESTI.forchetta });
 
     // Niente da guadagnare: niente consiglio del motore
@@ -201,11 +201,11 @@ test('allenatore: il motore migliora il consiglio solo quando vede un guadagno v
 
 test('allenatore: la donna lasciata al cavallo e\' un errore, con il perche\' e la casa', () => {
     const fenPrima = '4k3/8/5n2/8/8/8/8/3QK3 w - - 0 30';
-    const prima = chooseMove(fenPrima, 2, { timeBudgetMs: 700 });
+    const prima = chooseMove(fenPrima, 2, { timeBudgetMs: 5000 });
     const g = new ZeroUnoChessEngine();
     g.load(fenPrima);
     g.move({ from: 'd1', to: 'd5' });
-    const dopo = chooseMove(g.fen(), 2, { timeBudgetMs: 700 });
+    const dopo = chooseMove(g.fen(), 2, { timeBudgetMs: 5000 });
     const voto = giudicaMossa({ fenPrima, mossa: { from: 'd1', to: 'd5' }, prima, dopo });
     assert.equal(voto.voto, 'errore');
     assert.equal(voto.testo, 'Attenzione: così il computer può prendere la tua donna in D5.');
@@ -574,9 +574,24 @@ test('motore: la profondita\' minima arriva fin li\' anche oltre il tempo, ma co
     // Il lavoratore la passa al motore; il piano B senza lavoratore no
     assert.match(leggi('../src/engine/ai.worker.js'), /if \(minDepth\) options\.minDepth = minDepth;/);
     assert.match(leggi('../src/engine/ai.js'), /return chooseMove\(fen, level, \{ timeBudgetMs: fallbackBudget, positionHistory \}\);/);
-    // Prova vera: un finale semplice, con la profondita' minima chiesta
-    const r = chooseMove('8/8/8/4k3/8/8/8/R3K3 w - - 0 1', 3, { timeBudgetMs: 50, minDepth: 3 });
-    assert.ok(r.depth >= 3, `profondita' ${r.depth}`);
+    /*
+     * Prova vera, con un orologio finto: parte da zero e alla seconda occhiata
+     * sono gia' passati tot millisecondi. Con quello vero la prova cadeva a caso
+     * su un computer carico (10.12.2026).
+     */
+    const adesso = Date.now;
+    const arrivaA = (passati, minDepth) => {
+        let occhiate = 0;
+        Date.now = () => (occhiate++ ? passati : 0);
+        try {
+            return chooseMove('8/8/8/4k3/8/8/8/R3K3 w - - 0 1', 3, { timeBudgetMs: 50, minDepth }).depth;
+        } finally {
+            Date.now = adesso;
+        }
+    };
+    assert.equal(arrivaA(60, 0), 1, 'a tempo finito ci si ferma subito');
+    assert.equal(arrivaA(60, 3), 3, 'a tempo finito la profondita\' minima si raggiunge lo stesso');
+    assert.equal(arrivaA(250, 3), 2, 'oltre quattro volte il tempo ci si ferma comunque');
 });
 
 test('allenatore: la partita ripresa dopo un errore aspetta di nuovo la scelta', () => {

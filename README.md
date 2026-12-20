@@ -6,9 +6,10 @@ oppure, quando Firebase e' configurato, contro altre persone in rete.
 
 Nessuna libreria da installare e niente da costruire: moduli ES nativi, un
 foglio di stile scritto a mano, e l'unico programma di terzi che serve per
-giocare (Tone.js, per i suoni) sta dentro il progetto. Da fuori la
-pagina prende ancora tre cose: i caratteri (Google Fonts), il programma di
-Firebase per il gioco online (dal sito di Google) e i video (YouTube).
+giocare (Tone.js, per i suoni) sta dentro il progetto, come i caratteri. Da
+fuori la pagina prende ancora due cose, e non aspetta nessuna delle due: il
+programma di Firebase per il gioco online (dal sito di Google) e i video
+(YouTube).
 Il motore scacchistico e' scritto da zero in JavaScript puro. I disegni dei
 pezzi sono di Cburnett, da Wikimedia Commons: vedi i [crediti](#crediti).
 
@@ -37,7 +38,7 @@ npx serve .
 npm test
 ```
 
-298 prove che girano fuori dal browser, senza dipendenze.
+329 prove che girano fuori dal browser, senza dipendenze.
 
 Le regole: arrocco, presa en passant, promozione, scacco matto, stallo,
 materiale insufficiente (anche i soli alfieri, tutti sullo stesso colore),
@@ -53,7 +54,12 @@ La mossa scritta: notazione algebrica, due case, arrocco, promozione,
 mosse ambigue e scritture che non sono mosse.
 
 Il service worker: ogni modulo del progetto e' in cache (il guasto da
-evitare e' aggiungere un file e accorgersene solo senza rete).
+evitare e' aggiungere un file e accorgersene solo senza rete), e una versione
+nuova arrivata a meta' non prende il posto di quella buona.
+
+Senza Google (10.12.2026): per aprirsi la pagina non aspetta nessun altro
+sito. Il modulo del gioco online parte anche quando Firebase tace, rifiuta o
+arriva tardi, e quando Firebase ritorna basta un tocco.
 
 Il gioco in due: la scacchiera che si gira verso chi deve muovere, il link
 d'invito, la linguetta che tiene tutto insieme, e una guardia generale: ogni
@@ -86,6 +92,7 @@ spegne «Tocca a te», l'orologio che correva e la riga sotto il titolo.
 ├── sw.js                       Service worker: la pagina funziona senza rete
 ├── package.json                Script di avvio e di test
 ├── firebase.json               Hosting e percorso delle regole Firestore
+├── assets/caratteri/           I caratteri, copie identiche agli originali, con le loro licenze
 ├── assets/icons/               Icone dell'applicazione
 ├── assets/vendor/              Tone.js, copia identica all'originale, con la sua licenza
 ├── firebase/
@@ -147,6 +154,8 @@ spegne «Tocca a te», l'orologio che correva e la riga sotto il titolo.
     ├── imparare.test.mjs       Test delle regole, del pannello dell'allenatore e del gioco di fronte
     ├── pezzi-presi.test.mjs    Test dei pezzi presi: la casa chiara sotto i neri, la fila che non passa sotto l'orologio
     ├── invito.test.mjs         Test dell'invito con tutte le app: Telegram, SMS, email e la copia che dice la verità
+    ├── senza-google.test.mjs   Test che il gioco si apra senza Google: caratteri in casa, Firebase che manca o ritorna
+    ├── aiuti/                  Un Firebase finto per provare il modulo online fuori dal browser
     └── regole.test.mjs         Test che gioco e regole del database vadano d'accordo
 ```
 
@@ -441,11 +450,41 @@ gioca contro l'AI e in due anche senza connessione, e l'applicazione si puo'
 installare sul telefono.
 
 **Dopo ogni modifica ai file, alzare `CACHE_VERSION` in `sw.js`**, altrimenti
-chi ha gia' visitato il sito continua a vedere la versione vecchia.
+chi ha gia' visitato il sito continua a vedere la versione vecchia. La
+versione nuova chiede ogni file al sito, anche se il browser ne ha una copia
+recente: prima, chi aveva appena aperto il gioco la riempiva con i file vecchi.
+E arriva con tutto quello che serve per giocare, o non arriva: se la rete cade a
+meta' resta la versione di prima, intera, e il browser ci riprova alla visita
+dopo. Un'icona, un suono o un carattere perso non la fermano.
 
-Il foglio di stile e Tone.js sono file del progetto come gli altri e stanno
-nella stessa lista (`APP_SHELL` in `sw.js`): senza rete il gioco ha comunque
-impaginazione e suoni.
+Il foglio di stile, i caratteri e Tone.js sono file del progetto come gli
+altri e stanno nella stessa lista (`APP_SHELL` in `sw.js`): senza rete il
+gioco ha comunque il suo aspetto e i suoi suoni.
+
+## Se Google non risponde
+
+Dal 10 dicembre 2026 il gioco si apre lo stesso, e si gioca contro il computer
+e in due sullo stesso dispositivo. Prima i caratteri e il programma di Firebase
+arrivavano da Google, e il gioco li aspettava: fermo per mezzo minuto, o per
+sempre.
+
+**I caratteri** (Inter, Cormorant Garamond, JetBrains Mono) sono in
+[`assets/caratteri/`](assets/caratteri/): gli stessi file che dava Google
+Fonts, senza ritocchi, dichiarati in cima a `src/css/styles.css`. L'alfabeto
+normale copre l'italiano e sta nella dispensa; quello esteso si scarica solo
+se serve, per esempio per il nome «Šarić». Cirillico, greco e vietnamita non
+ci sono: un nome scritto cosi' prende il carattere del telefono. Come si
+aggiornano lo dice la tabella «Dove intervenire» in
+[`docs/ARCHITETTURA.md`](docs/ARCHITETTURA.md).
+
+**Firebase** resta sul sito di Google, e senza Google il gioco online non c'e'
+comunque. Lo chiede `caricaFirebase()` in `src/online/firestore.js`, a gioco
+gia' avviato. Se dopo dieci secondi non e' arrivato, «Online con il mondo» lo
+dice: «Adesso non raggiungibile: riprova tra poco». Se arriva dopo, si accende
+da solo. Se invece il browser ha rinunciato, un tocco su una scelta online
+riprova, senza ricaricare la pagina. La versione e' scritta in due posti,
+`FIREBASE` in quel file e i tre `modulepreload` di `index.html`: un test
+controlla che siano uguali.
 
 ## Tone.js tenuto in casa, e niente Tailwind
 
@@ -469,8 +508,9 @@ un doppio click non si attiva.
 
 ## Attivare il multiplayer online
 
-Senza configurazione l'applicazione resta giocabile in locale e lo dichiara
-nell'intestazione ("Modalita Locale"). Per attivare le partite fra persone:
+Senza configurazione si gioca lo stesso contro il computer e in due sullo
+stesso dispositivo, e sotto «Online con il mondo» si legge «Serve la
+connessione a internet». Per attivare le partite fra persone:
 
 1. Creare un progetto su <https://console.firebase.google.com> (piano Spark,
    gratuito, senza carta di credito).
@@ -510,7 +550,7 @@ non dal segreto delle chiavi. Vanno comunque limitate nella console Google
 > non entra mai nello storico. Serve, una volta sola, il secret in
 > *Settings > Secrets and variables > Actions* e *Settings > Pages > Source:
 > GitHub Actions*. Senza il secret il flusso si ferma da solo senza errori, e
-> il sito resta in **Modalita Locale**. Vedi
+> il sito resta senza gioco online. Vedi
 > [`NOTE-SICUREZZA-2026-11-09.md`](NOTE-SICUREZZA-2026-11-09.md).
 
 ### Consumi
@@ -569,3 +609,9 @@ con i colori e lo spessore del tratto adattati. Licenza
 di nominare l'autore e la licenza e di dichiarare le modifiche, e lo stesso
 vale per chi riusa i pezzi di questo progetto. La riga nel piede della pagina
 serve a questo e non si toglie: un test la tiene ferma.
+
+I caratteri sono **Inter** (The Inter Project Authors), **Cormorant Garamond**
+(the Cormorant Project Authors) e **JetBrains Mono** (The JetBrains Mono
+Project Authors), con licenza
+[SIL Open Font License 1.1](https://openfontlicense.org/). I testi delle
+licenze stanno accanto ai file, e si pubblicano con loro.

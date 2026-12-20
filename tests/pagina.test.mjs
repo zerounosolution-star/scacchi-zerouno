@@ -26,10 +26,12 @@ test('pagina: un solo foglio di stile, del progetto', () => {
     /*
      * Fino al 30.11.2026 c'erano due fogli: quello del progetto e quello
      * costruito da Tailwind, scaricato da npm a ogni rilascio. Dal
-     * 1.12.2026 il foglio e' uno, scritto a mano: niente da costruire.
+     * 1.12.2026 il foglio e' uno, scritto a mano: niente da costruire. Dal
+     * 10.12.2026 non c'e' piu' nemmeno quello dei caratteri di Google: un
+     * foglio di stile ferma il disegno della pagina finche' non arriva.
      */
-    const fogli = [...pagina.matchAll(/<link rel="stylesheet" href="([^"]+)"/g)].map((m) => m[1])
-        .filter((href) => !href.startsWith('https://fonts.googleapis.com/'));
+    const fogli = [...pagina.matchAll(/<link\b[^>]*\brel\s*=\s*["']?stylesheet[^>]*>/gi)]
+        .map((m) => (m[0].match(/\bhref\s*=\s*["']([^"']+)/i) || [])[1]);
     assert.deepEqual(fogli, ['src/css/styles.css']);
     assert.ok(!/class="[^"]*\b(sm|md|lg|xl):[a-z]/.test(pagina), 'nella pagina sono tornate classi di Tailwind');
 });

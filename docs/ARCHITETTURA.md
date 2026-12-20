@@ -19,6 +19,10 @@ Documento di riferimento per chi mette le mani nel codice.
    attributo (`data-state`, `data-color`, `aria-pressed`) e il disegno lo
    decide il foglio di stile. Un modulo che cambia non puo' rompere
    l'aspetto senza che si veda nel CSS.
+7. **Per aprirsi, il gioco non aspetta nessun altro sito.** Niente fogli di
+   stile, caratteri, script o `import` fissi da fuori: un server che tace li
+   fermerebbe, e con loro la pagina. Cio' che serve solo online si chiede con
+   `import()`, per ultimo. Lo tiene fermo `tests/senza-google.test.mjs`.
 
 ## Flusso di una mossa
 
@@ -481,6 +485,9 @@ l'ha scritto un'altra persona. Tre regole, tutte coperte da
 | Cambiare dopo quanto la ricerca nel mondo propone il computer | `src/ui/attesa.js`, `ATTESA_PRIMA_DI_PROPORRE_MS` |
 | Cambiare come si sceglie la stanza nel mondo | `src/online/lobby.js`, `pickRoomToJoin` e le due costanti `MATCH_*` |
 | Aggiornare Tone.js | sostituire il file in `assets/vendor/` e l'impronta in `tests/pagina.test.mjs` |
+| Aggiornare o cambiare un carattere | i file in `assets/caratteri/` con la licenza, le dichiarazioni in cima a `src/css/styles.css`, la lista `APP_SHELL` in `sw.js` e le impronte in `tests/senza-google.test.mjs`. I file sono quelli che elenca `https://fonts.googleapis.com/css2?family=...` aperto con Chrome, blocchi `latin` e `latin-ext` |
+| Aggiornare Firebase | `FIREBASE` in `src/online/firestore.js` **e** i tre `modulepreload` in `index.html` (`npm test` lo ricorda) |
+| Usare un'altra funzione di Firebase | in `src/online/firestore.js`: il nome fra i `let` **e** in `caricaFirebase()`. `npm test` controlla che i due elenchi siano uguali, non che il nome usato ci sia: va provato giocando |
 | Cambiare una frase dell'allenatore | `src/game/allenatore.js`, oggetto `TESTI` (passa dal Revisore: e' testo pubblico) |
 | Cambiare quando una mossa e' un errore per l'allenatore | `src/game/allenatore.js`, `SOGLIA_ERRORE`, `SOGLIA_IMPRECISA` e `SOGLIA_REGALO` (centesimi di pedone; l'ultima vale per un pezzo lasciato da prendere), poi `tests/allenatore.test.mjs` |
 | Cambiare una regola scritta o un disegno delle regole | `index.html` (#rulesSheet) e `SCHEMI` in `src/ui/regole.js`; le prove confrontano i disegni con il motore |
@@ -488,9 +495,20 @@ l'ha scritto un'altra persona. Tre regole, tutte coperte da
 
 ## Limiti noti
 
-- Restano tre cose prese da fuori a ogni visita: i caratteri (Google Fonts), il
-  programma di Firebase per il gioco online (dal sito di Google, versione
-  fissata) e i video (YouTube). Tone.js invece sta nel progetto, e Tailwind non c'e' piu' (1.12.2026).
+- Restano due cose prese da fuori: il programma di Firebase per il gioco
+  online (dal sito di Google, versione fissata) e i video (YouTube). Il gioco
+  non le aspetta. Tone.js e i caratteri (10.12.2026) stanno nel progetto, e
+  Tailwind non c'e' piu' (1.12.2026).
+- Se Firebase non arriva, il gioco ci riprova a ogni tocco su una scelta
+  online, non da solo. Il tocco serve dopo che il browser ha rinunciato: in
+  Chrome mezzo minuto se il server tace, subito se rifiuta. Se il server accetta
+  la richiesta e poi tace, Chrome aspetta minuti, e li' conviene ricaricare la
+  pagina. Provato solo in Chrome. Firefox prima della versione 155 si ricorda il
+  primo fallimento (letto, non provato): anche li' si ricarica.
+- Il menu puo' dire «Con una persona collegata adesso» anche se il server delle
+  partite tace: guarda se si e' entrati, non se i dati sono aggiornati.
+- Chi arriva da un invito vede prima il menu; il foglio dell'invito compare
+  quando l'online e' pronto, anche sopra una partita gia' cominciata.
 - `sw.js` non ha versionamento automatico: dopo una modifica ai file va
   alzato `CACHE_VERSION` a mano. Che tutti i moduli siano nella lista lo
   controlla un test, la versione no.

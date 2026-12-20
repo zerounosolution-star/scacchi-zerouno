@@ -84,8 +84,8 @@ test("avvio: Tone.js non blocca piu la lettura della pagina", () => {
 
 test("avvio: la porta verso gstatic si apre subito", () => {
     /*
-     * Firebase arriva da www.gstatic.com e sta in fondo alla catena:
-     * senza preconnect, DNS e TLS si pagano quando ormai e' tardi.
+     * Firebase, per il gioco online, arriva da www.gstatic.com: senza
+     * preconnect, DNS e TLS si pagano quando ormai e' tardi.
      */
     assert.match(
         pagina,
@@ -94,34 +94,26 @@ test("avvio: la porta verso gstatic si apre subito", () => {
     );
 });
 
-test("avvio: i tre moduli di Firebase si chiedono subito, non per ultimi", () => {
+test("avvio: i tre pezzi di Firebase partono con la pagina, e sono proprio quelli che il gioco chiede", () => {
     /*
-     * Misurato il 27.11.2026, telefono su 4G, prima visita: i nostri
-     * moduli finivano a 3,8 s, poi partivano i tre di gstatic uno dopo
-     * l'altro fino a 5,0 s, e la scacchiera aspettava loro. Dichiararli
-     * qui li fa partire insieme agli altri.
+     * Dal 10.12.2026 il gioco non li aspetta piu' (tests/senza-google.test.mjs):
+     * li chiede caricaFirebase() a gioco avviato. Dichiararli nella pagina li
+     * fa partire prima. Misurato quel giorno su un telefono lento simulato,
+     * alla prima visita: cosi' l'online e' pronto 0,6 secondi prima, e il gioco
+     * contro il computer 0,6 secondi dopo.
      *
-     * crossorigin non e' un dettaglio: senza, il browser scarica due
-     * volte e il guadagno sparisce.
-     */
-    const attesi = [
-        'https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js',
-        'https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js',
-        'https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js'
-    ];
-    for (const url of attesi) {
-        assert.ok(dichiaratiFuori.includes(url), 'non dichiarato nella testa: ' + url);
-        const riga = pagina.slice(pagina.indexOf(url));
-        assert.match(riga.slice(0, 200), /crossorigin/, 'manca crossorigin su ' + url);
-    }
-
-    /*
-     * La versione dichiarata qui deve essere la stessa che firestore.js
-     * importa davvero, altrimenti si scarica roba inutile e la vera
-     * resta in fondo alla catena.
+     * crossorigin non e' un dettaglio: senza, il browser scarica due volte.
      */
     const firestore = leggi('src/online/firestore.js');
-    for (const url of attesi) {
-        assert.ok(firestore.includes(url), 'firestore.js non importa piu ' + url);
+    const base = (firestore.match(/^const FIREBASE = '([^']+)';$/m) || [])[1];
+    assert.match(String(base), /^https:\/\/www\.gstatic\.com\/firebasejs\/\d+\.\d+\.\d+\/$/);
+
+    const chiesti = [...firestore.matchAll(/import\(FIREBASE \+ '([^']+)'\)/g)].map((m) => base + m[1]);
+    assert.deepEqual(chiesti.map((u) => u.split('/').pop()), ['firebase-app.js', 'firebase-auth.js', 'firebase-firestore.js']);
+    assert.deepEqual(dichiaratiFuori, chiesti, 'la pagina ne fa partire altri, o di un\'altra versione: roba scaricata per niente');
+
+    for (const url of chiesti) {
+        const riga = pagina.slice(pagina.indexOf(url)).split('\n')[0];
+        assert.match(riga, /\scrossorigin\b/, 'manca crossorigin su ' + url);
     }
 });

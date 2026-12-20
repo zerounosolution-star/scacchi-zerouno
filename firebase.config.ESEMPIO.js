@@ -13,8 +13,8 @@
  * cosi' la chiave non finisce nello storico del repository pubblico.
  *
  * Senza quel file il gioco funziona lo stesso: partite contro l'AI e in
- * due sullo stesso dispositivo. Si spegne solo la sala mondiale online,
- * e l'intestazione lo dichiara con la scritta «Modalita Locale».
+ * due sullo stesso dispositivo. Si spegne solo il gioco online, e sotto
+ * «Online con il mondo» si legge «Serve la connessione a internet».
  *
  * Nota: la chiave del browser di Firebase non e' un segreto vero. Serve a
  * dire quale progetto sei, non apre i dati. Chi protegge i dati sono le

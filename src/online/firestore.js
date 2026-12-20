@@ -16,9 +16,6 @@
  * fuori da git) questo modulo non si connette e il gioco resta locale.
  */
 
-import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-import { doc, getDoc, setDoc, updateDoc, deleteDoc, onSnapshot, collection, getFirestore, query, orderBy, limit } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 import { ZeroUnoChessEngine } from '../engine/chess-engine.js';
 import { APP_ID, loadFirebaseConfig, LOBBY_MAX_ROOMS } from '../config/app.config.js';
 import { chess, state } from '../core/state.js';
@@ -29,6 +26,7 @@ import { updatePlayerCardsUI, startMatchTimers, applyClockIncrement } from '../u
 import { checkAndHandleGameOver, concludiPartita } from '../ui/gameover.js';
 import { mostraInvito, mostraRicerca, nascondiAttesa } from '../ui/attesa.js';
 import { chiudiSostegno } from '../ui/sostegno.js';
+import { exitReview } from '../ui/review.js';
 import { vaiAllaPartita } from '../ui/schermi.js';
 import { visibleLobbyRooms, displayName, isValidRoomCode, pickRoomToJoin, MATCH_HEARTBEAT_MS } from './lobby.js';
 import { nomeAutomatico, NOME_NASCOSTO } from './nomi.js';
@@ -42,16 +40,65 @@ import { vincitoreDaTitolo } from '../game/esito.js';
  * displayName(). Un test in tests/online.test.mjs lo controlla.
  */
 
+/*
+ * FIREBASE ARRIVA DOPO, E NESSUNO LO ASPETTA (10.12.2026)
+ *
+ * Fino alla v40 i suoi tre pezzi erano import in cima a questo file. Un
+ * import fisso ferma tutta la catena: col server di Google muto, o chiuso
+ * da un filtro, il gioco non partiva nemmeno contro il computer. Adesso li
+ * chiede caricaFirebase(), a gioco gia' avviato.
+ *
+ * Finche' non arrivano, onlinePronto() e' falso: nessuna funzione di questo
+ * modulo usa i nomi qui sotto prima di averlo controllato.
+ */
+const FIREBASE = 'https://www.gstatic.com/firebasejs/11.6.1/';
+
+let initializeApp, getAuth, signInAnonymously, onAuthStateChanged;
+let doc, getDoc, setDoc, updateDoc, deleteDoc, onSnapshot, collection, getFirestore, query, orderBy, limit;
+
+async function caricaFirebase() {
+    const [app, auth, firestore] = await Promise.all([
+        import(FIREBASE + 'firebase-app.js'),
+        import(FIREBASE + 'firebase-auth.js'),
+        import(FIREBASE + 'firebase-firestore.js')
+    ]);
+    ({ initializeApp } = app);
+    ({ getAuth, signInAnonymously, onAuthStateChanged } = auth);
+    ({ doc, getDoc, setDoc, updateDoc, deleteDoc, onSnapshot, collection, getFirestore, query, orderBy, limit } = firestore);
+}
+
 /** Titoli di fine partita scritti dall'avversario: testo corto, non un romanzo. */
 function shortText(value, fallback) {
     if (typeof value !== 'string' || !value.trim()) return fallback;
     return value.trim().slice(0, 80);
 }
 
+/**
+ * Una partita con una persona parte da una scacchiera pulita: via la mossa che
+ * si stava rivedendo, il pezzo gia' scelto e l'ultima mossa. Un invito puo'
+ * arrivare mentre si gioca contro il computer (10.12.2026).
+ */
+function scacchieraPulita() {
+    exitReview();
+    chess.reset();
+    state.selectedSquare = null;
+    state.legalMovesForSelected = [];
+    state.lastMoveSquares = { from: null, to: null };
+}
+
 /** Il percorso di una stanza nel database. */
 function stanzaRef(code) {
     return doc(state.db, 'artifacts', APP_ID, 'public', 'data', 'chess_matches', code);
 }
+
+const TESTI_RETE = {
+    online: 'Con una persona collegata adesso',
+    locale: 'Serve la connessione a internet',
+    errore: 'Adesso non raggiungibile: riprova tra poco'
+};
+
+/** Cosa dice il menu adesso; null finche' non si sa. */
+let rete = null;
 
 /**
  * Lo stato della rete, scritto dentro la scelta «Online con il mondo»:
@@ -60,18 +107,20 @@ function stanzaRef(code) {
  * @param {'online'|'locale'|'errore'} mode
  */
 function setNetworkStatus(mode) {
+    rete = mode;
     const netDot = document.getElementById('networkDot');
     const netText = document.getElementById('networkText');
     if (!netDot || !netText) return;
 
-    const testi = {
-        online: 'Con una persona collegata adesso',
-        locale: 'Serve la connessione a internet',
-        errore: 'Adesso non raggiungibile: riprova tra poco'
-    };
     netDot.dataset.mode = mode;
-    netText.textContent = testi[mode] || testi.locale;
+    netText.textContent = TESTI_RETE[mode] || TESTI_RETE.locale;
 }
+
+/**
+ * Dopo quanto silenzio il menu dice che l'online non c'e'. Di solito bastano
+ * uno o due secondi; se Firebase arriva dopo, la scritta torna quella giusta.
+ */
+const SILENZIO_MASSIMO_MS = 10 * 1000;
 
 /** Vero quando si puo' giocare online. */
 export function onlinePronto() {
@@ -79,20 +128,59 @@ export function onlinePronto() {
 }
 
 /**
- * Avvia Firebase, se il progetto e' configurato.
+ * L'online non c'e': si dice perche', e si riprova.
+ *
+ * Senza la seconda parte «riprova tra poco» era una bugia: un collegamento
+ * fallito all'apertura restava fallito fino alla ricarica della pagina, e ogni
+ * tocco dava solo l'avviso (revisione del 10.12.2026). Adesso, se Firebase nel
+ * frattempo e' tornato, si accende, e al tocco dopo si gioca. Provato in
+ * Chrome: un browser che si ricorda il primo fallimento (Firefox prima della
+ * 155) ha ancora bisogno della ricarica.
+ *
+ * @param {string} senzaRete   l'avviso quando manca internet
+ * @param {string} senzaGoogle l'avviso quando internet c'e' e l'online no
+ */
+function nonPronto(senzaRete, senzaGoogle) {
+    showToast(rete === 'locale' ? senzaRete : senzaGoogle);
+    initFirebase();
+    return false;
+}
+
+/** Vero mentre si prova: piu' tocchi insieme non fanno partire piu' prove. */
+let inAvvio = false;
+
+/** Chi chiude la pagina mentre aspetta toglie la sua stanza dalla sala. */
+function quandoSiChiude() {
+    if (state.currentMatchId && !state.matchEnded) cleanupActiveOnlineMatch();
+}
+
+/**
+ * Avvia Firebase, se il progetto e' configurato. Si puo' richiamare: se la
+ * prima volta e' andata male ci riprova.
  *
  * Senza configurazione il gioco resta giocabile in locale e lo dice nella
  * scelta «Online con il mondo» invece di fingere una sala che non esiste.
  */
 export async function initFirebase() {
-    const firebaseConfig = await loadFirebaseConfig();
+    if (inAvvio) return;
+    inAvvio = true;
 
-    if (!firebaseConfig) {
-        setNetworkStatus('locale');
-        return;
-    }
+    /*
+     * Un server che tace non da' errore: senza questo il menu prometterebbe
+     * l'online per minuti. Parte per prima, perche' anche la configurazione
+     * passa dalla rete.
+     */
+    const silenzio = setTimeout(() => setNetworkStatus('errore'), SILENZIO_MASSIMO_MS);
 
     try {
+        const firebaseConfig = await loadFirebaseConfig();
+        if (!firebaseConfig) {
+            setNetworkStatus('locale');
+            return;
+        }
+
+        await caricaFirebase();
+
         const app = initializeApp(firebaseConfig);
         state.auth = getAuth(app);
         state.db = getFirestore(app);
@@ -111,12 +199,13 @@ export async function initFirebase() {
     } catch (err) {
         console.error('Errore inizializzazione Firebase:', err);
         setNetworkStatus('errore');
+    } finally {
+        clearTimeout(silenzio);
+        inAvvio = false;
     }
 
-    /* Chi chiude la pagina mentre aspetta toglie la sua stanza dalla sala */
-    window.addEventListener('pagehide', () => {
-        if (state.currentMatchId && !state.matchEnded) cleanupActiveOnlineMatch();
-    });
+    // Sempre la stessa funzione: riprovando, il browser non la aggiunge due volte
+    window.addEventListener('pagehide', quandoSiChiude);
 }
 
 /*
@@ -290,8 +379,10 @@ async function apriStanzaPubblica() {
  */
 export async function findOrCreateWorldMatch() {
     if (!onlinePronto()) {
-        showToast('Per giocare online serve la connessione a internet. Intanto puoi giocare contro il computer.');
-        return false;
+        return nonPronto(
+            'Per giocare online serve la connessione a internet. Intanto puoi giocare contro il computer.',
+            'Adesso non riesco a cercare un avversario. Riprova tra poco.'
+        );
     }
 
     await cleanupActiveOnlineMatch();
@@ -362,8 +453,7 @@ async function apriStanza(isPrivate) {
         return null;
     }
 
-    chess.reset();
-    state.lastMoveSquares = { from: null, to: null };
+    scacchieraPulita();
     state.currentMatchId = roomCode;
     state.gameMode = 'online';
     state.spectator = false;
@@ -382,8 +472,7 @@ async function apriStanza(isPrivate) {
 /** «Invita con un link»: una stanza privata e il riquadro dell'invito. */
 export async function createOnlineRoom(isPrivate = true) {
     if (!onlinePronto()) {
-        showToast('Per invitare un amico serve la connessione a internet.');
-        return false;
+        return nonPronto('Per invitare un amico serve la connessione a internet.', 'Adesso non riesco ad aprire la stanza. Riprova tra poco.');
     }
 
     await cleanupActiveOnlineMatch();
@@ -409,8 +498,7 @@ export async function createOnlineRoom(isPrivate = true) {
  */
 export async function joinOnlineMatchById(roomCodeInput, { soloSeLibera = false, dalMondo = false } = {}) {
     if (!onlinePronto()) {
-        showToast('Per entrare in una partita online serve la connessione a internet.');
-        return false;
+        return nonPronto('Per entrare in una partita online serve la connessione a internet.', TESTI_RETE.errore);
     }
 
     const code = String(roomCodeInput || '').trim().toUpperCase();
@@ -470,8 +558,7 @@ export async function joinOnlineMatchById(roomCodeInput, { soloSeLibera = false,
          * Chi entra parte da uno stato PULITO. Senza questo reset si
          * ereditavano matchEnded e orologi della partita precedente.
          */
-        chess.reset();
-        state.lastMoveSquares = { from: null, to: null };
+        scacchieraPulita();
         state.matchEnded = false;
         state.allenatoreAttende = false; // una pausa dell'allenatore non passa in una partita online
         startMatchTimers();

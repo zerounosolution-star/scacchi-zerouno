@@ -46,12 +46,15 @@
     <link rel="icon" href="assets/icons/favicon.svg" type="image/svg+xml">
     <link rel="apple-touch-icon" href="assets/icons/icon-192.png">
 
-    <!-- Caratteri: Cormorant Garamond (titoli), Inter (interfaccia), JetBrains Mono (notazione e orologi) -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <!-- Firebase arriva da gstatic: si apre la porta subito, non quando serve -->
+    <!--
+        I caratteri stanno in casa (10.12.2026): le dichiarazioni sono in cima a
+        src/css/styles.css. Niente preload: misurato su un telefono lento simulato,
+        toglie la strada al foglio di stile e la pagina compare 0,4 secondi dopo.
+        Regola: per aprirsi il gioco non aspetta nessun altro sito.
+        La tiene ferma tests/senza-google.test.mjs.
+    -->
+    <!-- Firebase, per il gioco online, arriva da gstatic: si apre la porta, e nessuno la aspetta -->
     <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,400&family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 
     <!-- Tone.js: feedback sonoro. Copia tenuta in casa, identica all'originale (vedi assets/vendor) -->
     <script src="assets/vendor/tone-14.8.49.js" defer></script>
@@ -837,8 +840,13 @@
         insieme. L'elenco deve restare uguale a quello della dispensa in
         sw.js: lo controlla tests/avvio.test.mjs.
 
-        I tre moduli di Firebase arrivano da gstatic e stanno in FONDO alla
-        catena (li importa firestore.js): dichiarati qui partono subito.
+        I tre pezzi di Firebase arrivano da gstatic. Il gioco non li aspetta:
+        li chiede caricaFirebase() in src/online/firestore.js, a gioco avviato.
+        Dichiarati qui partono subito, e chi apre un invito trova l'online
+        pronto 0,6 secondi prima. Il prezzo: il gioco contro il computer parte
+        0,6 secondi dopo (prima visita, telefono lento simulato). Un modulepreload
+        non ferma mai la pagina, nemmeno se il server tace: lo dice lo standard
+        HTML, e l'abbiamo provato.
         crossorigin serve: sono moduli di un'altra origine.
     -->
     <link rel="modulepreload" href="src/main.js">

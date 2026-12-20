@@ -25,8 +25,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
-import { register } from 'node:module';
+import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -37,34 +36,6 @@ const leggi = (percorso) => readFileSync(join(radice, percorso), 'utf8');
 // Senza i commenti: una regola chiusa in un commento non vale, e la prova
 // non deve contarla (revisione del codice, 9.12.2026)
 const stile = leggi('src/css/styles.css').replace(/\/\*[\s\S]*?\*\//g, '');
-
-/*
- * La fila dei pezzi presi la scrive ui/panels.js, che per la strada carica
- * anche il gioco online, e quello prende Firebase dalla rete (https://).
- * Le prove girano senza rete: al posto di Firebase entra un modulo vuoto
- * con gli stessi nomi, letti dai file veri. Vale solo per questo file.
- */
-const nomiDiFirebase = new Set();
-for (const nomeFile of readdirSync(join(radice, 'src/online'))) {
-    if (!nomeFile.endsWith('.js')) continue;
-    const testo = leggi(`src/online/${nomeFile}`);
-    for (const [, nomi] of testo.matchAll(/import\s*\{([^}]*)\}\s*from\s*["']https:/g)) {
-        for (const nome of nomi.split(',')) {
-            const esportato = nome.trim().split(/\s+as\s+/)[0];
-            if (esportato) nomiDiFirebase.add(esportato);
-        }
-    }
-}
-const moduloVuoto = [...nomiDiFirebase].map((nome) => `export function ${nome}() {}`).join('\n');
-register('data:text/javascript,' + encodeURIComponent(`
-export async function resolve(specifier, context, next) {
-    if (specifier.startsWith('https:')) return { url: specifier, shortCircuit: true };
-    return next(specifier, context);
-}
-export async function load(url, context, next) {
-    if (url.startsWith('https:')) return { format: 'module', source: ${JSON.stringify(moduloVuoto)}, shortCircuit: true };
-    return next(url, context);
-}`));
 
 /* ------------------------------------------------------------------ */
 /* Contrasto WCAG 2.x                                                   */

@@ -10,21 +10,22 @@
  *   corrente, tutti della stessa generazione. La versione nuova arriva
  *   quando il service worker nuovo si installa, e una fascia propone
  *   la ricarica.
- * - tutto il resto (caratteri, anteprime dei video): rete, con copia
- *   in dispensa per l'uso senza rete.
+ * - tutto il resto (il programma di Firebase, l'alfabeto esteso dei
+ *   caratteri, le anteprime dei video): rete, con copia in dispensa per
+ *   l'uso senza rete.
  * - partite online, statistiche e configurazione con la chiave: sempre
  *   dalla rete, mai dalla dispensa.
  *
- * Tone.js e' un file del progetto come gli altri e sta nella lista qui
- * sotto. Tailwind non c'e' piu' dal 1.12.2026: il foglio di stile e'
- * scritto a mano.
+ * Tone.js e, dal 10.12.2026, i caratteri sono file del progetto come gli
+ * altri e stanno nella lista qui sotto. Tailwind non c'e' piu' dal
+ * 1.12.2026: il foglio di stile e' scritto a mano.
  *
  * ATTENZIONE: dopo aver modificato i file del progetto, alzare
  * CACHE_VERSION, altrimenti i visitatori abituali continuano a vedere
  * la versione vecchia fino alla scadenza della cache del browser.
  */
 
-const CACHE_VERSION = 'v40';
+const CACHE_VERSION = 'v41';
 const CACHE_NAME = `scacchi-zerouno-${CACHE_VERSION}`;
 
 /** File indispensabili per giocare senza rete. */
@@ -36,6 +37,9 @@ const APP_SHELL = [
     './assets/icons/icon-192.png',
     './assets/icons/icon-512.png',
     './assets/vendor/tone-14.8.49.js',
+    './assets/caratteri/inter-latin.woff2',
+    './assets/caratteri/cormorant-garamond-latin.woff2',
+    './assets/caratteri/jetbrains-mono-latin.woff2',
     './src/main.js',
     './src/config/app.config.js',
     './src/css/styles.css',
@@ -83,11 +87,37 @@ const APP_SHELL = [
     './src/online/sync.js'
 ];
 
+/** Icone, suoni e caratteri: se uno manca, il gioco si apre lo stesso. */
+const SI_GIOCA_SENZA = /^\.\/(assets\/|manifest)/;
+
 self.addEventListener('install', (event) => {
     event.waitUntil((async () => {
         const cache = await caches.open(CACHE_NAME);
-        // addAll fallisce in blocco se un file manca: meglio uno per uno
-        await Promise.all(APP_SHELL.map((url) => cache.add(url).catch(() => null)));
+        /*
+         * CIO' CHE SERVE PER GIOCARE, TUTTO O NIENTE. Un file perso per strada
+         * si richiede una volta. Se non arriva nemmeno allora, e' la rete che e'
+         * caduta: l'installazione fallisce, resta la versione di prima, intera,
+         * e il browser ci riprova alla visita dopo. Fino alla v40 i file persi
+         * si ignoravano e la dispensa vecchia si buttava lo stesso: chi giocava
+         * senza rete restava senza gioco (provato il 10.12.2026). Senza un'icona,
+         * un suono o un carattere invece si gioca: quelli non fermano niente.
+         *
+         * E CON 'no-cache': si chiede sempre al sito se la copia del browser e'
+         * ancora buona. GitHub Pages dice di tenerla dieci minuti, e chi aveva
+         * appena aperto il gioco riempiva la dispensa NUOVA con i file VECCHI.
+         * Alla prima visita il sito risponde «uguale» e si riscarica solo la
+         * pagina (14 KB). A ogni pubblicazione invece GitHub Pages cambia
+         * l'impronta di tutti i file, e la dispensa nuova si riscarica intera:
+         * circa 400 KB.
+         */
+        await Promise.all(APP_SHELL.map(async (url) => {
+            const chiedi = () => cache.add(new Request(url, { cache: 'no-cache' }));
+            try {
+                await chiedi().catch(chiedi);
+            } catch (err) {
+                if (!SI_GIOCA_SENZA.test(url)) throw err;
+            }
+        }));
         await self.skipWaiting();
     })());
 });
@@ -124,8 +154,8 @@ self.addEventListener('fetch', (event) => {
      * La configurazione Firebase (con la chiave) non entra in dispensa:
      * passa sempre dalla rete. Se la chiave viene cambiata, chi torna sul
      * sito deve ricevere quella nuova subito, non restare con la vecchia
-     * fino alla versione successiva. Senza rete il file non arriva e il
-     * gioco parte in Modalita Locale, che e' la verita'.
+     * fino alla versione successiva. Senza rete il file non arriva, e il
+     * menu dice che per l'online serve la connessione: e' la verita'.
      */
     if (url.origin === self.location.origin && url.pathname.endsWith('/firebase.config.js')) {
         return;

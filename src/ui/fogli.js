@@ -73,6 +73,11 @@ export function chiudiFoglio(id, motivo = 'scelta') {
     if (voce.alChiudere) voce.alChiudere(motivo);
 }
 
+/** Chiude tutti i fogli aperti, dall'ultimo al primo. */
+export function chiudiFogli() {
+    for (const { id } of [...pila].reverse()) chiudiFoglio(id, 'codice');
+}
+
 /** Collega Esc, il tocco fuori e i tasti [data-chiudi] di tutti i fogli della pagina. */
 export function setupFogli() {
     document.querySelectorAll('.zu-velo').forEach((velo) => {
