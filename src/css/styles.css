@@ -2261,18 +2261,23 @@ body[data-allenatore="1"] .zu-allenatore { display: block; }
 }
 
 @media (min-width: 900px) {
-    [data-tre="1"] #tre { position: fixed; inset: var(--testata) 0 0 0; height: calc(100% - var(--testata)); }
+    /* La scena scorre con la pagina. Era ferma sullo schermo, e scorrendo il piede ci saliva
+       sopra e copriva la scacchiera (titolare, 22.12.2026: «si muove la barra del footer»). Il punto in meno e' il filo sotto la testata */
+    [data-tre="1"] #tre { inset: 0; height: 100%; }
     [data-tre="1"] .zu-tavolo { position: static; background: none; }
-    [data-tre="1"] .zu-app { max-width: none; padding: 20px 28px; min-height: calc(100dvh - var(--testata)); }
+    [data-tre="1"] .zu-app { position: relative; max-width: none; padding: 20px 28px; min-height: calc(100dvh - var(--testata) - 1px); background: #0A0705; }
     [data-tre="1"] .zu-tavolo,
     [data-tre="1"] body[data-vista="menu"] .zu-tavolo {
         display: flex;
         flex-direction: column;
         justify-self: stretch;
         max-width: none;
-        height: calc(100dvh - var(--testata) - 40px);
+        height: calc(100dvh - var(--testata) - 41px);
     }
     [data-tre="1"] .chess-board-container { flex: 1; min-height: 0; aspect-ratio: auto; }
     [data-tre="1"] .zu-menu, [data-tre="1"] .zu-partita { z-index: 2; top: calc(var(--testata) + 20px); background: rgba(24, 22, 19, 0.92); }
     [data-tre="1"] .zu-piede { position: relative; z-index: 2; background: var(--bg); }
+    /* Mentre si gioca la pagina sta ferma: niente piede (nel menu c'e'), e se il pannello e' lungo scorre lui */
+    [data-tre="1"] body[data-vista="partita"] .zu-piede { display: none; }
+    [data-tre="1"] .zu-partita { max-height: calc(100dvh - var(--testata) - 41px); overflow-y: auto; overscroll-behavior: contain; }
 }

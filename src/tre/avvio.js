@@ -151,7 +151,8 @@ function misura() {
     const r = tela.getBoundingClientRect(), menu = document.getElementById('vistaMenu').getBoundingClientRect();
     const largo = window.matchMedia('(min-width: 900px)').matches;
     let s;
-    if (nelMenu()) s = largo ? { left: r.left, right: menu.left, top: r.top, bottom: r.bottom } : { left: r.left, right: r.right, top: r.top, bottom: Math.max(r.top + 80, Math.min(r.bottom, menu.top)) };
+    // In una finestra bassa il menu e' piu' lungo dello schermo, e la tela con lui: la scacchiera sta nella parte che si vede
+    if (nelMenu()) s = largo ? { left: r.left, right: menu.left, top: r.top, bottom: Math.min(r.bottom, r.top + window.innerHeight - document.querySelector('.zu-testata').offsetHeight) } : { left: r.left, right: r.right, top: r.top, bottom: Math.max(r.top + 80, Math.min(r.bottom, menu.top)) };
     else {
         // I nomi stanno agli angoli e la scacchiera in prospettiva si stringe in alto: puo' salire fra loro
         const w = document.getElementById('boardWrapper').getBoundingClientRect(), m = largo ? 6 : 2;

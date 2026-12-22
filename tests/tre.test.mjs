@@ -307,3 +307,14 @@ test('3D: dove un pezzo si vede si prende, anche sotto la riga del nome e con la
     assert.ok(!scena.includes('riquadroTela'), 'la misura vecchia sbaglia casa appena si scorre');
     assert.match(stile, /\[data-vista="partita"\] \.zu-app \{ cursor: var\(--tre-cursore/);
 });
+
+test('3D: sul computer il piede non sale sulla scacchiera', () => {
+    const stile = testo('src/css/styles.css'), largo = stile.slice(stile.lastIndexOf('@media (min-width: 900px)'));
+    assert.ok(!/\[data-tre="1"\] #tre \{[^}]*position: fixed/.test(stile), 'una scena ferma sullo schermo si fa coprire da quello che scorre');
+    assert.match(largo, /\[data-tre="1"\] #tre \{ inset: 0; height: 100%; \}/);
+    assert.match(largo, /\.zu-app \{ position: relative;/, 'la scena sta dentro la pagina, e scorre con lei');
+    assert.match(largo, /body\[data-vista="partita"\] \.zu-piede \{ display: none; \}/, 'in partita la pagina sta ferma');
+    assert.match(largo, /\.zu-partita \{ max-height: [^}]*overflow-y: auto;/, 'un pannello lungo scorre da solo');
+    // I disegni dei pezzi hanno un autore: la riga resta, nel menu
+    assert.ok(!/body\[data-vista="menu"\] \.zu-piede \{ display: none/.test(largo));
+});

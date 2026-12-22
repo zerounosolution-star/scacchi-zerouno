@@ -570,6 +570,11 @@ pulsanti e pannelli; il cursore segue la stessa regola. Dove sta la tela si chie
 (`mira` in `tre/scena.js`): sul telefono scorre con la pagina, e con la misura presa una volta
 sola ogni tocco cadeva su un'altra casa. Con la scacchiera piatta non cambia niente.
 
+**Sul computer il piede non sale sulla scacchiera (v47).** La scena sta dentro `.zu-app` e
+scorre con la pagina: ferma sullo schermo, il piede le passava sopra. In partita il piede non
+c'e' e la pagina sta ferma; un pannello piu' lungo della finestra scorre da solo. I nomi di chi
+ha disegnato i pezzi restano nel piede del menu: la licenza li vuole.
+
 **Un tocco non resta mai muto (v44).** Un pezzo senza mosse dice perche'
 (`spiegaPercheFermo` in `ui/input.js`), e quando l'allenatore aspetta una scelta il
 titolo dice quale: «Tocca a te» faceva toccare pezzi che stanno fermi.
