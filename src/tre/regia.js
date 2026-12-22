@@ -110,6 +110,26 @@ export function creaRegia({ camera, calmo }) {
     }
     let finale = null;
 
+    /**
+     * Il lato da cui il re che cade non sta dietro a un altro pezzo. Si parte da quello piu'
+     * bello (poco di lato, bassa) e ci si allontana solo se qualcuno copre.
+     */
+    function latoLibero(x, z, da, verso, vicini) {
+        let meglio = null;
+        for (const alza of [21, 28, 36]) for (let giro = -1.9; giro <= 1.9; giro += 0.12) {
+            const az = da + verso * (giro + 0.06), s = Math.sin(az), c = Math.cos(az), sale = Math.tan(alza * GRADI);
+            let costo = Math.abs(giro - 0.42) * 0.30 + (alza - 21) * 0.022;
+            for (const v of vicini) {
+                const dx = v.x - x, dz = v.z - z, davanti = dx * s + dz * c, fianco = Math.abs(dx * c - dz * s);
+                if (davanti < 0.2 || davanti > 7) continue;
+                const copre = Math.min(1, Math.max(0, v.raggio + 0.85 - fianco) / 0.85), spunta = Math.min(1, Math.max(0, v.alto - 0.25 - davanti * sale) / 0.8);
+                costo += copre * spunta * 1.6;
+            }
+            if (!meglio || costo < meglio.costo) meglio = { giro, alza, costo };
+        }
+        return meglio;
+    }
+
     const asse = new THREE.Vector3();
     return {
         get modo() { return modo; },
@@ -119,18 +139,24 @@ export function creaRegia({ camera, calmo }) {
         lato(v) { if (v === lato) return; lato = v; quadro = null; mano.az = 0; mano.el = 0; tempoMolla = 0.62; },
         menu() { if (modo === 'menu') return; modo = 'menu'; ripresa = 0; oraRipresa = 0; apre = false; finale = null; spinta = null; mano.az = mano.el = 0; mano.zoom = 1; tempoMolla = 1.1; },
         partita() { if (modo === 'partita') return; const dalMenu = modo === 'menu'; modo = 'partita'; finale = null; quadro = null; tempoMolla = dalMenu ? 0.85 : 0.6; },
-        /** Il finale: la camera scende sul re caduto e gli gira intorno. */
-        fine(x, z, tempo, ampia) {
+        /**
+         * Il finale: la camera scende sul re caduto e gli gira intorno, dal lato da cui si vede.
+         * @param {{x: number, z: number, raggio: number, alto: number}[]} [vicini]  chi e' ancora in piedi
+         * @returns {number} da che parte guardera' la camera
+         */
+        fine(x, z, tempo, ampia, vicini = []) {
             modo = 'fine'; tempoMolla = 1.0; spinta = null;
             const da = m.az.v, verso = Math.abs(x) < 0.6 ? 1 : -Math.sign(x) * (Math.cos(da) > 0 ? 1 : -1);
-            if (calmo()) { finale = null; modo = 'partita'; return; }
+            if (calmo()) { finale = null; modo = 'partita'; return da; }
+            const scelta = ampia ? { giro: 0.42, alza: 21 } : latoLibero(x, z, da, verso, vicini);
             finale = (t) => {
                 const u = t - tempo;
                 return {
-                    az: da + verso * (0.42 + Math.min(u, 60) * 0.028), el: (ampia ? 40 : 21) * GRADI, dist: ampia ? quadro.dist * 0.92 : (stretto ? 11 : 8.4) - Math.min(u, 6) * 0.12,
+                    az: da + verso * (scelta.giro + Math.min(u, 60) * 0.028), el: (ampia ? 40 : scelta.alza) * GRADI, dist: ampia ? quadro.dist * 0.92 : (stretto ? 11 : 8.4) - Math.min(u, 6) * 0.12,
                     tx: ampia ? 0 : x * 0.94, ty: ampia ? 0.2 : 0.42, tz: ampia ? 0 : z * 0.94, fov: 28, fuoco: 0, apertura: ampia ? 0.6 : 3.4
                 };
             };
+            return da + verso * (scelta.giro + 0.06);
         },
         /** La camera va un poco verso una casa e poi torna. */
         spingi(x, z, quanto, tempo, dura) { if (modo !== 'partita') return; spinta = { x: x / 4.5, z: z / 4.5, quanto, fino: tempo + dura }; tempoMolla = Math.max(tempoMolla, 0.34); },

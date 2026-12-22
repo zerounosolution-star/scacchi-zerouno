@@ -284,27 +284,28 @@ export async function creaScena({ tela, suoniAccesi, calmo, livello: voluto, cam
             suono.suona('finale', { esito });
             if (!re) { luci.buio(0.35); luci.spegni(); regia.fine(0, 0, tempo, true); return; }
             luci.buio(1); luci.accendi(re.mesh.position.x, re.mesh.position.z, 1.5, 0xffc27a);
-            regia.fine(re.mesh.position.x, re.mesh.position.z, tempo, false);
-            fra(0.75, () => { if (finita) abbatti(re); });
+            const inPiedi = pezzi.filter((q) => q !== re && q.casa).map((q) => ({ x: q.mesh.position.x, z: q.mesh.position.z, raggio: q.raggio, alto: altezza(q) }));
+            const daDove = regia.fine(re.mesh.position.x, re.mesh.position.z, tempo, false, inPiedi);
+            fra(0.75, () => { if (finita) abbatti(re, daDove); });
         });
         sveglia();
         return calmo() ? 1300 : re ? 4300 : 2200;
     }
 
-    /** Il re cade dalla parte dove c'e' piu' posto. */
-    function abbatti(p) {
+    const altezza = (p) => { const g = p.mesh.geometry; if (!g.boundingBox) g.computeBoundingBox(); return g.boundingBox.max.y * p.mesh.scale.y; };
+
+    /** Il re cade dalla parte dove c'e' piu' posto, di fianco a chi guarda. */
+    function abbatti(p, versoCamera) {
         const c = centro(p.casa);
-        const versoCamera = Math.atan2(camera.position.x - c.x, camera.position.z - c.z);
         let migliore = null;
         for (let i = 0; i < 16; i++) {
             const a = i * Math.PI / 8;
-            let costo = Math.abs(Math.cos(a - versoCamera)) * 0.35 + (Math.cos(a - versoCamera) < 0 ? 0.15 : 0);
-            for (const q of pezzi) { if (q === p || !q.casa) continue; const dx = q.mesh.position.x - c.x, dz = q.mesh.position.z - c.z, lungo = dx * Math.sin(a) + dz * Math.cos(a), largo = Math.abs(dx * Math.cos(a) - dz * Math.sin(a)); if (lungo > 0 && lungo < 2.0 && largo < q.raggio + 0.24) costo += 3 - lungo; }
-            if (!migliore || costo < migliore.costo) migliore = { a, costo };
+            let costo = Math.abs(Math.cos(a - versoCamera)) * 0.35 + (Math.cos(a - versoCamera) < 0 ? 0.15 : 0), appoggio = 84.5 * Math.PI / 180;
+            for (const q of pezzi) { if (q === p || !q.casa) continue; const dx = q.mesh.position.x - c.x, dz = q.mesh.position.z - c.z, lungo = dx * Math.sin(a) + dz * Math.cos(a), largo = Math.abs(dx * Math.cos(a) - dz * Math.sin(a)); if (lungo > 0 && lungo < 2.0 && largo < q.raggio + 0.24) { costo += 3 - lungo; appoggio = Math.min(appoggio, Math.atan(Math.max(0.2, lungo - p.raggio - 0.30) / altezza(q))); } }
+            if (!migliore || costo < migliore.costo) migliore = { a, costo, appoggio };
         }
-        const { a, costo } = migliore, asse = new THREE.Vector3(Math.cos(a), 0, -Math.sin(a)), r = p.raggio * 0.98, giro = p.giro, da = p.mesh.position.clone();
-        // Sdraiato appoggia la base e la croce: poco meno di un angolo retto. Se c'e' folla si ferma addosso agli altri
-        const angolo = (costo > 2 ? 58 : 84.5) * Math.PI / 180;
+        const { a, appoggio: angolo } = migliore, asse = new THREE.Vector3(Math.cos(a), 0, -Math.sin(a)), r = p.raggio * 0.98, giro = p.giro, da = p.mesh.position.clone();
+        // Sdraiato appoggia la base e la croce: poco meno di un angolo retto. Se c'e' folla si ferma contro il vicino
         let suonata = false; p.inPiedi = false;
         p.anima = {
             t: 0, dura: 1.9,
