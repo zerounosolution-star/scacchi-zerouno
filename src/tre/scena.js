@@ -129,7 +129,7 @@ export async function creaScena({ tela, suoniAccesi, calmo, livello: voluto, cam
         const n = pezzi.filter((q) => q !== p && q.casa === null && q.colore === p.colore && q.lato !== undefined).map((q) => q.lato);
         let i = 0; while (n.includes(i)) i++;
         p.casa = null; p.lato = i; p.suMeta = 0; p.accesoMeta = 0;
-        const d = postoPreso(p.colore, i);
+        const d = postoPreso(p.colore, i, stretto);
         muovi(p, { x: d.x, y: tavolo.suolo, z: d.z }, {
             dura, ritardo, arco: 1.15, tuffo: 2.2, giro: p.giro + (p.colore === 'w' ? 1.4 : -1.4),
             eventi: [...(colpo ? [[0, colpo]] : []), [0.97, () => { if (suona) suono.suona('aLato', { tipo: p.tipo, pan: panDi(d.x, d.z) }); }]]
@@ -445,7 +445,7 @@ export async function creaScena({ tela, suoniAccesi, calmo, livello: voluto, cam
         }
     }
 
-    let largo = 0, altoTela = 0;
+    let largo = 0, altoTela = 0, stretto = false;
     function applicaMisura() {
         // Il conto e' in punti da disegnare, non in densita': sul telefono la tela e' piccola e puo' essere nitida
         const punti = [0.7, 1.25, 2.9][livello] * 1e6;
@@ -459,6 +459,11 @@ export async function creaScena({ tela, suoniAccesi, calmo, livello: voluto, cam
     function misura(r, s) {
         riquadroTela = r;
         if (r.width < 2 || r.height < 2) return;
+        if (stretto !== r.width < r.height) {
+            stretto = !stretto;
+            for (const p of pezzi) if (p.lato !== undefined && !p.anima) { const d = postoPreso(p.colore, p.lato, stretto); p.mesh.position.x = d.x; p.mesh.position.z = d.z; }
+            tavolo.contatti.aggiorna(pezzi); renderer.shadowMap.needsUpdate = true;
+        }
         if (Math.abs(r.width - largo) > 0.5 || Math.abs(r.height - altoTela) > 0.5) { largo = r.width; altoTela = r.height; applicaMisura(); }
         regia.misura({ x0: (s.left - r.left) / r.width * 2 - 1, x1: (s.right - r.left) / r.width * 2 - 1, y0: 1 - (s.bottom - r.top) / r.height * 2, y1: 1 - (s.top - r.top) / r.height * 2 }, r.width / r.height);
         sveglia();

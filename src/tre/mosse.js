@@ -99,12 +99,16 @@ export function assegna(pezzi, dopo, ultima = {}) {
     return { spostati, presi: liberi.map((p) => ({ id: p.id, da: p.casa })), tornati, nati };
 }
 
-/** I posti a lato per i pezzi presi: due file, a destra di chi li ha presi. */
-export function postoPreso(colore, n) {
+/**
+ * I posti a lato per i pezzi presi: due file, a destra di chi li ha presi.
+ * @param {boolean} [stretto]  sul telefono in piedi il bordo dello schermo li taglierebbe
+ *        a meta': si posano piu' in la'. L'elenco dei presi sta gia' accanto al nome.
+ */
+export function postoPreso(colore, n, stretto = false) {
     // I neri presi stanno dalla parte del Bianco (a destra, vicino a lui), e viceversa
     const verso = colore === 'b' ? 1 : -1;
     const fila = Math.floor(n / 8), i = n % 8;
-    return { x: verso * (5.12 + fila * 0.72), z: verso * (2.75 - i * 0.70) };
+    return { x: verso * (5.12 + (stretto ? 1.5 : 0) + fila * 0.72), z: verso * (2.75 - i * 0.70) };
 }
 
 /** Quanto vale un pezzo: decide quanto cinema merita la sua presa. */

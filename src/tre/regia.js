@@ -157,7 +157,7 @@ export function creaRegia({ camera, calmo }) {
             // Si gira sempre per la strada piu' corta
             if (pronto === true && modo !== 'fine') { const giro = Math.round((m.az.v - posa.az) / (2 * Math.PI)); posa.az += giro * 2 * Math.PI; }
             for (const c of CAMPI) {
-                if (pronto !== true) { m[c].v = posa[c]; m[c].vel = 0; continue; }
+                if (pronto !== true || calmo()) { m[c].v = posa[c]; m[c].vel = 0; continue; }
                 molla(m[c], posa[c], modo === 'menu' && oraRipresa > 1.5 ? 0.25 : tempoMolla, dt);
             }
             pronto = true;

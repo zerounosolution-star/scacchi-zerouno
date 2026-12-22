@@ -140,7 +140,7 @@ function misura() {
     else {
         // I nomi stanno agli angoli e la scacchiera in prospettiva si stringe in alto: puo' salire fra loro
         const w = document.getElementById('boardWrapper').getBoundingClientRect(), m = largo ? 6 : 2;
-        s = { left: w.left + m, right: w.right - m, top: w.top - (largo ? 34 : 6), bottom: w.bottom + (largo ? 14 : 0) };
+        s = { left: w.left + m, right: w.right - m, top: Math.max(r.top + 12, w.top - (largo ? 34 : 6)), bottom: Math.min(r.bottom - 2, w.bottom + (largo ? 14 : 0)) };
     }
     scena.misura(r, s);
 }

@@ -2254,6 +2254,14 @@ body[data-allenatore="1"] .zu-allenatore { display: block; }
     [data-tre="1"] .zu-posto { padding: 6px 12px; }
 }
 
+/* Il telefono di lato: la scacchiera sta tutta nello schermo, i nomi agli angoli */
+@media (max-width: 899.98px) and (orientation: landscape) and (max-height: 520px) {
+    [data-tre="1"] .zu-tavolo { height: calc(100dvh - var(--testata)); display: flex; flex-direction: column; justify-content: space-between; }
+    [data-tre="1"] .chess-board-container { position: absolute; inset: 0; width: auto; max-width: none; aspect-ratio: auto; }
+    [data-tre="1"] .zu-posto { pointer-events: none; }
+    [data-tre="1"] .zu-posto button { pointer-events: auto; }
+}
+
 @media (min-width: 900px) {
     [data-tre="1"] #tre { position: fixed; inset: var(--testata) 0 0 0; height: calc(100% - var(--testata)); }
     [data-tre="1"] .zu-tavolo { position: static; background: none; }
