@@ -153,7 +153,9 @@ export function creaLente(renderer, { campioni, profondo, compatto = true }) {
             e[8] += (sparso(i + 1, 2) * 2 - 1) / w; e[9] += (sparso(i + 1, 3) * 2 - 1) / h;
             renderer.setRenderTarget(grande); renderer.render(mondo, camera);
             e[8] = x; e[9] = y;
-            renderer.autoClear = i === 0; passa(aggiungi, somma); renderer.autoClear = prima;
+            // Il primo copre, gli altri si sommano. Pulire la tela non basta: lascia opacita' uno, e il conto torna piu' scuro
+            aggiungi.blending = i === 0 ? THREE.NoBlending : THREE.CustomBlending;
+            renderer.autoClear = false; passa(aggiungi, somma); renderer.autoClear = prima;
             // Si fa vedere solo ogni tanto: portarlo sullo schermo costa quanto disegnarlo
             if (i === 0 || i === 3 || i === PASSATE - 1) { dividi.uniforms.t.value = somma.texture; passa(dividi, pulita); sviluppa(pulita, camera, tempo); }
         },

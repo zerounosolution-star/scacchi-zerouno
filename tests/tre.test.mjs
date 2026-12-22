@@ -270,3 +270,8 @@ test('3D: da fermi la scacchiera e\' alla misura dello schermo, nel menu e\' tut
     assert.deepEqual(aperture, [0, 0, 0, 0], 'nessuna vista del menu e\' sfocata');
     assert.ok(alzate.length === 4 && alzate.every((e) => e >= 30), 'e nessuna e\' rasoterra');
 });
+
+test('3D: il fermo immagine non cambia la luce della scacchiera', () => {
+    const lente = readFileSync(join(radice, 'src/tre/lente.js'), 'utf8');
+    assert.match(lente, /aggiungi\.blending = i === 0 \? THREE\.NoBlending : THREE\.CustomBlending/, 'il primo disegno copre: contare sulla tela pulita la scuriva');
+});

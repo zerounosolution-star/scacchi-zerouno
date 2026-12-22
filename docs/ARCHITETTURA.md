@@ -558,8 +558,10 @@ video, se un file non arriva o se il dispositivo e' lento, si vede quella piatta
 | `pezzi.js` / `tavolo.js` | i legni, i segni sulle case |
 | `strumenti/tre/pezzi.py` | costruisce le forme con Blender: resta a casa |
 
-**Cinema nel menu e sul matto, chiarezza mentre si gioca.** In partita non c'e'
-niente di sfocato, le ombre sono corte, le case pulite (`uGioco`, `luci.gioco`). Re,
+**Cinema solo sul matto, chiarezza ovunque.** Nel menu e in partita non c'e' niente
+di sfocato, le ombre sono corte, le case pulite (`uGioco`, `luci.gioco`), e si guarda
+da sopra: piu' in basso di 60 gradi il re copre il pedone che ha dietro. Il titolare,
+il 22.12.2026, sul menu basso e sfocato: «non e' per niente chiaro qua». Re,
 donna, alfiere e torre hanno un segno ciascuno, di legno opposto (`PUNTA`): la croce,
 la corona, la pallina, il fondo. Dall'alto e' la prima cosa che si vede. Le quote
 stanno anche in `pezzi.py`: `npm test` le confronta.
@@ -568,10 +570,15 @@ stanno anche in `pezzi.py`: `npm test` le confronta.
 muove l'altro (`cerchia()` in `scena.js`). L'oro e' solo suo: l'ultima mossa sono
 quattro angoli, le case possibili un punto, le prese un anello.
 
-**Dove si fatica si disegna piu' in piccolo**, ma solo mentre qualcosa si muove:
-appena la scacchiera e' ferma il disegno torna alla misura piena (`nitida`). Sotto
-0,85 punti per punto di schermo non si scende. Sugli schermi con un punto solo si
-disegna piu' fitto e si riduce (`fitto`), o i bordi farebbero gli scalini.
+**Da fermi, una stampa.** Dopo 0,3 secondi senza movimento la scena si disegna alla
+misura vera dello schermo, fino al 4K, sedici volte, ogni volta spostata di meno di un
+punto, e si somma (`stampa()` in `scena.js`, `raffina()` in `lente.js`). I bordi vengono
+lisci senza una tela enorme, e poi il lavoro si ferma: riparte `sveglia()`. Per questo
+la camera non segue il mouse: ogni movimento toglierebbe la piena misura.
+
+**Dove si fatica si disegna piu' in piccolo**, ma solo mentre qualcosa si muove
+(`scala`, fino a `minima`). Sugli schermi con un punto solo si disegna piu' fitto e si
+riduce (`fitto`), o i bordi farebbero gli scalini.
 
 **La testa di un pezzo alto copre la casa dietro.** Se si tocca un pezzo vale lui,
 a meno che la casa coperta abbia piu' senso (`quantoSenso`): una casa dove si puo'
