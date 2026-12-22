@@ -558,6 +558,19 @@ video, se un file non arriva o se il dispositivo e' lento, si vede quella piatta
 | `pezzi.js` / `tavolo.js` | i legni, i segni sulle case |
 | `strumenti/tre/pezzi.py` | costruisce le forme con Blender: resta a casa |
 
+**Dopo il matto si riguarda (v44).** Chiuso il foglio, `scena.guarda()` riporta la
+camera sopra, la luce piena e tutto a fuoco; il re resta a terra. La chiama
+`ui/gameover.js` alla chiusura del foglio, qualunque strada l'abbia chiuso. Prima
+restava la scena scura del finale, e «Gira» non cambiava niente.
+
+**Un tocco non resta mai muto (v44).** Un pezzo senza mosse dice perche'
+(`spiegaPercheFermo` in `ui/input.js`), e quando l'allenatore aspetta una scelta il
+titolo dice quale: «Tocca a te» faceva toccare pezzi che stanno fermi.
+
+**Patta e Abbandona chiedono prima (v44).** Un foglio solo, `endSheet`. Online c'e'
+solo Abbandona: con «Patta» chi perdeva chiudeva la partita da solo, e l'altro
+leggeva «D'accordo fra i giocatori».
+
 **Cinema solo sul matto, chiarezza ovunque.** Nel menu e in partita non c'e' niente
 di sfocato, le ombre sono corte, le case pulite (`uGioco`, `luci.gioco`), e si guarda
 da sopra: piu' in basso di 60 gradi il re copre il pedone che ha dietro. Il titolare,

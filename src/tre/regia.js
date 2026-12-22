@@ -94,7 +94,7 @@ export function creaRegia({ camera, calmo }) {
             Object.assign(posa, r.posa(u));
             posa.sx = (riquadro.x0 + riquadro.x1) / 2; posa.sy = (riquadro.y0 + riquadro.y1) / 2;
             // Le due viste larghe tengono la scacchiera intera nel suo posto, su qualunque schermo
-            if (ripresa === 0 || ripresa === 2 || calmo()) { const k = inquadra(posa.az, posa.el, posa.fov, aspetto, riquadro); posa.dist = k.dist * (1 - 0.05 * u); posa.sx = k.sx; posa.sy = k.sy; }
+            if (ripresa === 0 || ripresa === 2 || calmo()) { const k = inquadra(posa.az, posa.el, posa.fov, aspetto, riquadro); posa.dist = k.dist * (1.07 - 0.05 * u); posa.sx = k.sx; posa.sy = k.sy; }
             return;
         }
         quadro = quadro || posto();

@@ -276,3 +276,10 @@ test('3D: il fermo immagine non cambia la luce della scacchiera', () => {
     const lente = readFileSync(join(radice, 'src/tre/lente.js'), 'utf8');
     assert.match(lente, /aggiungi\.blending = i === 0 \? THREE\.NoBlending : THREE\.CustomBlending/, 'il primo disegno copre: contare sulla tela pulita la scuriva');
 });
+
+test('3D: chiuso il foglio del matto, la scacchiera torna chiara e da sopra', () => {
+    const scena = testo('src/tre/scena.js'), guarda = scena.slice(scena.indexOf('function guarda()'), scena.indexOf('/** Il faro del finale'));
+    for (const cosa of ['luci.buio(0)', 'luci.spegni()', 'regia.partita()', 'finita.guardata = true']) assert.ok(guarda.includes(cosa), 'manca ' + cosa);
+    assert.match(testo('src/tre/avvio.js'), /setFinaleDiScena\(finale, \(\) => \{ if \(scena\) scena\.guarda\(\); \}\)/);
+    assert.match(testo('src/ui/gameover.js'), /alChiudere: \(\) => \{ fermaVideo\(\); if \(dopoIlFoglio\) dopoIlFoglio\(\); \}/);
+});

@@ -297,7 +297,7 @@ function online(caso) {
     return r;
 }
 
-const ACCESO = { finito: true, pronto: true, rete: 'online', scritta: 'Con una persona collegata adesso' };
+const ACCESO = { finito: true, pronto: true, rete: 'online', scritta: 'Con chi cerca una partita adesso' };
 const NON_ORA = { finito: true, pronto: false, rete: 'errore', scritta: 'Adesso non raggiungibile: riprova tra poco' };
 
 /** Firebase acceso una volta, l'invito che compare, una stanza, una mossa, e l'ingresso dall'invito: cosa succede, in ordine. */

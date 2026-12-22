@@ -279,7 +279,7 @@ async function accendi() {
 
         // I suoni del gioco li fa la scena, quando il legno tocca il legno. I messaggi restano come sono
         setRegistaSuoni((tipo) => document.documentElement.dataset.tre === '1' && tipo !== 'messaggio' && scena.suono.stato === 'running');
-        setFinaleDiScena(finale);
+        setFinaleDiScena(finale, () => { if (scena) scena.guarda(); });
         return scena;
     })().catch((err) => {
         if (mio !== giro) return null;

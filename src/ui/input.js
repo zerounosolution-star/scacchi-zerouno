@@ -172,6 +172,18 @@ export function setupDesktopMouseAndTouchHandlers() {
     });
 }
 
+/**
+ * Il pezzo toccato non ha nessuna mossa: si dice perche'. Prima non succedeva
+ * niente, e sotto scacco sembrava un guasto (titolare, 22.12.2026: «tocca a
+ * me ma non muove nulla»).
+ */
+function spiegaPercheFermo(pezzo) {
+    if (state.legalMovesForSelected.length) return;
+    if (!chess.in_check()) showToast('Questo pezzo adesso non può muoversi.');
+    else if (pezzo === 'k') showToast('Il tuo re è sotto scacco e non può spostarsi. Muovi un altro pezzo.');
+    else showToast('Il tuo re è sotto scacco: questo pezzo non può aiutarlo. Muovine un altro.');
+}
+
 export function handlePointerDownOnSquare(squareName, clientX, clientY) {
     if (state.review) {
         showToast('Stai rivedendo una mossa precedente. Torna alla partita per muovere.');
@@ -209,6 +221,7 @@ export function handlePointerDownOnSquare(squareName, clientX, clientY) {
     if (pieceOnSquare && pieceOnSquare.color === currentTurn) {
         state.selectedSquare = squareName;
         state.legalMovesForSelected = chess.moves({ square: squareName, verbose: true });
+        spiegaPercheFermo(pieceOnSquare.type);
 
         dragState.active = true;
         dragState.isDraggingVisual = false;
@@ -243,7 +256,7 @@ export function openPromotionModal(fromSq, toSq, color) {
     overlay.dataset.capovolto = capovoltoPer(color);
 
     const pieces = [
-        { code: 'q', name: 'Regina' },
+        { code: 'q', name: 'Donna' },
         { code: 'r', name: 'Torre' },
         { code: 'b', name: 'Alfiere' },
         { code: 'n', name: 'Cavallo' }

@@ -25,7 +25,7 @@
  * la versione vecchia fino alla scadenza della cache del browser.
  */
 
-const CACHE_VERSION = 'v43';
+const CACHE_VERSION = 'v44';
 const CACHE_NAME = `scacchi-zerouno-${CACHE_VERSION}`;
 
 /** File indispensabili per giocare senza rete. */
@@ -105,6 +105,9 @@ const SI_GIOCA_SENZA = /^\.\/(assets\/|manifest)/;
 /** Oltre questo tempo una pubblicazione e' arrivata dappertutto: GitHub Pages tiene le sue copie dieci minuti. */
 const A_META_MS = 30 * 60 * 1000;
 
+/** Una pubblicazione sola puo' avere date vicine: il 22.12.2026 erano due, a due secondi, e la versione nuova non entrava. */
+const STESSA_MS = 60 * 1000;
+
 /**
  * Vero se i file appena messi via non sono tutti della stessa pubblicazione.
  * GitHub Pages da' a tutti la stessa data, ma nei primi minuti qualcuno puo'
@@ -119,7 +122,8 @@ async function aMeta(cache) {
         const data = copia ? Date.parse(copia.headers.get('last-modified')) : NaN;
         if (data) date.add(data);
     }
-    return date.size > 1 && Date.now() - Math.max(...date) < A_META_MS;
+    const ultima = Math.max(...date);
+    return date.size > 1 && ultima - Math.min(...date) > STESSA_MS && Date.now() - ultima < A_META_MS;
 }
 
 self.addEventListener('install', (event) => {

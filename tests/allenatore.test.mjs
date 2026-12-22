@@ -267,6 +267,22 @@ test('allenatore: la mossa buona ha la sua lode', () => {
     assert.equal(giudicaMossa({ fenPrima: INIZIO, mossa: { from: 'e2', to: 'e5' } }).voto, 'buona');
 });
 
+test('allenatore: un pedone fuori posto nelle prime mosse non e\' una buona mossa', () => {
+    const voto = (fenPrima, mossa) => giudicaMossa({ fenPrima, mossa, prima: { from: 'e2', to: 'e4', score: 30 }, dopo: { from: 'e7', to: 'e5', score: -20 } });
+    for (const [from, to, testo] of [['f2', 'f3', 'pedoneDelRe'], ['g2', 'g4', 'pedoneDelRe'], ['a2', 'a3', 'pedoneDiLato'], ['h2', 'h4', 'pedoneDiLato']]) {
+        assert.deepEqual(voto(INIZIO, { from, to }), { voto: 'imprecisa', testo: TESTI[testo] }, from + to);
+        assert.equal(giudicaMossa({ fenPrima: INIZIO, mossa: { from, to } }).testo, TESTI[testo], 'anche senza conti: ' + from + to);
+    }
+    assert.equal(voto(INIZIO, { from: 'g2', to: 'g3' }).voto, 'buona', 'G3 prepara l\'alfiere');
+    // La mossa del motore e' sempre giusta, e A6 contro l'alfiere in B5 ha il suo perche'
+    assert.equal(giudicaMossa({ fenPrima: INIZIO, mossa: { from: 'a2', to: 'a3' }, prima: { from: 'a2', to: 'a3', score: 30 }, dopo: { from: 'e7', to: 'e5', score: 20 } }).voto, 'ottima');
+    const spagnola = 'r1bqkbnr/pppp1ppp/2n5/1B2p3/4P3/5N2/PPPP1PPP/RNBQK2R b KQkq - 3 3';
+    assert.equal(giudicaMossa({ fenPrima: spagnola, mossa: { from: 'a7', to: 'a6' } }).voto, 'buona');
+    assert.equal(giudicaMossa({ fenPrima: spagnola, mossa: { from: 'f7', to: 'f6' } }).testo, TESTI.pedoneDelRe, 'vale anche per il Nero');
+    // Dopo le prime mosse un pedone ai lati e' una mossa come le altre
+    assert.equal(giudicaMossa({ fenPrima: 'r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 0 6', mossa: { from: 'h2', to: 'h3' } }).voto, 'buona');
+});
+
 /* ------------------------------------------------------------------ */
 /* Le correzioni della revisione del 4.12.2026                          */
 /* ------------------------------------------------------------------ */

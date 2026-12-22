@@ -51,8 +51,8 @@ test("promesse: se nessuno arriva, il gioco lo dice e propone il computer", () =
     assert.match(attesa, /ATTESA_PRIMA_DI_PROPORRE_MS = 30 \* 1000/, 'il tempo prima di proporre il computer e cambiato');
     assert.match(pagina, /id="playAiInsteadBtn"[^>]*>Gioca contro il computer</, 'manca la proposta del computer');
     assert.match(pagina, /id="keepSearchingBtn"[^>]*>Continua a cercare</, 'manca la scelta di aspettare ancora');
-    // La scelta del menu dice «una persona collegata adesso»: non promette che ci sia sempre
-    assert.match(pagina, /Con una persona collegata adesso/, 'la scelta Online promette altro');
+    // La scelta del menu dice con chi si gioca: chi cerca in quel momento. Non promette che ci sia sempre
+    assert.match(pagina, /Con chi cerca una partita adesso/, 'la scelta Online promette altro');
 });
 
 test("promesse: il computer si chiama computer", () => {

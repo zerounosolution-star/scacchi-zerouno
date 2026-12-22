@@ -147,6 +147,9 @@ export const TESTI = Object.freeze({
     bravoCentro: 'Bene: un pedone al centro.',
     donnaPresto: 'La donna fuori così presto diventa un bersaglio: meglio prima cavalli e alfieri.',
     imprecisa: 'Si può fare, ma c\'era una mossa migliore.',
+    // Le prime mosse di pedone che non aiutano (22.12.2026): prima erano tutte «Buona mossa»
+    pedoneDelRe: 'Quel pedone protegge il re: all\'inizio è meglio lasciarlo fermo e pensare al centro.',
+    pedoneDiLato: 'Si può fare, ma all\'inizio conta di più il centro.',
     mattoPerso: 'C\'era uno scacco matto! La prossima volta guarda prima le mosse che danno scacco.',
     errorePresa: (pezzo, dove) => `Attenzione: così il computer può prendere ${pezzo} in ${dove}.`,
     erroreMatto: 'Attenzione: così il computer può darti scacco matto.',
@@ -583,6 +586,26 @@ function lode(gPrima, mossa) {
 }
 
 /**
+ * Le prime tre mosse: un pedone che scopre il re, o uno ai lati che non fa
+ * niente. Il motore li conta poco (meno di un pedone), ma chi impara deve
+ * saperlo: a F3 e G4 il gioco rispondeva «Buona mossa». Se il pedone attacca
+ * un pezzo (A6 contro l'alfiere in B5) ha il suo perche', e non si dice niente.
+ */
+function pedoneFuoriPosto(gPrima, mossa) {
+    if (mossa.piece !== 'p' || mossa.captured || mosseGiaFatte(gPrima.fen()) >= 3) return null;
+    const bianco = mossa.color === 'w', colonna = mossa.from[0], fila = Number(mossa.to[1]);
+    const davanti = String(fila + (bianco ? 1 : -1));
+    const attacca = [-1, 1].some((d) => {
+        const c = String.fromCharCode(colonna.charCodeAt(0) + d);
+        const pezzo = c >= 'a' && c <= 'h' && gPrima.get(c + davanti);
+        return pezzo && pezzo.color !== mossa.color;
+    });
+    if (attacca) return null;
+    if (mossa.to === (bianco ? 'f3' : 'f6') || mossa.to === (bianco ? 'g4' : 'g5')) return TESTI.pedoneDelRe;
+    return colonna === 'a' || colonna === 'h' ? TESTI.pedoneDiLato : null;
+}
+
+/**
  * Il giudizio sulla mossa appena giocata.
  *
  * I punteggi vengono da due ricerche del motore: la posizione prima della
@@ -603,7 +626,8 @@ export function giudicaMossa({ fenPrima, mossa, prima = null, dopo = null }) {
 
     const segno = giocata.color === 'w' ? 1 : -1;
     const conti = prima && dopo && Number.isFinite(prima.score) && Number.isFinite(dopo.score);
-    if (!conti) return { voto: 'buona', testo: lode(gPrima, giocata) };
+    const fuoriPosto = pedoneFuoriPosto(gPrima, giocata);
+    if (!conti) return fuoriPosto ? { voto: 'imprecisa', testo: fuoriPosto } : { voto: 'buona', testo: lode(gPrima, giocata) };
 
     const valPrima = segno * prima.score;
     const valDopo = segno * dopo.score;
@@ -667,6 +691,7 @@ export function giudicaMossa({ fenPrima, mossa, prima = null, dopo = null }) {
     if (perdita >= SOGLIA_IMPRECISA || (regalo && perdita >= SOGLIA_REGALO)) {
         return { voto: 'imprecisa', testo: TESTI.imprecisa };
     }
+    if (fuoriPosto) return { voto: 'imprecisa', testo: fuoriPosto };
     // Niente lodi per una mossa che lascia un pedone da prendere
     if (regalo) return { voto: 'buona', testo: TESTI.buona };
     return { voto: 'buona', testo: lode(gPrima, giocata) };

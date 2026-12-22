@@ -240,6 +240,9 @@ test('service worker: una pubblicazione arrivata a meta\' non si mette via, e no
         assert.equal(await subentra(tranne(file, adesso - 9 * 24 * 60 * MINUTO, adesso - 31 * MINUTO)), null, file);
     }
     assert.equal(await subentra(() => adesso - MINUTO), null, 'appena pubblicata, e intera');
+    // 22.12.2026: la pubblicazione vera aveva due date, a due secondi l'una dall'altra. E' la stessa versione
+    assert.equal(await subentra(tranne('./src/main.js', adesso - MINUTO - 2000, adesso - MINUTO)), null, 'due secondi di differenza');
+    assert.match(await subentra(tranne('./src/main.js', adesso - 5 * MINUTO, adesso - MINUTO)), /a meta/, 'quattro minuti sono un\'altra versione');
 });
 
 test('service worker: se la prima installazione non riesce, tornando sulla scheda si riprova', async () => {

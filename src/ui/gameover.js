@@ -14,6 +14,7 @@ import { clearSavedMatch } from '../core/persistence.js';
 import { playChessSound } from '../core/sound.js';
 import { titoloEsito, tonoEsito, MOTIVI } from '../game/esito.js';
 import { apriFoglio, chiudiFoglio } from './fogli.js';
+import { refreshBoardControls } from './comandi.js';
 
 /**
  * Con la scacchiera in 3D il re cade prima che si apra il foglio (src/tre/avvio.js,
@@ -21,8 +22,8 @@ import { apriFoglio, chiudiFoglio } from './fogli.js';
  *
  * @type {null | ((esito: {vincitore: ?string, tono: string}, apri: () => void) => boolean)}
  */
-let finaleDiScena = null;
-export function setFinaleDiScena(fn) { finaleDiScena = typeof fn === 'function' ? fn : null; }
+let finaleDiScena = null, dopoIlFoglio = null;
+export function setFinaleDiScena(fn, dopo = null) { finaleDiScena = typeof fn === 'function' ? fn : null; dopoIlFoglio = finaleDiScena ? dopo : null; }
 
 export function checkAndHandleGameOver() {
     if (!chess.game_over()) return false;
@@ -99,6 +100,9 @@ export function concludiPartita({ vincitore = null, motivo = MOTIVI.patta } = {}
     clearSavedMatch();
 
     state.matchEnded = true;
+    // Una domanda rimasta aperta («Abbandoni?») non vale piu', e i suoi due bottoni se ne vanno
+    for (const id of ['endSheet', 'leaveSheet']) chiudiFoglio(id);
+    refreshBoardControls();
     if (state.timerInterval) clearInterval(state.timerInterval);
     // Uno di fronte all'altro: a partita finita non tocca piu' a nessuno
     // (la scritta «Tocca a te» restava sulla fascia; revisione 4.12.2026)
@@ -147,7 +151,7 @@ export function concludiPartita({ vincitore = null, motivo = MOTIVI.patta } = {}
         if (!state.matchEnded || state.partita !== partita || state.vista !== 'partita') return;
         // Il video si carica adesso e non prima: mentre il re cade farebbe scattare la scena, e se si annulla resterebbe acceso di nascosto
         loadZeroUnoVideoInModal(pickRandomZeroUnoVideo());
-        apriFoglio('gameOverModal', { fuoco: scrive ? 'modalOutcomeTitle' : 'modalPlayAgainBtn', alChiudere: fermaVideo });
+        apriFoglio('gameOverModal', { fuoco: scrive ? 'modalOutcomeTitle' : 'modalPlayAgainBtn', alChiudere: () => { fermaVideo(); if (dopoIlFoglio) dopoIlFoglio(); } });
     };
     if (!(finaleDiScena && finaleDiScena({ vincitore, tono: tonoEsito(chi) }, apri))) apri();
 }

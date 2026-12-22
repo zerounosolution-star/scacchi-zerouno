@@ -113,8 +113,8 @@ test("schermo: i colori del pallino della rete stanno nella palette", () => {
      * minimo di 3:1. I token di casa fanno 4,66:1 e 6,39:1.
      */
     assert.ok(
-        stile.includes('.zu-net-dot[data-mode="online"] { background: var(--ok); }'),
-        'il verde non viene dalla palette'
+        stile.includes('.zu-net-dot[data-mode="online"] { display: none; }'),
+        'il pallino verde e\' tornato: sembra dire che c\'e\' qualcuno che aspetta (22.12.2026)'
     );
     assert.ok(
         stile.includes('.zu-net-dot[data-mode="errore"] { background: var(--alert); }'),
@@ -150,9 +150,28 @@ test("schermo: Patta e Abbandona solo contro una persona", () => {
         /const controUnaPersona = inDue \|\| state\.gameMode === 'online'/,
         'manca la regola della partita contro una persona'
     );
-    assert.match(comandi, /mostra\('comandiPersona', controUnaPersona\)/, 'Patta e Abbandona non seguono la regola');
+    assert.match(comandi, /const siGioca = controUnaPersona && !state\.matchEnded/, 'a partita finita Patta e Abbandona restano');
+    assert.match(comandi, /mostra\('comandiPersona', siGioca\)/, 'Patta e Abbandona non seguono la regola');
+    assert.match(comandi, /mostra\('drawGameBtn', siGioca && inDue\)/, 'online la patta si prende da soli');
     assert.match(comandi, /mostra\('flipBoardBtn', inDue && !state\.facciaAFaccia\)/, 'Ruota non segue la regola');
     assert.match(pagina, /id="comandiPersona"/, 'la riga di Patta e Abbandona non ha un identificativo');
+});
+
+test("schermo: Patta e Abbandona chiedono prima, e online la patta non si prende da soli", () => {
+    const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
+    const patta = main.slice(main.indexOf("su('drawGameBtn'"), main.indexOf("su('resignGameBtn'"));
+    const abbandono = main.slice(main.indexOf("su('resignGameBtn'"), main.indexOf("su('endCancelBtn'"));
+    assert.match(patta, /state\.gameMode !== 'local'[^\n]*return/, 'online si puo prendere la patta senza chiedere');
+    assert.ok(!/finishOnlineMatch/.test(patta), 'la patta chiude ancora la stanza online');
+    assert.match(patta, /chiediSeFinire\(/); assert.match(abbandono, /chiediSeFinire\(/);
+    assert.match(pagina, /id="endSheet"[\s\S]{0,120}role="alertdialog"/);
+});
+
+test("schermo: un pezzo toccato che non puo' muoversi lo dice, e sotto scacco dice perche'", () => {
+    const input = readFileSync(new URL('../src/ui/input.js', import.meta.url), 'utf8');
+    assert.match(input, /verbose: true \}\);\s+spiegaPercheFermo\(pieceOnSquare\.type\);/, 'il tocco su un pezzo fermo resta muto');
+    const spiega = input.slice(input.indexOf('function spiegaPercheFermo'), input.indexOf('export function handlePointerDownOnSquare'));
+    assert.match(spiega, /chess\.in_check\(\)/); assert.match(spiega, /pezzo === 'k'/, 'al re si dice che questo pezzo non puo\' aiutare il re'); assert.match(spiega, /sotto scacco/); assert.match(spiega, /showToast\(/);
 });
 
 test("schermo: Annulla e Nuova partita si nascondono solo online", () => {

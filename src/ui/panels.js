@@ -104,9 +104,10 @@ export function updateStatusAndHistoryUI() {
         }
         // Dopo un errore l'allenatore ferma il computer: tocca a chi impara
         // scegliere, e uno scacco dato da una mossa forse tolta non si annuncia
-        // (master-designer, 4.12.2026)
+        // (master-designer, 4.12.2026). E si dice cosa scegliere: con «Tocca a te» si
+        // toccavano i pezzi, che stanno fermi (titolare, 22.12.2026)
         const pausaAllenatore = Boolean(state.allenatoreAttende) && controIlComputer;
-        if (pausaAllenatore) chiTocca = 'Tocca a te';
+        if (pausaAllenatore) chiTocca = 'Scegli: «Riprova» o «Gioca così»';
         if (chess.in_check() && !pausaAllenatore) {
             setText(headline, `Scacco! ${chiTocca}`);
             headline.dataset.state = 'check';

@@ -163,6 +163,17 @@ async function abbandona() {
     concludiPartita({ vincitore, motivo: MOTIVI.abbandono });
 }
 
+/** Cosa succede se si dice di si' nel foglio «Abbandoni la partita?». */
+let daFinire = null;
+
+function chiediSeFinire({ titolo, testo, si, fai }) {
+    daFinire = fai;
+    document.getElementById('endTitle').textContent = titolo;
+    document.getElementById('endText').textContent = testo;
+    document.getElementById('endConfirmBtn').textContent = si;
+    apriFoglio('endSheet', { fuoco: 'endCancelBtn', alChiudere: () => { daFinire = null; } });
+}
+
 /* ------------------------------------------------------------------ */
 /* I comandi                                                            */
 /* ------------------------------------------------------------------ */
@@ -245,6 +256,8 @@ export function setupEventListeners() {
         const hist = chess.history({ verbose: true });
         const last = hist[hist.length - 1];
         state.lastMoveSquares = last ? { from: last.from, to: last.to } : { from: null, to: null };
+        // Se la partita era finita, si gioca di nuovo: Patta e Abbandona tornano
+        refreshBoardControls();
         renderBoard();
         // In due sullo stesso schermo tocca di nuovo a chi aveva mosso: la scacchiera lo segue
         alignLocalBoardNow();
@@ -257,12 +270,30 @@ export function setupEventListeners() {
         showToast('Mossa annullata');
     });
 
-    su('drawGameBtn', async () => {
-        if (isWatchingOnly() || state.matchEnded) return;
-        await finishOnlineMatch(titoloNeutro(null), MOTIVI.accordo);
-        concludiPartita({ vincitore: null, motivo: MOTIVI.accordo });
+    /*
+     * Tutti e due chiudono la partita: un dito fuori posto non basta piu'
+     * (22.12.2026). Patta solo sullo stesso telefono, dove ci si parla: online
+     * chi stava perdendo poteva prendersela da solo, e l'altro leggeva
+     * «D'accordo fra i giocatori».
+     */
+    su('drawGameBtn', () => {
+        if (state.gameMode !== 'local' || state.matchEnded) return;
+        chiediSeFinire({
+            titolo: 'Finite in parità?', testo: 'Se siete d\'accordo, la partita si chiude qui, senza vincitore.', si: 'Sì, patta',
+            fai: () => { if (!state.matchEnded) concludiPartita({ vincitore: null, motivo: MOTIVI.accordo }); }
+        });
     });
-    su('resignGameBtn', abbandona);
+    su('resignGameBtn', () => {
+        if (isWatchingOnly() || state.matchEnded) return;
+        const nero = chess.turn() === 'b';
+        chiediSeFinire({
+            titolo: 'Abbandoni la partita?',
+            testo: state.gameMode === 'local' ? `Tocca al ${nero ? 'Nero' : 'Bianco'}: se abbandona, vince il ${nero ? 'Bianco' : 'Nero'}.` : 'Se abbandoni, vince l\'altra persona.',
+            si: 'Abbandona', fai: abbandona
+        });
+    });
+    su('endCancelBtn', () => chiudiFoglio('endSheet'));
+    su('endConfirmBtn', () => { const fai = daFinire; chiudiFoglio('endSheet'); if (fai) fai(); });
 
     su('copyPgnBtn', () => {
         // A zero mosse non c'e' niente da copiare: il bottone e' spento

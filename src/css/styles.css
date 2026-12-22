@@ -589,6 +589,9 @@ body[data-vista="menu"] .zu-solo-partita { display: none !important; }
     background: transparent;
     color: var(--text-3);
 }
+/* Il disegno resta piccolo, il posto per il dito no */
+.zu-name-edit { position: relative; }
+.zu-name-edit::after { content: ''; position: absolute; inset: -8px; }
 .zu-name-edit:hover { color: var(--text); background: var(--surface-2); }
 .zu-name-input {
     width: 160px;
@@ -694,7 +697,8 @@ body[data-vista="partita"] .zu-menu { display: none; }
     border-radius: 50%;
     background: var(--text-3);
 }
-.zu-net-dot[data-mode="online"] { background: var(--ok); }
+/* Tutto a posto: niente pallino. Verde sembrava dire «c'e' qualcuno che aspetta» (22.12.2026) */
+.zu-net-dot[data-mode="online"] { display: none; }
 .zu-net-dot[data-mode="errore"] { background: var(--alert); }
 
 .zu-gruppo { margin-top: 18px; }

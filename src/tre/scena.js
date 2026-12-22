@@ -333,6 +333,17 @@ export async function creaScena({ tela, suoniAccesi, calmo, livello: voluto, cam
         return calmo() ? 1300 : re ? 4300 : 2200;
     }
 
+    /**
+     * Chiuso il foglio, la partita finita si guarda: camera al suo posto, luce piena, tutto a fuoco.
+     * Il re resta a terra. Prima «Guarda la scacchiera» lasciava la scena scura e sfocata (22.12.2026).
+     */
+    function guarda() {
+        if (!finita || !letta || letta.vista === 'menu') return;
+        finita.guardata = true;
+        luci.buio(0); luci.spegni(); luci.ombraAccento(false);
+        regia.partita(); sveglia();
+    }
+
     /** Il faro del finale: alto, di fianco a chi guarda e un poco davanti, cosi' le ombre si vedono. */
     function illumina(x, z, az) {
         const s = Math.sin(az), c = Math.cos(az);
@@ -493,12 +504,12 @@ export async function creaScena({ tela, suoniAccesi, calmo, livello: voluto, cam
         const mosso = passo(dt); if (mosso) sveglioFino = Math.max(sveglioFino, tempo + 1.5);
         // Dove si disegna in piccolo per stare al passo, appena tutto e' fermo si torna alla misura piena:
         // mentre si pensa la scacchiera e' sempre nitida
-        fermoDa = mosso || regia.modo !== 'partita' || finita ? 0 : fermoDa + dt;
+        fermoDa = mosso || regia.modo !== 'partita' || (finita && !finita.guardata) ? 0 : fermoDa + dt;
         const piena = Boolean(lente) && fermoDa > 0.3 && !attese.length;
         if (piena !== nitida) { nitida = piena; misuraDisegno(); }
         if (nitida) { passata = 0; stampa(); return; }
         disegna();
-        if (regia.modo !== 'menu' && !finita && tempo > sveglioFino + 40) return;
+        if (regia.modo !== 'menu' && (!finita || finita.guardata) && tempo > sveglioFino + 40) return;
         gira = requestAnimationFrame(quadro);
     }
 
@@ -574,7 +585,7 @@ export async function creaScena({ tela, suoniAccesi, calmo, livello: voluto, cam
     await tavolo.tema(temaOra);
     return {
         renderer, camera, regia, luci, suono, pezzi, scheda, livello,
-        aggiorna, misura, casaSotto, trascina, fine: fine_, sveglia,
+        aggiorna, misura, casaSotto, trascina, fine: fine_, guarda, sveglia,
         /** Disegna una volta tutto, cosi' il primo quadro vero non inciampa. */
         async scalda() { tavolo.contatti.aggiorna(pezzi); passo(1 / 60); await renderer.compileAsync(scena, camera); renderer.shadowMap.needsUpdate = true; disegna(); if (lente) { luci.ombraAccento(true); lente.prepara(scena, camera); luci.ombraAccento(false); } },
         mostra(si) { vista = si; if (si) sveglia(); else suono.dormi(); },

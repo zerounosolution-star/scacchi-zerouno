@@ -53,8 +53,8 @@ export function refreshBoardControls() {
 
     /*
      * Online (1.12.2026): una mossa non si ritira e una partita nuova non
-     * si apre a meta' di quella con un'altra persona. Restano Patta e
-     * Abbandona; per uscire c'e' «Menu», che chiede prima.
+     * si apre a meta' di quella con un'altra persona. Resta Abbandona;
+     * per uscire c'e' «Menu». Tutti e due chiedono prima.
      */
     const online = state.gameMode === 'online';
     document.body.dataset.online = online ? '1' : '';
@@ -69,7 +69,9 @@ export function refreshBoardControls() {
      * riga lasciava Patta e Abbandona in mezzo allo schermo largo.
      * Visto nella foto del 27 novembre 2026, non immaginato.
      */
-    mostra('drawGameBtn', controUnaPersona);
-    mostra('resignGameBtn', controUnaPersona);
-    mostra('comandiPersona', controUnaPersona);
+    // A partita finita non servono piu'. E online la patta non si prende da soli (22.12.2026)
+    const siGioca = controUnaPersona && !state.matchEnded;
+    mostra('drawGameBtn', siGioca && inDue);
+    mostra('resignGameBtn', siGioca);
+    mostra('comandiPersona', siGioca);
 }

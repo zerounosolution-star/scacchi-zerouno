@@ -310,10 +310,10 @@ test('allenatore: si vede solo quando e\' acceso, e il segno del pericolo non e\
     assert.match(comandi, /document\.body\.dataset\.allenatore = controIlComputer && state\.allenatore \? '1' : '';/);
 });
 
-test('allenatore: mentre aspetta la scelta, il titolo dice «Tocca a te» e non annuncia lo scacco', () => {
+test('allenatore: mentre aspetta la scelta, il titolo dice cosa scegliere e non annuncia lo scacco', () => {
     // Il titolo diceva «Tocca al computer» e sotto «Il computer aspetta la tua scelta» (master-designer, 4.12.2026)
     const pannelli = leggi('src/ui/panels.js');
-    assert.match(pannelli, /const pausaAllenatore = Boolean\(state\.allenatoreAttende\) && controIlComputer;\s*if \(pausaAllenatore\) chiTocca = 'Tocca a te';\s*if \(chess\.in_check\(\) && !pausaAllenatore\) \{/);
+    assert.match(pannelli, /const pausaAllenatore = Boolean\(state\.allenatoreAttende\) && controIlComputer;\s*if \(pausaAllenatore\) chiTocca = 'Scegli: «Riprova» o «Gioca così»';\s*if \(chess\.in_check\(\) && !pausaAllenatore\) \{/);
     assert.match(pannelli, /setText\(banner, 'Il computer aspetta la tua scelta'\);/);
 });
 
@@ -504,6 +504,7 @@ test('fine partita: non tocca piu\' a nessuno, nessun orologio corre e la riga l
     await conPaginaFinta({
         document: {
             activeElement: null,
+            body: elementoFinto(),
             getElementById: (id) => elementi[id] || null,
             querySelector: () => null,
             querySelectorAll: (selettore) => (selettore === '.zu-posto' ? posti : []),

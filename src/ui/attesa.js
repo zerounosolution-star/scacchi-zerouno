@@ -18,7 +18,7 @@ import { preparaInvito } from './condividi.js';
 /** Dopo quanto senza avversario si propone il computer. */
 export const ATTESA_PRIMA_DI_PROPORRE_MS = 30 * 1000;
 
-const TESTO_RICERCA = 'Una persona collegata adesso, da qualunque posto.';
+const TESTO_RICERCA = 'Cerco nel mondo qualcuno che vuole giocare adesso.';
 const TESTO_NESSUNO = 'Per ora non c\'è nessuno libero. Puoi giocare contro il computer, oppure aspettare ancora.';
 
 let orologio = null;

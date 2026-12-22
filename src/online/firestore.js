@@ -129,7 +129,7 @@ function togliCassetteDimenticate(tranne) {
 }
 
 const TESTI_RETE = {
-    online: 'Con una persona collegata adesso',
+    online: 'Con chi cerca una partita adesso',
     locale: 'Serve la connessione a internet',
     errore: 'Adesso non raggiungibile: riprova tra poco'
 };
