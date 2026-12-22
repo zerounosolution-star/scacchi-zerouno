@@ -194,7 +194,6 @@ function setupPuntatore(stanza, tavolo) {
         if (!scena || document.documentElement.dataset.tre !== '1') return;
         puntatore = { x: e.clientX, y: e.clientY, mouse: e.pointerType === 'mouse' };
         if (nelMenu()) return;
-        if (e.pointerType === 'mouse') { const r = tela.getBoundingClientRect(); scena.regia.guarda((e.clientX - r.left) / r.width * 2 - 1, (e.clientY - r.top) / r.height * 2 - 1); }
         if (dita.has(e.pointerId)) dita.set(e.pointerId, { x: e.clientX, y: e.clientY });
         if (dita.size === 2) {
             const [a, b] = [...dita.values()], ora = Math.hypot(a.x - b.x, a.y - b.y);

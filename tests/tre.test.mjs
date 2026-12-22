@@ -259,3 +259,14 @@ test('3D: il pezzo cerchiato d\'oro non finisce fuori fuoco', () => {
     assert.ok((sagoma + 1) / 2 < soglia, 'la lente deve riconoscere la sagoma');
     assert.match(scena, /const resta = regia\.modo === 'partita'/, 'nel menu e nel finale niente filo d\'oro');
 });
+
+test('3D: da fermi la scacchiera e\' alla misura dello schermo, nel menu e\' tutta a fuoco', () => {
+    const scena = readFileSync(join(radice, 'src/tre/scena.js'), 'utf8'), regia = readFileSync(join(radice, 'src/tre/regia.js'), 'utf8');
+    assert.match(scena, /k = nitida \|\| !lente \? 1 :/, 'da fermi si disegna per intero, non in piccolo');
+    assert.match(scena, /if \(nitida\) \{ passata = 0; stampa\(\); return; \}/, 'e piu\' volte, per i bordi');
+    assert.match(scena, /if \(nitida && gira\) \{ cancelAnimationFrame/, 'un tocco durante il fermo immagine non si perde');
+    const riprese = regia.slice(regia.indexOf('const RIPRESE'), regia.indexOf('export function creaRegia'));
+    const aperture = [...riprese.matchAll(/apertura: ([\d.]+)/g)].map((m) => Number(m[1])), alzate = [...riprese.matchAll(/el: \((\d+)/g)].map((m) => Number(m[1]));
+    assert.deepEqual(aperture, [0, 0, 0, 0], 'nessuna vista del menu e\' sfocata');
+    assert.ok(alzate.length === 4 && alzate.every((e) => e >= 30), 'e nessuna e\' rasoterra');
+});

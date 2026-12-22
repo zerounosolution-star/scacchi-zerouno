@@ -12,7 +12,7 @@ import { SERIE, PUNTA, caricaForme, caricaImmagine, legno } from './pezzi.js';
 import { creaTavolo } from './tavolo.js';
 import { creaLuci } from './luci.js';
 import { creaRegia } from './regia.js';
-import { creaLente } from './lente.js';
+import { creaLente, PASSATE } from './lente.js';
 import { creaSuono } from './suono.js';
 
 const RAGGIO = { P: 0.27, N: 0.33, B: 0.31, R: 0.33, Q: 0.36, K: 0.37 };
@@ -201,11 +201,11 @@ export async function creaScena({ tela, suoniAccesi, calmo, livello: voluto, cam
 
         // La luce: che ora e', e da che parte pende
         const nelMenu = l.vista === 'menu';
-        if (!finita) { luci.ora(nelMenu ? 0.42 : Math.min(1, l.mosse / 64), prima ? 2.6 : 0.01); luci.turno(nelMenu ? 0 : l.turno === 'w' ? 1 : -1); luci.buio(0); }
+        if (!finita) { luci.ora(nelMenu ? 0.08 : Math.min(1, l.mosse / 64), prima ? 2.6 : 0.01); luci.turno(nelMenu ? 0 : l.turno === 'w' ? 1 : -1); luci.buio(0); }
         const re = l.segni.scacco && l.segni.scacco[0];
         if (re && !finita) { const c = centro(re); luci.accendi(c.x, c.z, 1); } else if (!finita) luci.spegni();
 
-        luci.finestra(nelMenu ? 1 : 0.12); luci.gioco(nelMenu ? 0 : 1);
+        luci.finestra(nelMenu ? 0.2 : 0.12); luci.gioco(1);   // anche nel menu: niente ombre a macchie sui pezzi
         if (nelMenu) regia.menu(); else if (!finita) { if (regia.modo === 'menu') suono.suona('sipario'); regia.partita(); }
         regia.lato(l.basso === 'b' && !nelMenu ? 1 : 0);
         if (!prima) luci.subito();
@@ -424,7 +424,7 @@ export async function creaScena({ tela, suoniAccesi, calmo, livello: voluto, cam
     const fra = (secondi, cosa) => attese.push({ quando: tempo + secondi, cosa });
     let gira = 0, ultimo = 0, sveglioFino = 0, scala = 1, lenti = 0, conto = 0, somma = 0, vista = true, spenta = false, quadri = 0, ultimaMisura = 60, veloci = 0, tetto = 2, provaDopo = 0;
     const esposizione = { get value() { return renderer.toneMappingExposure; }, set value(v) { renderer.toneMappingExposure = v; } };
-    const sveglia = () => { sveglioFino = tempo + 6; if (!gira && vista && !spenta) { ultimo = 0; gira = requestAnimationFrame(quadro); } };
+    const sveglia = () => { sveglioFino = tempo + 6; if (nitida && gira) { cancelAnimationFrame(gira); gira = 0; } if (!gira && vista && !spenta) { ultimo = 0; gira = requestAnimationFrame(quadro); } };
 
     function passo(dt) {
         ritmo += (ritmoMeta - ritmo) * (1 - Math.exp(-dt * 5.5));
@@ -452,7 +452,7 @@ export async function creaScena({ tela, suoniAccesi, calmo, livello: voluto, cam
             sagoma.visible = larghezzaFilo > 0.03;
             if (!sagoma.visible && !resta) { cerchiato.mesh.remove(sagoma); cerchiato = null; }
         }
-        gioco += ((regia.modo === 'partita' ? 1 : 0) - gioco) * (1 - Math.exp(-dt * 3));
+        gioco += ((regia.modo === 'fine' ? 0 : 1) - gioco) * (1 - Math.exp(-dt * 3));
         regia.passo(d, tempo);
         const luceMossa = luci.passo(d, tempo, camera, esposizione);
         const segniMossi = tavolo.segni.passo(d, tempo);
@@ -463,7 +463,8 @@ export async function creaScena({ tela, suoniAccesi, calmo, livello: voluto, cam
         return mossi || filoMosso || segniMossi || !regia.fermo;
     }
 
-    function disegna() {
+    /** Quello che la lente e il filo d'oro devono sapere di questo momento. */
+    function prepara() {
         renderer.info.reset();
         // Tre punti sul telefono di oggi, due sul computer: si vede, e non diventa un'etichetta
         filoOro.material.uniforms.uLargo.value = larghezzaFilo * Math.max(2, disegnoAlto / altoTela * 2.1);
@@ -471,10 +472,12 @@ export async function creaScena({ tela, suoniAccesi, calmo, livello: voluto, cam
         if (lente) {
             const f = lente.finale; f.uFuoco.value = regia.fuoco; f.uApertura.value = regia.apertura; f.uForma.value = camera.aspect; f.uBuio.value = luci.vero.buio; f.uGioco.value = gioco;
             const c = regia.centro; f.uCentro.value.set(c.x, c.y);
-            lente.disegna(scena, camera, tempo);
-        } else { renderer.setRenderTarget(null); renderer.render(scena, camera); }
+        }
         tela.style.opacity = String(Math.round((1 - regia.taglio) * 100) / 100);
-        quadri++;
+    }
+    function disegna() {
+        prepara(); quadri++;
+        if (lente) lente.disegna(scena, camera, tempo); else { renderer.setRenderTarget(null); renderer.render(scena, camera); }
     }
 
     function quadro(ora) {
@@ -482,20 +485,33 @@ export async function creaScena({ tela, suoniAccesi, calmo, livello: voluto, cam
         if (!vista || spenta) return;
         const riposo = tempo > sveglioFino && regia.modo === 'partita';
         // A riposo bastano meno quadri: la luce si muove piano. Dopo un po' che nessuno tocca, ci si ferma: e' batteria
-        if ((riposo || nitida) && !chiamata && ultimo && ora - ultimo < (nitida ? 90 : 48)) { gira = requestAnimationFrame(quadro); return; }
+        if (riposo && !chiamata && ultimo && ora - ultimo < 48) { gira = requestAnimationFrame(quadro); return; }
         chiamata = false;
-        const dt = ultimo ? Math.min(nitida ? 0.1 : 0.05, (ora - ultimo) / 1000) : 1 / 60;
-        if (ultimo && !riposo && !nitida) misuraLentezza(ora - ultimo);
+        const dt = ultimo ? Math.min(0.05, (ora - ultimo) / 1000) : 1 / 60;
+        if (ultimo && !riposo) misuraLentezza(ora - ultimo);
         ultimo = ora;
         const mosso = passo(dt); if (mosso) sveglioFino = Math.max(sveglioFino, tempo + 1.5);
         // Dove si disegna in piccolo per stare al passo, appena tutto e' fermo si torna alla misura piena:
         // mentre si pensa la scacchiera e' sempre nitida
         fermoDa = mosso || regia.modo !== 'partita' || finita ? 0 : fermoDa + dt;
-        const piena = Boolean(lente) && scala < 1 && fermoDa > 0.3;
+        const piena = Boolean(lente) && fermoDa > 0.3 && !attese.length;
         if (piena !== nitida) { nitida = piena; misuraDisegno(); }
+        if (nitida) { passata = 0; stampa(); return; }
         disegna();
         if (regia.modo !== 'menu' && !finita && tempo > sveglioFino + 40) return;
         gira = requestAnimationFrame(quadro);
+    }
+
+    /**
+     * Tutto e' fermo: la scacchiera si disegna alla misura vera dello schermo, piu' volte, e poi non
+     * si tocca piu'. Chi pensa ha davanti l'immagine migliore, e la batteria riposa. Riparte sveglia().
+     */
+    function stampa() {
+        gira = 0;
+        if (!vista || spenta) return;
+        if (chiamata) { ultimo = 0; gira = requestAnimationFrame(quadro); return; }
+        prepara(); lente.raffina(scena, camera, tempo, passata); quadri++;
+        if (++passata < PASSATE) gira = requestAnimationFrame(stampa);
     }
 
     /** Se i quadri arrivano tardi si disegna piu' in piccolo; se non basta, lo si dice. */
@@ -505,7 +521,7 @@ export async function creaScena({ tela, suoniAccesi, calmo, livello: voluto, cam
         somma += ms; conto++;
         if (conto < 40) return;
         const media = somma / conto; somma = 0; conto = 0; ultimaMisura = 1000 / media;
-        if (media > 27 && scala > minima + 0.01) { tetto = scala; provaDopo = tempo + 45; scala = Math.max(minima, scala * (media > 45 ? 0.72 : 0.85)); cambiaScala(); lenti = veloci = 0; }
+        if (media > 34 && scala > minima + 0.01) { tetto = scala; provaDopo = tempo + 45; scala = Math.max(minima, scala * (media > 60 ? 0.72 : 0.85)); cambiaScala(); lenti = veloci = 0; }
         else if (media > 62) { if (++lenti >= 3 && document.hasFocus()) troppoLento(); }   // se si guarda altrove il browser rallenta da solo
         else {
             lenti = 0;
@@ -516,24 +532,25 @@ export async function creaScena({ tela, suoniAccesi, calmo, livello: voluto, cam
         }
     }
 
-    let largo = 0, altoTela = 0, stretto = false, fitto = 1, minima = 0.55, disegnoLargo = 1, disegnoAlto = 1, nitida = false, fermoDa = 0, chiamata = false, svuotata = false;
+    let largo = 0, altoTela = 0, stretto = false, fitto = 1, minima = 0.55, disegnoLargo = 1, disegnoAlto = 1, nitida = false, passata = 0, fermoDa = 0, chiamata = false, svuotata = false;
     function applicaMisura() {
         // Il conto e' in punti da disegnare, non in densita': sul telefono la tela e' piccola e puo' essere nitida
-        const punti = [0.7, 1.25, 2.9][livello] * 1e6;
-        const pieno = Math.min(window.devicePixelRatio || 1, 2.5, Math.max(0.75, Math.sqrt(punti / (largo * altoTela))));
+        const punti = [0.7, 1.25, 2.9][livello] * 1e6, tutti = [0.7, 2.6, 8.3][livello] * 1e6;
+        // La tela e' quella vera dello schermo, fino al 4K. In movimento ci si disegna dentro piu' piccolo, da fermi per intero
+        const pieno = Math.min(window.devicePixelRatio || 1, 2.5, Math.max(0.75, Math.sqrt(tutti / (largo * altoTela))));
         // Dove lo schermo ha un punto solo si disegna piu' fitto e si riduce: i bordi non fanno gli scalini.
-        // E sotto 0,85 punti non si scende: meglio qualche quadro in meno che pezzi a quadretti
+        // E in movimento non si scende troppo: meglio qualche quadro in meno che pezzi a quadretti
         fitto = lente ? Math.max(1, Math.min(1.5, Math.sqrt(punti / (largo * altoTela))) / pieno) : 1;
-        minima = Math.min(1, Math.max(0.55, 0.85 / (pieno * fitto)));
+        minima = Math.min(1, Math.max(0.5, Math.min(1, Math.sqrt(punti * 0.62 / (largo * altoTela))) / (pieno * fitto)));
         scala = Math.max(scala, minima);
         // Con la lente la tela resta alla misura piena, e si rimpicciolisce solo il disegno che ci passa dentro
         renderer.setPixelRatio(lente ? pieno : pieno * scala); renderer.setSize(largo, altoTela, false);
         cambiaScala(false);
     }
     /** La tela non si tocca, se c'e' la lente: rimisurarla la svuota, e per un attimo si vedrebbe nero. */
-    function cambiaScala(tela = !lente) { if (tela) { applicaMisura(); return; } regia.tieniFerma(scala * fitto < 1); misuraDisegno(); }
+    function cambiaScala(tela = !lente) { if (tela) { applicaMisura(); return; } misuraDisegno(); }
     function misuraDisegno() {
-        const tw = renderer.domElement.width, th = renderer.domElement.height, k = (lente && !nitida ? scala : 1) * fitto;
+        const tw = renderer.domElement.width, th = renderer.domElement.height, k = nitida || !lente ? 1 : scala * fitto;
         const w = disegnoLargo = Math.max(2, Math.floor(tw * k)), h = disegnoAlto = Math.max(2, Math.floor(th * k));
         if (lente) lente.misura(w, h, tw, th);
         tavolo.stanza.materiale.uniforms.uAlto.value = h; tavolo.polvere.materiale.uniforms.uAlto.value = h;
@@ -563,7 +580,7 @@ export async function creaScena({ tela, suoniAccesi, calmo, livello: voluto, cam
         mostra(si) { vista = si; if (si) sveglia(); else suono.dormi(); },
         /** Per le prove: va avanti di tanti secondi e disegna, senza aspettare l'orologio. */
         avanti(secondi, passi = Math.ceil(secondi * 60)) { for (let i = 0; i < passi; i++) passo(secondi / passi); tavolo.contatti.aggiorna(pezzi); renderer.shadowMap.needsUpdate = true; disegna(); },
-        get numeri() { return { quadri, alSecondo: Math.round(ultimaMisura), scala, triangoli: renderer.info.render.triangles, chiamate: renderer.info.render.calls, largo: disegnoLargo, alto: disegnoAlto, nitida, livello, scheda }; },
+        get numeri() { return { quadri, alSecondo: Math.round(ultimaMisura), scala, triangoli: renderer.info.render.triangles, chiamate: renderer.info.render.calls, largo: disegnoLargo, alto: disegnoAlto, nitida, passata, livello, scheda }; },
         spegni() { spenta = true; if (gira) cancelAnimationFrame(gira); gira = 0; suono.dormi(); if (lente) lente.butta(); scena.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) [].concat(o.material).forEach((m) => { if (m.map) m.map.dispose(); m.dispose(); }); }); renderer.dispose(); }
     };
 }
