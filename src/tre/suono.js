@@ -109,8 +109,7 @@ export function costruisci(ctx) {
             const d = posto(0, 1); nota(d, t, 62, 0.85, 1.5, 'sine', 0.55); soffio(d, t, { hz: 120, q: 0.7, forza: 0.18, sale: 0.004, coda: 0.30, tipo: 'lowpass' });
             const voci = o.esito === 'vinta' ? [110, 164.81, 220, 277.18, 329.63] : o.esito === 'persa' ? [98, 146.83, 196, 233.08] : [110, 164.81, 220, 246.94];
             corda(t + 0.35, voci, { forza: 0.060, sale: 1.3, tiene: 1.3, scende: 2.6, luce: o.esito === 'vinta' ? 1500 : 700 });
-        },
-        orologio: (t, o) => { const d = posto(o.pan ?? 0.2, 0.25); soffio(d, t, { hz: o.pari ? 2500 : 2100, q: 7, forza: 0.09, coda: 0.018 }); nota(d, t, o.pari ? 1180 : 990, 0.018, 0.02); }
+        }
     };
     return { suoni, uscita };
 }
