@@ -120,7 +120,7 @@ function elemento(id = '') {
             toggle: (c, v) => (v ? classi.add(c) : classi.delete(c)), contains: (c) => classi.has(c)
         },
         append(...figli) { this.children.push(...figli); },
-        replaceChildren(...figli) { this.children = figli; },
+        contains: () => false, replaceChildren(...figli) { this.children = figli; },
         // Un avviso e' cio' che entra nel riquadro degli avvisi
         appendChild(figlio) { if (id === 'toastContainer') avvisi.push(figlio.children.map((f) => f.textContent).join('')); },
         innerHTML: '', prepend() {}, remove() {}, focus() {}, setAttribute() {}, removeAttribute() {},
@@ -297,13 +297,12 @@ if (caso === 'messaggi') {
     passi.ricordate = memoria.get('zerouno_cassette').replace(codice, 'CODICE');
     // Ogni mossa riporta il documento della partita: la conversazione resta quella
     consegna(TAVOLO + codice, { ...partita, updatedAt: 2 });
-    consegna(`${TAVOLO}${codice}/messaggi/io`, { da: 'lui', privata: true, n: 1, testo: 'Ciao Anna' });
+    consegna(`${TAVOLO}${codice}/messaggi/io`, { da: 'lui', privata: true, n: 1, frase: 'ciao' });
     await finche(() => false, 40);
     passi.letto = daAllora();
     passi.fumetto = elementi.get('messaggioArrivatoTesto').textContent;
     // Si risponde col modulo vero; l'altro non lo prende, passano dieci secondi, e si esce
-    document.getElementById('messaggioInput').value = 'Ciao Luca';
-    document.getElementById('messaggiForm').ascolti.submit({ preventDefault() {} });
+    document.getElementById('messaggiFrasi').children[0].ascolti.click({});
     await finche(() => false, 40);
     passi.mandato = daAllora();
     for (const suona of sveglie.values()) suona();

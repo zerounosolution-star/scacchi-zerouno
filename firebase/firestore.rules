@@ -168,10 +168,10 @@ service cloud.firestore {
        * lo decide chi riceve. Non sta nel documento della partita perche'
        * quello lo legge chiunque abbia il codice.
        *
-       * Un messaggio e' il codice di una frase pronta, oppure, solo nelle
-       * stanze private, un testo. Fra sconosciuti il testo non passa nemmeno
-       * se il gioco e' stato modificato: dall'altra parte puo' esserci un
-       * bambino.
+       * Un messaggio e' il codice di una frase pronta, e basta (22.12.2026):
+       * un testo non passa nemmeno se il gioco e' stato modificato.
+       * Dall'altra parte puo' esserci un bambino. «privata» non decide piu'
+       * niente: resta perche' la scrive anche il gioco di prima.
        *
        * Sta in fondo al blocco apposta: tests/regole.test.mjs legge il primo
        * elenco di campi e la prima creazione del file.
@@ -201,13 +201,9 @@ service cloud.firestore {
         }
 
         function conUnMessaggio(d) {
-          return (d.keys().hasOnly(['da', 'privata', 'n', 'frase'])
-              && d.get('frase', null) is string
-              && d.get('frase', '').matches('^[a-z]{2,16}$'))
-            || (d.privata == true
-              && d.keys().hasOnly(['da', 'privata', 'n', 'testo'])
-              && isText(d.get('testo', null), 140)
-              && d.get('testo', '').size() > 0);
+          return d.keys().hasOnly(['da', 'privata', 'n', 'frase'])
+            && d.get('frase', null) is string
+            && d.get('frase', '').matches('^[a-z]{2,16}$');
         }
 
         // Prendere un messaggio: la cassetta resta, vuota, con lo stesso

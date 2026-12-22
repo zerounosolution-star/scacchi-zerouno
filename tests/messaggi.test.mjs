@@ -19,10 +19,9 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import {
-    creaConversazione, pulisciTesto, leggiMessaggio, frasePronta,
+    creaConversazione, frasePronta, momento,
     cassetteAperte, segnaAperta, segnaChiusa,
-    FRASI, FRASI_FRA_AMICI, FRASI_COL_MONDO,
-    LUNGHEZZA_MASSIMA, ATTESA_MS, PASSO_MS, IN_ATTESA_AL_MASSIMO
+    FRASI, FRASI_DEL_MOMENTO, ATTESA_MS, PASSO_MS, IN_ATTESA_AL_MASSIMO
 } from '../src/online/messaggi.js';
 
 const radice = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -79,7 +78,7 @@ function permesso(chi, di, prima, dopo) {
     if (!prima) return chi === di && vuota(dopo) && dopo.n === 0;
     if (dopo.da !== prima.da || dopo.privata !== prima.privata) return false;
     if (vuota(dopo)) return (chi === di || chi === prima.da) && dopo.n === prima.n;
-    return chi === prima.da && vuota(prima) && dopo.n === prima.n + 1 && (dopo.privata || dopo.testo === undefined);
+    return chi === prima.da && vuota(prima) && dopo.n === prima.n + 1 && dopo.testo === undefined;
 }
 
 /**
@@ -179,7 +178,7 @@ function gioca(t, io, lui, opzioni) {
     const g = t.siede(io, lui, opzioni);
     const p = { ...g, g, arrivati: [], quando: [], cambi: 0 };
     p.conversazione = creaConversazione({
-        privata: t.privata, posta: g.posta,
+        posta: g.posta,
         suCambio: () => { p.cambi++; },
         suArrivo: (testo) => { p.arrivati.push(testo); p.quando.push(ora); }
     });
@@ -199,31 +198,6 @@ async function aTavola(opzioni = {}) {
 /* Le parole                                                            */
 /* ------------------------------------------------------------------ */
 
-test('messaggi: quello che scrive una persona diventa una riga pulita', () => {
-    assert.equal(pulisciTesto('  Ciao,   come va?  '), 'Ciao, come va?');
-    assert.equal(pulisciTesto('una\nriga\tsola\r\n'), 'una riga sola');
-    assert.equal(pulisciTesto('nascosto\u0000\u001B[31m'), 'nascosto [31m');
-    assert.equal(pulisciTesto('a\u2028b\u2029c\u0085d'), 'a b c d');
-    for (const vuoto of ['', '   ', '\n', '\u202E', null, undefined, 42, {}, ['ciao']]) {
-        assert.equal(pulisciTesto(vuoto), '', `non vuoto: ${JSON.stringify(vuoto)}`);
-    }
-});
-
-test('messaggi: i caratteri che girano il verso della scrittura non passano', () => {
-    // Con questi «eur01» si leggerebbe «10rue»
-    for (const codice of [0x202A, 0x202B, 0x202C, 0x202D, 0x202E, 0x2066, 0x2067, 0x2068, 0x2069, 0x200E, 0x200F, 0x061C]) {
-        assert.equal(pulisciTesto(`a${String.fromCodePoint(codice)}b`), 'ab', codice.toString(16));
-    }
-});
-
-test('messaggi: il testo si ferma al limite, senza spezzare una faccina', () => {
-    assert.equal(pulisciTesto('x'.repeat(500)).length, LUNGHEZZA_MASSIMA);
-    const giusto = 'x'.repeat(LUNGHEZZA_MASSIMA - 1) + '\u{1F600}';
-    assert.equal(pulisciTesto(giusto), 'x'.repeat(LUNGHEZZA_MASSIMA - 1));
-    assert.ok(pulisciTesto('\u{1F600}'.repeat(200)).length <= LUNGHEZZA_MASSIMA);
-    assert.doesNotMatch(pulisciTesto('\u{1F600}'.repeat(200)), /[\uD800-\uDBFF]$/);
-});
-
 test('messaggi: viaggia il codice della frase, e solo i codici conosciuti si leggono', () => {
     assert.equal(frasePronta('ciao'), FRASI.ciao);
     // «constructor» esiste in ogni oggetto: non e' una frase
@@ -231,26 +205,31 @@ test('messaggi: viaggia il codice della frase, e solo i codici conosciuti si leg
         assert.equal(frasePronta(no), '', String(no));
     }
     assert.ok(Object.isFrozen(FRASI));
-    for (const codice of [...FRASI_FRA_AMICI, ...FRASI_COL_MONDO]) assert.ok(frasePronta(codice), codice);
 });
 
-test('messaggi: fra sconosciuti il testo libero non si legge, nemmeno se arriva', () => {
-    assert.equal(leggiMessaggio({ testo: 'dammi il tuo numero' }, false), '');
-    assert.equal(leggiMessaggio({ testo: 'dammi il tuo numero', frase: 'boh' }, false), '');
-    assert.equal(leggiMessaggio({ frase: 'bellamossa' }, false), FRASI.bellamossa);
-    assert.equal(leggiMessaggio({ testo: 'Ciao Luca' }, true), 'Ciao Luca');
-    assert.equal(leggiMessaggio({ testo: 'a \u202Eolleuq\nb' }, true), 'a olleuq b', 'chi ha truccato il gioco manda i caratteri che vuole');
-    assert.equal(leggiMessaggio({ frase: 'bellamossa' }, true), FRASI.bellamossa);
-    for (const niente of [null, undefined, {}, 'ciao', { testo: '' }, { testo: 5 }]) {
-        assert.equal(leggiMessaggio(niente, true), '', JSON.stringify(niente));
+test('messaggi: ogni momento della partita ha le sue frasi, poche, e nessuna resta fuori', () => {
+    assert.deepEqual([momento(1, false), momento(3, false), momento(4, false), momento(60, false)], ['inizio', 'inizio', 'partita', 'partita']);
+    assert.deepEqual([momento(2, true), momento(40, true)], ['fine', 'fine'], 'anche una partita finita in due mosse finisce coi saluti');
+    for (const [quando, codici] of Object.entries(FRASI_DEL_MOMENTO)) {
+        assert.ok(codici.length >= 3 && codici.length <= 4, `${quando}: troppi bottoni, o troppo pochi`);
+        for (const codice of codici) assert.ok(frasePronta(codice), codice);
+        assert.ok(codici.includes('grazie'), `${quando}: a un «Bella mossa!» non si puo' rispondere`);
     }
+    assert.deepEqual([...new Set(Object.values(FRASI_DEL_MOMENTO).flat())].sort(), Object.keys(FRASI).sort(), 'una frase che non si puo\' mandare');
+    // I codici pubblicati restano: chi ha il gioco di prima li manda ancora
+    for (const codice of ['ciao', 'buonapartita', 'bellamossa', 'cipenso', 'bengiocato', 'grazie']) assert.ok(frasePronta(codice), codice);
 });
 
-test('messaggi: frasi, lunghezze e regole del database dicono la stessa cosa', () => {
+test('messaggi: le regole del database conoscono i nostri codici, e nessun testo', () => {
     const codici = new RegExp(regole.match(/get\('frase', ''\)\.matches\('([^']+)'\)/)[1]);
     for (const codice of Object.keys(FRASI)) assert.match(codice, codici);
-    assert.equal(Number(regole.match(/isText\(d\.get\('testo', null\), (\d+)\)/)[1]), LUNGHEZZA_MASSIMA);
-    assert.ok(readFileSync(join(radice, 'index.html'), 'utf8').includes(`id="messaggioInput" type="text" maxlength="${LUNGHEZZA_MASSIMA}"`), 'quello che si scrive in piu\' si taglia senza dirlo');
+    const senzaCommenti = regole.replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, '');
+    const cassette = senzaCommenti.slice(senzaCommenti.indexOf('match /messaggi/{chi}'));
+    assert.ok(cassette.length > 200);
+    assert.doesNotMatch(cassette, /'testo'/, 'un testo libero passa ancora');
+    // E nella pagina non c'e' piu' dove scriverlo
+    const pannello = readFileSync(join(radice, 'index.html'), 'utf8').match(/<section id="messaggi"[\s\S]*?<\/section>/)[0];
+    assert.doesNotMatch(pannello, /<(input|textarea|form)|contenteditable/);
 });
 
 /* ------------------------------------------------------------------ */
@@ -261,32 +240,33 @@ test('messaggi: due amici si scrivono, e nel database non resta niente', async (
     const { t, anna, luca } = await aTavola();
     assert.ok(anna.conversazione.pronta() && luca.conversazione.pronta());
 
-    assert.equal(anna.conversazione.mandaTesto('  Ciao Luca! '), true);
-    assert.deepEqual(anna.miei(), ['Ciao Luca!: viaggia']);
+    assert.equal(anna.conversazione.manda('ciao'), true);
+    assert.deepEqual(anna.miei(), [`${FRASI.ciao}: viaggia`]);
     await passano(500);
-    assert.deepEqual(luca.arrivati, ['Ciao Luca!']);
-    assert.deepEqual(anna.miei(), ['Ciao Luca!: arrivato']);
+    assert.deepEqual(luca.arrivati, [FRASI.ciao]);
+    assert.deepEqual(anna.miei(), [`${FRASI.ciao}: arrivato`]);
 
-    luca.conversazione.mandaFrase('bellamossa');
+    luca.conversazione.manda('bellamossa');
     await passano(500);
     assert.deepEqual(anna.arrivati, [FRASI.bellamossa]);
     await passano(ATTESA_MS);
-    assert.deepEqual(anna.miei(), ['Ciao Luca!: arrivato'], 'dopo dieci secondi un messaggio arrivato resta arrivato');
+    assert.deepEqual(anna.miei(), [`${FRASI.ciao}: arrivato`], 'dopo dieci secondi un messaggio arrivato resta arrivato');
 
-    assert.deepEqual(luca.conversazione.messaggi.map((m) => [m.mio, m.testo]), [[false, 'Ciao Luca!'], [true, FRASI.bellamossa]]);
+    assert.deepEqual(luca.conversazione.messaggi.map((m) => [m.mio, m.testo]), [[false, FRASI.ciao], [true, FRASI.bellamossa]]);
     assert.deepEqual([...t.database.values()].filter((c) => !vuota(c)), [], 'un messaggio letto e\' rimasto nel database');
     assert.ok(t.scritture.every((s) => s.passa), 'il gioco ha scritto qualcosa che le regole rifiutano');
 });
 
 test('messaggi: uno dietro l\'altro arrivano tutti, in ordine, uno al secondo', async () => {
     const { t, anna, luca } = await aTavola();
-    const detti = ['uno', 'due', 'tre', 'quattro'];
+    const codici = ['ciao', 'buonapartita', 'bellamossa', 'cipenso'];
+    const detti = codici.map(frasePronta);
     assert.equal(detti.length, IN_ATTESA_AL_MASSIMO);
-    for (const d of detti) assert.equal(anna.conversazione.mandaTesto(d), true);
+    for (const c of codici) assert.equal(anna.conversazione.manda(c), true);
 
     // Il quinto no: prima ne deve prendere uno
     assert.equal(anna.conversazione.piena(), true);
-    assert.equal(anna.conversazione.mandaTesto('cinque'), false);
+    assert.equal(anna.conversazione.manda('grazie'), false);
     assert.equal(anna.conversazione.messaggi.length, 4);
 
     assert.equal(PASSO_MS, 1000, 'e\' il freno contro chi manda messaggi a raffica');
@@ -295,44 +275,50 @@ test('messaggi: uno dietro l\'altro arrivano tutti, in ordine, uno al secondo', 
     for (let i = 1; i < 4; i++) assert.ok(luca.quando[i] - luca.quando[i - 1] >= PASSO_MS, 'troppo in fretta');
     assert.deepEqual(anna.miei(), detti.map((d) => `${d}: arrivato`));
     assert.equal(anna.conversazione.piena(), false);
-    assert.equal(anna.conversazione.mandaTesto('cinque'), true);
+    assert.equal(anna.conversazione.manda('grazie'), true);
     assert.ok(t.scritture.every((s) => s.passa));
 });
 
 test('messaggi: tutti e due scrivono nello stesso istante, e nessuno perde niente', async () => {
     const { anna, luca } = await aTavola();
-    anna.conversazione.mandaTesto('da Anna');
-    luca.conversazione.mandaTesto('da Luca');
+    anna.conversazione.manda('ciao');
+    luca.conversazione.manda('grazie');
     await passano(500);
-    assert.deepEqual(luca.arrivati, ['da Anna']);
-    assert.deepEqual(anna.arrivati, ['da Luca']);
-    assert.deepEqual([...anna.miei(), ...luca.miei()], ['da Anna: arrivato', 'da Luca: arrivato']);
+    assert.deepEqual(luca.arrivati, [FRASI.ciao]);
+    assert.deepEqual(anna.arrivati, [FRASI.grazie]);
+    assert.deepEqual([...anna.miei(), ...luca.miei()], [`${FRASI.ciao}: arrivato`, `${FRASI.grazie}: arrivato`]);
 });
 
-test('messaggi: fra sconosciuti solo frasi pronte, anche se l\'altro ha truccato il gioco', async () => {
-    const t = tavolo({ privata: false, permette: () => true }); // regole spente: resta la difesa del gioco
-    const anna = gioca(t, 'anna', 'luca');
-    const truccato = t.siede('luca', 'anna');
-    truccato.posta.ascoltaMia(() => {}, () => {});
-    truccato.posta.apri();
-    await passano(300);
+test('messaggi: solo frasi pronte, anche fra amici e anche se l\'altro ha truccato il gioco', async () => {
+    for (const privata of [true, false]) {
+        const t = tavolo({ privata, permette: () => true }); // regole spente: resta la difesa del gioco
+        const anna = gioca(t, 'anna', 'luca');
+        const truccato = t.siede('luca', 'anna');
+        truccato.posta.ascoltaMia(() => {}, () => {});
+        truccato.posta.apri();
+        await passano(300);
 
-    assert.equal(anna.conversazione.mandaTesto('ciao'), false);
-    assert.equal(anna.conversazione.mandaFrase('ciao'), true);
-    truccato.posta.metti(1, { testo: 'dammi il tuo numero' });
-    await passano(1500);
-    assert.deepEqual(anna.arrivati, []);
-    assert.ok(vuota(t.database.get('anna')), 'un messaggio che non si mostra si toglie lo stesso, o non ne entrano altri');
-    truccato.posta.metti(2, { frase: 'grazie' });
-    await passano(1500);
-    assert.deepEqual(anna.arrivati, [FRASI.grazie], 'dopo un messaggio scartato la cassetta e\' rimasta piena');
+        let n = 0;
+        for (const no of [{ frase: 'dammiiltuonumero' }, { frase: 'constructor' }, { frase: 5 }, { frase: null }, { frase: 'boh', testo: 'dammi il tuo numero' }]) {
+            truccato.posta.metti(++n, no);
+            await passano(1500);
+            assert.deepEqual(anna.arrivati, [], JSON.stringify(no));
+            assert.ok(vuota(t.database.get('anna')), 'un messaggio che non si mostra si toglie lo stesso, o non ne entrano altri');
+        }
+        truccato.posta.metti(++n, { frase: 'grazie' });
+        await passano(1500);
+        assert.deepEqual(anna.arrivati, [FRASI.grazie], 'dopo un messaggio scartato la cassetta e\' rimasta piena');
+        // Con le regole di prima un amico puo' ancora mandare parole sue: non si vedono
+        truccato.posta.metti(++n, { testo: 'dammi il tuo numero' });
+        await passano(1500);
+        assert.deepEqual([anna.arrivati, anna.conversazione.messaggi.length], [[FRASI.grazie], 1]);
+    }
 });
 
-test('messaggi: un messaggio vuoto o una frase sconosciuta non parte', async () => {
+test('messaggi: una frase sconosciuta non parte', async () => {
     const { t, anna } = await aTavola();
     const prima = t.scritture.length;
-    for (const no of ['', '   ', null]) assert.equal(anna.conversazione.mandaTesto(no), false);
-    assert.equal(anna.conversazione.mandaFrase('constructor'), false);
+    for (const no of ['', 'Ciao!', 'boh', 'constructor', null, undefined, { frase: 'ciao' }]) assert.equal(anna.conversazione.manda(no), false, String(no));
     await passano(500);
     assert.equal(t.scritture.length, prima);
     assert.deepEqual(anna.conversazione.messaggi, []);
@@ -348,41 +334,41 @@ test('messaggi: un amico con la versione di prima non ha la cassetta, e non gli 
     await passano(1000);
     assert.equal(anna.conversazione.pronta(), false);
     assert.equal(anna.conversazione.smesso(), false, 'non ha smesso: non ha mai ricevuto');
-    assert.equal(anna.conversazione.mandaTesto('ci sei?'), false);
+    assert.equal(anna.conversazione.manda('cipenso'), false);
 });
 
 test('messaggi: se non lo prende entro dieci secondi lo si dice, e se poi arriva lo si corregge', async () => {
     const { anna, luca } = await aTavola();
     luca.g.inLinea = false; // telefono in galleria: riceve, ma non riesce a dire «preso»
-    anna.conversazione.mandaTesto('ci sei?');
+    anna.conversazione.manda('cipenso');
     await passano(ATTESA_MS - 100);
-    assert.deepEqual(anna.miei(), ['ci sei?: viaggia']);
+    assert.deepEqual(anna.miei(), [`${FRASI.cipenso}: viaggia`]);
     await passano(200);
-    assert.deepEqual(anna.miei(), ['ci sei?: fermo']);
+    assert.deepEqual(anna.miei(), [`${FRASI.cipenso}: fermo`]);
 
     const cambi = anna.cambi;
     luca.g.torna();
     await passano(500);
-    assert.deepEqual(anna.miei(), ['ci sei?: arrivato']);
+    assert.deepEqual(anna.miei(), [`${FRASI.cipenso}: arrivato`]);
     assert.ok(anna.cambi > cambi, 'nessuno ha ridisegnato');
 });
 
 test('messaggi: senza rete il mio aspetta, e parte da solo quando torna', async () => {
     const { anna, luca } = await aTavola();
     anna.g.inLinea = false;
-    anna.conversazione.mandaTesto('scritto in galleria');
+    anna.conversazione.manda('tornosubito');
     await passano(ATTESA_MS + 100);
-    assert.deepEqual(anna.miei(), ['scritto in galleria: fermo']);
+    assert.deepEqual(anna.miei(), [`${FRASI.tornosubito}: fermo`]);
     anna.g.torna();
     await passano(500);
-    assert.deepEqual(luca.arrivati, ['scritto in galleria']);
-    assert.deepEqual(anna.miei(), ['scritto in galleria: arrivato']);
+    assert.deepEqual(luca.arrivati, [FRASI.tornosubito]);
+    assert.deepEqual(anna.miei(), [`${FRASI.tornosubito}: arrivato`]);
 });
 
 test('messaggi: chi esce non riceve piu\', e quello che non ha preso risulta non arrivato', async () => {
     const { t, anna, luca } = await aTavola();
     luca.g.inLinea = false;
-    for (const d of ['uno', 'due']) anna.conversazione.mandaTesto(d);
+    for (const c of ['ciao', 'buonapartita']) anna.conversazione.manda(c);
     await passano(300);
     // Luca chiude tutto da un altro posto: la sua cassetta sparisce
     t.database.delete('luca');
@@ -390,11 +376,11 @@ test('messaggi: chi esce non riceve piu\', e quello che non ha preso risulta non
     anna.g.aggiorna('luca');
     await passano(300);
 
-    // «uno» era nella sua cassetta: puo' averlo letto o no. «due» non e' mai partito
-    assert.deepEqual(anna.miei(), ['uno: chissa', 'due: perso']);
+    // Il primo era nella sua cassetta: puo' averlo letto o no. Il secondo non e' mai partito
+    assert.deepEqual(anna.miei(), [`${FRASI.ciao}: chissa`, `${FRASI.buonapartita}: perso`]);
     assert.equal(anna.conversazione.pronta(), false);
     assert.equal(anna.conversazione.smesso(), true);
-    assert.equal(anna.conversazione.mandaTesto('tre'), false);
+    assert.equal(anna.conversazione.manda('grazie'), false);
     // Se Luca torna, quello che si e' detto «Non inviato» non parte di nascosto
     const dinuovo = gioca(t, 'luca', 'anna');
     await passano(3000);
@@ -403,7 +389,7 @@ test('messaggi: chi esce non riceve piu\', e quello che non ha preso risulta non
 
 test('messaggi: se l\'altro ricarica la pagina si continua', async () => {
     const { t, anna, luca } = await aTavola();
-    anna.conversazione.mandaTesto('prima');
+    anna.conversazione.manda('ciao');
     await passano(500);
     luca.conversazione.chiudi();
     await passano(500);
@@ -413,37 +399,37 @@ test('messaggi: se l\'altro ricarica la pagina si continua', async () => {
     await passano(500);
     assert.equal(anna.conversazione.smesso(), false);
     assert.ok(anna.conversazione.pronta());
-    anna.conversazione.mandaTesto('dopo');
+    anna.conversazione.manda('grazie');
     await passano(500);
-    assert.deepEqual(dinuovo.arrivati, ['dopo']);
-    assert.deepEqual(anna.miei(), ['prima: arrivato', 'dopo: arrivato']);
+    assert.deepEqual(dinuovo.arrivati, [FRASI.grazie]);
+    assert.deepEqual(anna.miei(), [`${FRASI.ciao}: arrivato`, `${FRASI.grazie}: arrivato`]);
 });
 
 test('messaggi: quando non si puo\' sapere se l\'ha letto, non si dice ne\' si\' ne\' no', async () => {
     // Anna perde la rete prima della conferma. Luca legge, poi esce o ricarica la pagina
     for (const ricarica of [false, true]) {
         const { t, anna, luca } = await aTavola();
-        anna.conversazione.mandaTesto('zero');
+        anna.conversazione.manda('ciao');
         await passano(1500);
         anna.g.cade = true;
-        anna.conversazione.mandaTesto('finiamo domani?');
+        anna.conversazione.manda('tornosubito');
         await passano(1500);
-        assert.deepEqual(luca.arrivati, ['zero', 'finiamo domani?']);
+        assert.deepEqual(luca.arrivati, [FRASI.ciao, FRASI.tornosubito]);
         luca.conversazione.chiudi();
         if (ricarica) gioca(t, 'luca', 'anna');
         await passano(500);
         anna.g.torna();
         await passano(5000);
-        assert.deepEqual(anna.miei(), ['zero: arrivato', 'finiamo domani?: chissa'], ricarica ? 'ha ricaricato' : 'e\' uscito');
+        assert.deepEqual(anna.miei(), [`${FRASI.ciao}: arrivato`, `${FRASI.tornosubito}: chissa`], ricarica ? 'ha ricaricato' : 'e\' uscito');
     }
 });
 
 test('messaggi: la cassetta rifatta mentre il mio e\' in viaggio non lo da\' per arrivato', async () => {
     const { t, anna, luca } = await aTavola();
-    anna.conversazione.mandaTesto('zero');
+    anna.conversazione.manda('ciao');
     await passano(500);
     luca.g.inLinea = false;
-    anna.conversazione.mandaTesto('chissa se l\'ha letto');
+    anna.conversazione.manda('bellamossa');
     await passano(200);
     // In un colpo solo la cassetta diventa nuova: numero zero, vuota
     const nuova = { da: 'anna', privata: true, n: 0 };
@@ -451,38 +437,38 @@ test('messaggi: la cassetta rifatta mentre il mio e\' in viaggio non lo da\' per
     anna.g.saputo.set('luca', nuova);
     anna.g.aggiorna('luca');
     await passano(200);
-    assert.deepEqual(anna.miei(), ['zero: arrivato', 'chissa se l\'ha letto: chissa']);
+    assert.deepEqual(anna.miei(), [`${FRASI.ciao}: arrivato`, `${FRASI.bellamossa}: chissa`]);
     // E il prossimo parte col numero giusto
-    anna.conversazione.mandaTesto('ancora io');
+    anna.conversazione.manda('grazie');
     await passano(200);
-    assert.deepEqual(t.database.get('luca'), { da: 'anna', privata: true, n: 1, testo: 'ancora io' });
+    assert.deepEqual(t.database.get('luca'), { da: 'anna', privata: true, n: 1, frase: 'grazie' });
 });
 
 test('messaggi: un messaggio rifiutato dal database risulta non arrivato, e la fila va avanti', async () => {
-    const t = tavolo({ permette: (chi, di, prima, dopo) => permesso(chi, di, prima, dopo) && !(dopo && dopo.testo === 'vietato') });
+    const t = tavolo({ permette: (chi, di, prima, dopo) => permesso(chi, di, prima, dopo) && !(dopo && dopo.frase === 'bellamossa') });
     const anna = gioca(t, 'anna', 'luca');
     const luca = gioca(t, 'luca', 'anna');
     await passano(300);
-    anna.conversazione.mandaTesto('vietato');
-    anna.conversazione.mandaTesto('permesso');
+    anna.conversazione.manda('bellamossa');
+    anna.conversazione.manda('grazie');
     await passano(4500);
-    assert.deepEqual(anna.miei(), ['vietato: perso', 'permesso: arrivato']);
-    assert.deepEqual(luca.arrivati, ['permesso']);
+    assert.deepEqual(anna.miei(), [`${FRASI.bellamossa}: perso`, `${FRASI.grazie}: arrivato`]);
+    assert.deepEqual(luca.arrivati, [FRASI.grazie]);
 });
 
 test('messaggi: se la rete cade prima della conferma, un messaggio gia\' letto non si dice «Non inviato»', async () => {
     // Dal Wi-Fi alla rete del telefono: Firebase rimanda la scrittura, e le regole rifiutano il doppione
     const { t, anna, luca } = await aTavola();
     anna.g.cade = true;
-    anna.conversazione.mandaTesto('arrivo fra dieci minuti');
-    anna.conversazione.mandaTesto('sono in treno');
+    anna.conversazione.manda('tornosubito');
+    anna.conversazione.manda('cipenso');
     await passano(2000);
-    assert.deepEqual(luca.arrivati, ['arrivo fra dieci minuti']);
+    assert.deepEqual(luca.arrivati, [FRASI.tornosubito]);
     anna.g.torna();
     await passano(6000);
     assert.equal(t.scritture.filter((s) => !s.passa).length, 1, 'il doppione non c\'e\' stato: la prova non guarda niente');
-    assert.deepEqual(anna.miei(), ['arrivo fra dieci minuti: arrivato', 'sono in treno: arrivato']);
-    assert.deepEqual(luca.arrivati, ['arrivo fra dieci minuti', 'sono in treno']);
+    assert.deepEqual(anna.miei(), [`${FRASI.tornosubito}: arrivato`, `${FRASI.cipenso}: arrivato`]);
+    assert.deepEqual(luca.arrivati, [FRASI.tornosubito, FRASI.cipenso]);
 });
 
 test('messaggi: al risveglio del telefono non si dice «Non ancora arrivato» di un messaggio gia\' letto', async () => {
@@ -490,24 +476,24 @@ test('messaggi: al risveglio del telefono non si dice «Non ancora arrivato» di
     const visti = new Set();
     const guarda = async (ms) => { for (let i = 0; i < ms; i += 100) { await passano(100); visti.add(anna.miei().at(-1)); } };
     anna.g.sordo = true;
-    anna.conversazione.mandaTesto('torno subito');
+    anna.conversazione.manda('tornosubito');
     await guarda(3000);
-    assert.deepEqual(luca.arrivati, ['torno subito']);
+    assert.deepEqual(luca.arrivati, [FRASI.tornosubito]);
     ora += 60_000; // il telefono dorme: le sveglie suonano al risveglio, prima che torni la rete
     await guarda(1000);
     anna.g.torna();
     await guarda(3000);
-    assert.deepEqual([...visti], ['torno subito: viaggia', 'torno subito: arrivato']);
+    assert.deepEqual([...visti], [`${FRASI.tornosubito}: viaggia`, `${FRASI.tornosubito}: arrivato`]);
 
     // Se da sveglio passano altri dieci secondi e non si sa niente, lo si dice
     anna.g.sordo = true;
-    anna.conversazione.mandaTesto('ci sei?');
+    anna.conversazione.manda('cipenso');
     await guarda(3000);
     ora += 60_000;
     await guarda(ATTESA_MS - 200);
-    assert.equal(anna.miei().at(-1), 'ci sei?: viaggia');
+    assert.equal(anna.miei().at(-1), `${FRASI.cipenso}: viaggia`);
     await guarda(400);
-    assert.equal(anna.miei().at(-1), 'ci sei?: fermo');
+    assert.equal(anna.miei().at(-1), `${FRASI.cipenso}: fermo`);
 });
 
 /* ------------------------------------------------------------------ */
@@ -551,22 +537,22 @@ test('messaggi: chi si siede per secondo vede subito che si puo\' scrivere', asy
     const t = tavolo();
     t.database.set('luca', { da: 'anna', privata: true, n: 0 }); // Luca era gia' al tavolo
     let siVede = false;
-    const c = creaConversazione({ privata: true, posta: t.siede('anna', 'luca').posta, suCambio: () => { siVede = c.pronta(); } });
+    const c = creaConversazione({ posta: t.siede('anna', 'luca').posta, suCambio: () => { siVede = c.pronta(); } });
     await passano(500);
     assert.equal(siVede, true, 'si puo\' scrivere, e il bottone non compare');
 });
 
 test('messaggi: rifatta la mia cassetta, il primo messaggio nuovo arriva', async () => {
     const { t, anna, luca } = await aTavola();
-    luca.conversazione.mandaTesto('prima');
+    luca.conversazione.manda('ciao');
     await passano(1500);
     // Il gioco aperto in un'altra scheda la toglie: rinasce, e il conto riparte da zero
     t.database.delete('anna');
     for (const { g } of [anna, luca]) { g.saputo.set('anna', null); g.aggiorna('anna'); }
     await passano(500);
-    luca.conversazione.mandaTesto('dopo');
+    luca.conversazione.manda('grazie');
     await passano(1500);
-    assert.deepEqual(anna.arrivati, ['prima', 'dopo']);
+    assert.deepEqual(anna.arrivati, [FRASI.ciao, FRASI.grazie]);
 });
 
 test('frasi pronte: si leggono anche nei browser di qualche anno fa', () => {
@@ -586,14 +572,14 @@ test('frasi pronte: si leggono anche nei browser di qualche anno fa', () => {
 
 test('messaggi: chi rientra trova la sua cassetta, prende quello che aspettava e continua', async () => {
     const t = tavolo();
-    t.database.set('anna', { da: 'luca', privata: true, n: 7, testo: 'ti aspetto' });
+    t.database.set('anna', { da: 'luca', privata: true, n: 7, frase: 'cipenso' });
     const anna = gioca(t, 'anna', 'luca');
     const luca = gioca(t, 'luca', 'anna');
     await passano(500);
-    assert.deepEqual(anna.arrivati, ['ti aspetto']);
-    luca.conversazione.mandaTesto('eccoti');
+    assert.deepEqual(anna.arrivati, [FRASI.cipenso]);
+    luca.conversazione.manda('ciao');
     await passano(1500);
-    assert.deepEqual(anna.arrivati, ['ti aspetto', 'eccoti']);
+    assert.deepEqual(anna.arrivati, [FRASI.cipenso, FRASI.ciao]);
     assert.equal(t.database.get('anna').n, 8);
     assert.ok(t.scritture.every((s) => s.passa));
 });
@@ -601,28 +587,28 @@ test('messaggi: chi rientra trova la sua cassetta, prende quello che aspettava e
 test('messaggi: ricaricata la pagina mentre il mio aspetta ancora, quello dopo fa la fila', async () => {
     const t = tavolo();
     // Il telefono di Luca dorme: il messaggio di prima e' ancora nella sua cassetta
-    t.database.set('luca', { da: 'anna', privata: true, n: 3, testo: 'quello di prima' });
+    t.database.set('luca', { da: 'anna', privata: true, n: 3, frase: 'ciao' });
     const anna = gioca(t, 'anna', 'luca');
     await passano(300);
-    anna.conversazione.mandaTesto('quello dopo');
+    anna.conversazione.manda('grazie');
     await passano(5000);
-    assert.deepEqual([t.database.get('luca').testo, anna.miei()], ['quello di prima', ['quello dopo: viaggia']]);
+    assert.deepEqual([t.database.get('luca').frase, anna.miei()], ['ciao', [`${FRASI.grazie}: viaggia`]]);
     const luca = gioca(t, 'luca', 'anna');
     await passano(2500);
-    assert.deepEqual(luca.arrivati, ['quello di prima', 'quello dopo']);
-    assert.deepEqual(anna.miei(), ['quello dopo: arrivato']);
+    assert.deepEqual(luca.arrivati, [FRASI.ciao, FRASI.grazie]);
+    assert.deepEqual(anna.miei(), [`${FRASI.grazie}: arrivato`]);
     assert.ok(t.scritture.every((s) => s.passa), 'ha provato a scrivere sopra una cassetta piena');
 });
 
 test('messaggi: lo stesso messaggio non compare due volte', async () => {
     const { t, anna, luca } = await aTavola();
-    anna.conversazione.mandaTesto('una volta');
+    anna.conversazione.manda('bellamossa');
     await passano(500);
     // Torna la rete, e il database ripete quello di prima
-    luca.g.saputo.set('luca', { da: 'anna', privata: true, n: 1, testo: 'una volta' });
+    luca.g.saputo.set('luca', { da: 'anna', privata: true, n: 1, frase: 'bellamossa' });
     luca.g.aggiorna('luca');
     await passano(3000);
-    assert.deepEqual(luca.arrivati, ['una volta']);
+    assert.deepEqual(luca.arrivati, [FRASI.bellamossa]);
     assert.ok(t.scritture.every((s) => s.passa));
 });
 
@@ -630,12 +616,12 @@ test('messaggi: in una scheda nascosta la conferma arriva prima, e il messaggio 
     // Il browser rallenta le sveglie delle schede nascoste: chi ha scritto vede
     // il suo messaggio nella cassetta un secondo dopo la risposta del database
     const { anna, luca } = await aTavola({ anna: { ritardoEco: 1000 } });
-    anna.conversazione.mandaTesto('sono ancora qui');
+    anna.conversazione.manda('cipenso');
     await passano(500);
-    assert.deepEqual(anna.miei(), ['sono ancora qui: viaggia']);
+    assert.deepEqual(anna.miei(), [`${FRASI.cipenso}: viaggia`]);
     await passano(2000);
-    assert.deepEqual(anna.miei(), ['sono ancora qui: arrivato']);
-    assert.deepEqual(luca.arrivati, ['sono ancora qui']);
+    assert.deepEqual(anna.miei(), [`${FRASI.cipenso}: arrivato`]);
+    assert.deepEqual(luca.arrivati, [FRASI.cipenso]);
 });
 
 /* ------------------------------------------------------------------ */
@@ -644,18 +630,18 @@ test('messaggi: in una scheda nascosta la conferma arriva prima, e il messaggio 
 
 test('messaggi: chi esce toglie la sua cassetta, e dopo non succede piu\' niente', async () => {
     const { t, anna, luca } = await aTavola();
-    anna.conversazione.mandaTesto('ciao, devo andare');
+    anna.conversazione.manda('allaprossima');
     anna.conversazione.chiudi();
     anna.conversazione.chiudi();
     const { cambi } = anna;
     await passano(ATTESA_MS * 2);
 
-    assert.deepEqual(luca.arrivati, ['ciao, devo andare'], 'il saluto e\' andato perso');
+    assert.deepEqual(luca.arrivati, [FRASI.allaprossima], 'il saluto e\' andato perso');
     assert.equal(t.scritture.filter((s) => s.chi === 'anna' && s.di === 'luca').length, 1, 'il saluto appena mandato non si toglie dalla cassetta');
     assert.equal(t.database.has('anna'), false);
     assert.equal(anna.cambi, cambi, 'ha ridisegnato dopo l\'uscita');
     assert.equal(anna.conversazione.pronta(), false);
-    assert.equal(anna.conversazione.mandaTesto('dopo'), false);
+    assert.equal(anna.conversazione.manda('grazie'), false);
     assert.equal(luca.conversazione.smesso(), true);
     luca.conversazione.chiudi();
     await passano(500);
@@ -669,9 +655,9 @@ test('messaggi: chi esce si riprende il messaggio che l\'altro non ha mai preso'
     // Luca ha la cassetta, ma il suo telefono si e' spento
     t.siede('luca', 'anna').posta.apri();
     await passano(300);
-    anna.conversazione.mandaTesto('il codice del portone');
+    anna.conversazione.manda('tornosubito');
     await passano(ATTESA_MS + 100);
-    assert.equal(t.database.get('luca').testo, 'il codice del portone');
+    assert.equal(t.database.get('luca').frase, 'tornosubito');
     anna.conversazione.chiudi();
     await passano(500);
     assert.deepEqual(t.database.get('luca'), { da: 'anna', privata: true, n: 1 });
@@ -683,7 +669,7 @@ test('messaggi: chi esce appena ripreso in mano il telefono si riprende lo stess
     const anna = gioca(t, 'anna', 'luca');
     t.siede('luca', 'anna').posta.apri();
     await passano(300);
-    anna.conversazione.mandaTesto('il codice del portone');
+    anna.conversazione.manda('tornosubito');
     await passano(3000);
     ora += 60_000; // il telefono di Anna dorme
     await passano(2000);

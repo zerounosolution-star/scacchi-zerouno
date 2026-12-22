@@ -1,15 +1,15 @@
 /**
  * I MESSAGGI, SULLO SCHERMO
  *
- * Come viaggiano lo decide online/messaggi.js; qui si vedono e si scrivono.
+ * Come viaggiano lo decide online/messaggi.js; qui si vedono e si mandano.
+ * Solo frasi pronte, tre o quattro alla volta, quelle del momento (22.12.2026).
  * Un pezzo di pagina solo (#messaggi), in due posti:
  *
  * - sul computer sta a destra, sopra «Mosse», sempre aperto;
  * - sul telefono resta chiuso. Accanto a «Tocca a te» c'e' il bottone
- *   «Messaggi», e il pannello si apre IN ALTO, sopra il nome dell'avversario:
- *   la tastiera copre la parte bassa dello schermo, e un campo in basso
- *   finirebbe sotto. Cosi' mentre si scrive si vede la scacchiera. Mandato il
- *   messaggio si chiude da solo, e si torna a giocare.
+ *   «Messaggi», e il pannello si apre IN BASSO, dove sta il pollice, senza
+ *   coprire la scacchiera. Toccata una frase si chiude da solo, e si torna a
+ *   giocare.
  *
  * Quello che arriva compare in un fumetto accanto a chi l'ha scritto, per
  * qualche secondo, senza coprire un pezzo e senza spostare il fuoco.
@@ -18,14 +18,15 @@
  * due le parti («ci sono tanti bottoni che ti distraggono», il titolare,
  * 27.11.2026). Chi guarda una partita altrui non lo vede.
  *
- * Le parole che arrivano le ha scritte un'altra persona: si mostrano sempre
- * come testo, mai come HTML, e un indirizzo non diventa mai un link.
+ * Le parole sono sempre nostre; il nome no, l'ha scelto un'altra persona: si
+ * mostra come testo, mai come HTML.
  */
 
+import { chess, state } from '../core/state.js';
 import { playChessSound } from '../core/sound.js';
 import { showToast } from '../core/utils.js';
 import { nomeAutomatico, NOME_NASCOSTO } from '../online/nomi.js';
-import { creaConversazione, frasePronta, FRASI_FRA_AMICI, FRASI_COL_MONDO } from '../online/messaggi.js';
+import { creaConversazione, frasePronta, momento, FRASI_DEL_MOMENTO } from '../online/messaggi.js';
 import { chiudiFoglio, foglioAperto } from './fogli.js';
 
 /** Quanto resta il fumetto: il tempo di alzare gli occhi e leggere due righe. */
@@ -48,7 +49,7 @@ const CHIAVE_SPENTI = 'zerouno_messaggi';
 /** Vero quando la pagina ha il posto per i messaggi: subito dopo un aggiornamento puo' essere quella di prima. */
 let pagina = false;
 
-/** Con chi si gioca adesso: { posta, privata, nome }, o null. */
+/** Con chi si gioca adesso: { posta, nome }, o null. */
 let tavolo = null;
 let conversazione = null;
 
@@ -64,9 +65,6 @@ let ultimo = null;
 /** L'ultimo mandato dal telefono: il pannello e' chiuso, e com'e' andata lo dice il bottone. */
 let seguito = null;
 
-/** Dov'era la pagina prima di aprire il pannello. */
-let scorrimento = 0;
-
 /** Vero se il pannello l'ha aperto un dito (o il mouse), falso se un tasto. */
 let colDito = false;
 
@@ -78,11 +76,14 @@ let colDito = false;
  */
 let spostato = -Infinity;
 
-/** Dove stanno «Invia» e le frasi nel pannello aperto, per accorgersi quando si spostano. */
-let comandi = null;
+/** Quando le frasi sono diventate altre, o si sono mosse: vale solo per loro. */
+let cambiate = -Infinity;
+
+/** Dove stanno le frasi nel pannello aperto, per accorgersi quando si spostano. */
+let dove = null;
 
 /** Vero per un tocco partito prima. Un tasto non punta da nessuna parte: il suo `detail` e' zero, e passa sempre. */
-const troppoPresto = (evento) => evento.detail > 0 && performance.now() - spostato < DITO_MS;
+const troppoPresto = (evento, da = spostato) => evento.detail > 0 && performance.now() - da < DITO_MS;
 
 const el = (id) => document.getElementById(id);
 const sulComputer = () => Boolean(window.matchMedia && window.matchMedia('(min-width: 900px)').matches);
@@ -145,30 +146,41 @@ function nomeScelto() {
 
 const chiScrive = () => nomeScelto() || 'L\'avversario';
 
-/** «Scrivi a Luca», «Scrivi ad Anna». */
-const scriviA = (nome) => (nome ? `Scrivi ${/^a/i.test(nome) ? 'ad' : 'a'} ${nome}` : 'Scrivi un messaggio');
-
 /** Le scritte della conversazione che comincia. */
 function preparaPannello() {
-    const { privata } = tavolo;
-    const nome = nomeScelto();
-    el('messaggiTitolo').textContent = `Messaggi con ${nome || 'l\'avversario'}`;
-    mostra('messaggiForm', privata);
-    el('messaggioInput').placeholder = scriviA(nome);
+    el('messaggiTitolo').textContent = `Messaggi con ${nomeScelto() || 'l\'avversario'}`;
     el('messaggiElenco').replaceChildren();
+}
 
+function bottoneFrase(codice) {
+    const bottone = document.createElement('button');
+    bottone.type = 'button';
+    bottone.className = 'zu-frase';
+    bottone.textContent = frasePronta(codice);
+    bottone.addEventListener('click', () => {
+        if (conversazione && conversazione.manda(codice)) mandato();
+    });
+    return bottone;
+}
+
+/** Le frasi di questo momento della partita. Vero se sono cambiate. */
+function mettiFrasi() {
     const frasi = el('messaggiFrasi');
-    frasi.replaceChildren();
-    for (const codice of privata ? FRASI_FRA_AMICI : FRASI_COL_MONDO) {
-        const bottone = document.createElement('button');
-        bottone.type = 'button';
-        bottone.className = 'zu-frase';
-        bottone.textContent = frasePronta(codice);
-        bottone.addEventListener('click', () => {
-            if (conversazione && conversazione.mandaFrase(codice)) mandato();
-        });
-        frasi.append(bottone);
-    }
+    // Dalla posizione, non dalla storia: chi rientra a meta' partita la storia non ce l'ha
+    const adesso = momento(Number(chess.fen().split(' ')[5]), state.matchEnded);
+    if (frasi.dataset.momento === adesso) return false;
+    const cEraIlFuoco = frasi.contains(document.activeElement);
+    frasi.dataset.momento = adesso;
+    frasi.replaceChildren(...FRASI_DEL_MOMENTO[adesso].map(bottoneFrase));
+    // Chi stava toccando «Bella mossa!» non deve mandare quella che ci compare al posto suo
+    cambiate = performance.now();
+    if (cEraIlFuoco) el('messaggi').focus({ preventScroll: true });
+    return true;
+}
+
+/** La partita e' andata avanti (ui/panels.js): forse le frasi sono altre. */
+export function seguiLaPartita() {
+    if (conversazione && mettiFrasi()) disegna();
 }
 
 const STATI = { fermo: 'Non ancora arrivato', perso: 'Non inviato', chissa: 'Forse non arrivato' };
@@ -182,7 +194,6 @@ function nuovaRiga({ mio, testo }) {
     chi.textContent = `${mio ? 'Tu' : chiScrive()}: `;
     const parole = document.createElement('span');
     parole.className = 'zu-messaggio__testo';
-    parole.dir = 'auto'; // l'arabo e l'ebraico si leggono da destra
     parole.textContent = testo;
     const stato = document.createElement('span');
     stato.className = 'zu-messaggio__stato';
@@ -199,10 +210,10 @@ function scorriAgliUltimi(quanti = 1) {
         elenco.style.setProperty('--da-leggere', `${elenco.scrollHeight - riga.offsetTop}px`);
         elenco.scrollTop = riga.offsetTop;
     }
-    // Finche' l'elenco cresce, «Invia» e le frasi scendono
+    // Il pannello sta in fondo: di solito cresce verso l'alto e le frasi restano ferme. Se si muovono, si aspetta
     const adesso = aperto() ? el('messaggiFrasi').getBoundingClientRect().top : null;
-    if (adesso !== comandi) spostato = performance.now();
-    comandi = adesso;
+    if (adesso !== dove) cambiate = performance.now();
+    dove = adesso;
 }
 
 /** Tutto quello che si vede, da com'e' la conversazione adesso. */
@@ -210,11 +221,10 @@ function disegna() {
     const messaggi = conversazione ? conversazione.messaggi : [];
     const pronta = Boolean(conversazione && conversazione.pronta());
 
-    // Si vede finche' si puo' scrivere, o finche' c'e' qualcosa da rileggere. E se l'altro
-    // smette mentre gli si scrive: sparire senza una parola sembrerebbe un guasto
+    // Si vede finche' si puo' scrivere, o finche' c'e' qualcosa da rileggere. E se l'altro smette
+    // mentre si sceglie una frase: sparire senza una parola sembrerebbe un guasto
     const smesso = Boolean(conversazione && conversazione.smesso());
-    const scrivevo = aperto() || el('messaggioInput').value !== '';
-    const serve = pronta || messaggi.length > 0 || (smesso && scrivevo);
+    const serve = pronta || messaggi.length > 0 || (smesso && aperto());
     if (!serve) chiudiPannello();
     document.body.dataset.messaggi = serve ? (aperto() ? 'aperti' : 'si') : '';
     // Lo fa gia' il foglio di stile. Questo e' per chi, subito dopo una pubblicazione, ha ancora quello di prima
@@ -237,9 +247,7 @@ function disegna() {
 
     let nota = '';
     if (smesso) nota = `${chiScrive()} non riceve più messaggi.`;
-    else if (!messaggi.length && tavolo) {
-        nota = tavolo.privata ? 'Mai scrivere password o codici.' : 'Con chi non conosci, solo frasi pronte.';
-    }
+    else if (!messaggi.length && tavolo) nota = 'Tocca una frase: parte subito.';
     el('messaggiNota').textContent = nota;
     if (nota && sulComputer() && el('messaggiNota').classList.contains('hidden')) spinge = true;
     mostra('messaggiNota', Boolean(nota));
@@ -247,8 +255,8 @@ function disegna() {
     if (spinge) scorriAgliUltimi();
 
     // Quando non riceve piu', o ne ha gia' troppi da prendere, non si manda
+    mettiFrasi();
     const fermo = !pronta || conversazione.piena();
-    el('messaggiInvia').disabled = fermo;
     for (const bottone of el('messaggiFrasi').children) bottone.disabled = fermo;
 
     const numero = el('messaggiNuovi');
@@ -256,11 +264,10 @@ function disegna() {
     mostra('messaggiNuovi', daLeggere > 0);
     el('messaggiBtn').setAttribute('aria-label', daLeggere ? `Messaggi, da leggere: ${daLeggere}` : 'Messaggi');
 
-    // A partita finita con un amico: scrivergli, invece di invitarne un altro
-    const alTavolo = pronta && tavolo.privata;
-    mostra('modalScriviBtn', alTavolo);
-    mostra('challengeFriendBtn', !alTavolo);
-    if (alTavolo) el('modalScriviBtn').textContent = scriviA(nomeScelto());
+    // A partita finita con l'altro ancora li': salutarlo, invece di invitare un amico
+    mostra('modalScriviBtn', pronta);
+    mostra('challengeFriendBtn', !pronta);
+    if (pronta) el('modalScriviBtn').textContent = `Saluta ${nomeScelto() || 'l\'avversario'}`;
 
     dilloSulBottone();
 }
@@ -291,9 +298,7 @@ function scriviNelFoglio(testo) {
     const riga = el('modalMessaggio');
     const bottoni = () => el('modalPlayAgainBtn').getBoundingClientRect().top;
     const prima = bottoni();
-    const parole = document.createElement('bdi'); // l'arabo e l'ebraico si leggono da destra, il nome davanti no
-    parole.textContent = testo;
-    riga.replaceChildren(`${chiScrive()}: `, parole);
+    riga.textContent = `${chiScrive()}: ${testo}`;
     mostra('modalMessaggio', true);
     // Una riga in piu' spinge giu' i bottoni: scorre il foglio, e loro restano sotto il dito
     riga.parentElement.scrollTop += bottoni() - prima;
@@ -368,32 +373,28 @@ function apriPannello(evento) {
     // Un clic fatto da tastiera non ha colpi: il suo `detail` e' zero
     colDito = evento.detail > 0;
     if (!sulComputer()) {
-        scorrimento = window.scrollY;
         document.body.dataset.messaggi = 'aperti';
         el('messaggiBtn').setAttribute('aria-expanded', 'true');
-        // In cima, cosi' sotto il pannello resta la scacchiera
-        window.scrollTo(0, 0);
+        spostato = performance.now();
     }
     const nuovi = daLeggere;
     disegna();
     scorriAgliUltimi(nuovi);
-    const campo = el('messaggioInput');
     // Con la pagina ingrandita con due dita il pannello puo' aprirsi fuori da quello che si vede: allora si lascia scorrere
     const ingrandita = Boolean(window.visualViewport && window.visualViewport.scale > 1);
-    (tavolo.privata && conversazione.pronta() ? campo : el('messaggi')).focus({ preventScroll: !ingrandita });
+    el('messaggi').focus({ preventScroll: !ingrandita });
 }
 
-function chiudiPannello({ tornaDovEra = true } = {}) {
+function chiudiPannello() {
     if (!aperto()) return;
     const cEraIlFuoco = el('messaggi').contains(document.activeElement);
     document.body.dataset.messaggi = 'si';
-    comandi = null;
+    dove = null;
     el('messaggiBtn').setAttribute('aria-expanded', 'false');
-    if (tornaDovEra) window.scrollTo(0, scorrimento);
     /*
-     * Il fuoco torna al bottone, e la tastiera del telefono si chiude. Il bordo
-     * che dice dov'e' il fuoco serve a chi usa i tasti: chi ha toccato lo vedrebbe
-     * restare acceso, come se ci fosse qualcosa da fare.
+     * Il fuoco torna al bottone. Il bordo che dice dov'e' il fuoco serve a chi
+     * usa i tasti: chi ha toccato lo vedrebbe restare acceso, come se ci fosse
+     * qualcosa da fare.
      */
     if (cEraIlFuoco) el('messaggiBtn').focus(colDito ? { preventScroll: true, focusVisible: false } : { preventScroll: true });
 }
@@ -402,7 +403,7 @@ function chiudiPannello({ tornaDovEra = true } = {}) {
 function avvia() {
     if (!tavolo || !accesi) return;
     preparaPannello();
-    conversazione = creaConversazione({ privata: tavolo.privata, posta: tavolo.posta, suCambio: disegna, suArrivo: arrivato });
+    conversazione = creaConversazione({ posta: tavolo.posta, suCambio: disegna, suArrivo: arrivato });
     disegna();
 }
 
@@ -415,7 +416,6 @@ function ferma() {
     daLeggere = 0;
     clearTimeout(svegliaConferma);
     el('messaggiBtnTesto').textContent = 'Messaggi';
-    el('messaggioInput').value = '';
     el('messaggiElenco').replaceChildren();
     annuncia('');
     nascondiFumetto();
@@ -428,9 +428,8 @@ function ferma() {
  * online/firestore.js quando l'avversario c'e'.
  *
  * @param {object} nuovo
- * @param {boolean} nuovo.privata  un amico invitato (testo libero) o uno sconosciuto (solo frasi)
- * @param {string} nuovo.nome      il nome dell'altro, gia' ripulito
- * @param {object} nuovo.posta     chi porta i messaggi (vedi creaConversazione)
+ * @param {string} nuovo.nome   il nome dell'altro, gia' ripulito
+ * @param {object} nuovo.posta  chi porta i messaggi (vedi creaConversazione)
  */
 export function apriMessaggi(nuovo) {
     if (!pagina) return;
@@ -452,57 +451,26 @@ export function setupMessaggi() {
     leggiScelta();
     disegnaScelta();
 
-    const campo = el('messaggioInput');
     el('messagesToggleBtn').addEventListener('click', cambiaScelta);
     el('messaggiBtn').addEventListener('click', apriPannello);
     el('messaggioArrivato').addEventListener('click', apriPannello);
-    el('messaggiChiudi').addEventListener('click', () => chiudiPannello());
+    el('messaggiChiudi').addEventListener('click', chiudiPannello);
 
-    // Col 'mousedown' il fuoco lascerebbe il campo, e la tastiera del telefono si chiuderebbe
-    for (const id of ['messaggiForm', 'messaggiFrasi', 'gameOverModal']) {
-        for (const tipo of ['mousedown', 'click']) {
-            el(id).addEventListener(tipo, (evento) => {
-                if (!troppoPresto(evento)) return;
-                evento.preventDefault();
-                evento.stopPropagation();
-            }, true);
-        }
+    for (const [id, da] of [['messaggiFrasi', () => Math.max(spostato, cambiate)], ['gameOverModal', () => spostato]]) {
+        el(id).addEventListener('click', (evento) => {
+            if (!troppoPresto(evento, da())) return;
+            evento.preventDefault();
+            evento.stopPropagation();
+        }, true);
     }
-
-    // Un modulo vero: Invio manda da solo, anche dalla tastiera del telefono
-    el('messaggiForm').addEventListener('submit', (evento) => {
-        evento.preventDefault();
-        if (!conversazione || !conversazione.mandaTesto(campo.value)) return;
-        campo.value = '';
-        mandato();
-    });
 
     el('messaggi').addEventListener('keydown', (evento) => {
         if (evento.key === 'Escape' && aperto()) chiudiPannello();
     });
 
-    /*
-     * Sul telefono, toccando la scacchiera il pannello si chiude. Se si stava
-     * scrivendo il tocco fa solo quello: serviva a togliere la tastiera, non
-     * a muovere un pezzo. Quello che si era scritto resta nel campo.
-     * La pagina non si muove: la casa sotto il dito deve restare quella.
-     * Una tavoletta di traverso ha il disegno del computer, dove il pannello
-     * resta: li' si toglie solo la tastiera, che copre mezza scacchiera.
-     */
+    // Sul telefono, toccando la scacchiera il pannello si chiude, e il tocco vale: si torna a giocare con un gesto solo
     for (const tipo of ['touchstart', 'mousedown']) {
-        el('boardWrapper').addEventListener(tipo, (evento) => {
-            const scriveva = document.activeElement === campo;
-            if (sulComputer()) {
-                if (!scriveva || tipo === 'mousedown' || !window.matchMedia('(pointer: coarse)').matches) return;
-                campo.blur();
-            } else {
-                if (!aperto()) return;
-                chiudiPannello({ tornaDovEra: false });
-                if (!scriveva) return;
-            }
-            evento.preventDefault();
-            evento.stopPropagation();
-        }, { capture: true, passive: false });
+        el('boardWrapper').addEventListener(tipo, chiudiPannello, { capture: true, passive: true });
     }
 
     document.addEventListener('visibilitychange', () => {
@@ -522,15 +490,16 @@ export function setupMessaggi() {
 
     // La partita e' finita, e subito dopo si apre il foglio dell'esito: copre tutto, i messaggi continuano
     window.addEventListener('zu:partita-finita', () => {
-        // Chi sta scrivendo ha le dita in movimento, e sotto gli compare «Gioca ancora»
-        const scriveva = aperto() || document.activeElement === campo;
+        // Chi sta scegliendo una frase ha il dito in movimento, e sotto gli compare «Gioca ancora»
+        const sceglieva = aperto() || el('messaggi').contains(document.activeElement);
         // Un saluto mandato un attimo prima di abbandonare passa nel foglio, o non lo legge nessuno
         const inVista = !el('messaggioArrivato').classList.contains('hidden');
         if (ultimo && (inVista || performance.now() - ultimo.quando < FUMETTO_MS)) scriviNelFoglio(ultimo.testo);
         else mostra('modalMessaggio', false);
         nascondiFumetto();
         chiudiPannello();
-        if (scriveva) spostato = performance.now();
+        seguiLaPartita(); // le frasi dei saluti
+        if (sceglieva) spostato = performance.now();
     });
     el('modalScriviBtn').addEventListener('click', (evento) => {
         chiudiFoglio('gameOverModal');

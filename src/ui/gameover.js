@@ -129,8 +129,9 @@ export function concludiPartita({ vincitore = null, motivo = MOTIVI.patta } = {}
     titoloEl.dataset.esito = tonoEsito(chi);
     document.getElementById('modalOutcomeSubtitle').textContent = motivo;
 
-    // Chi sta scrivendo un messaggio non deve far partire un'altra partita con lo spazio
-    const scrive = document.activeElement && document.activeElement.id === 'messaggioInput';
+    // Chi sta scegliendo una frase coi tasti non deve far partire un'altra partita con lo spazio
+    const messaggi = document.getElementById('messaggi');
+    const scrive = Boolean(messaggi && messaggi.contains(document.activeElement));
 
     /*
      * La fascia dell'installazione aspetta qui: chi ha appena giocato

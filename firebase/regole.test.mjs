@@ -484,13 +484,13 @@ async function tavoloConCassette(privata) {
 test('messaggi: due amici si scrivono, uno alla volta, e alla fine non resta niente', async () => {
     const id = await tavoloConCassette(true);
     const dove = messaggi(id);
-    await permesso(scrivi(BRUNO, ANNA, cassetta(BRUNO, true, 1, { testo: 'Ciao Anna, hai visto la torre?' }), dove), 'Bruno scrive ad Anna');
+    await permesso(scrivi(BRUNO, ANNA, cassetta(BRUNO, true, 1, { frase: 'ciao' }), dove), 'Bruno scrive ad Anna');
     await permesso(leggi(ANNA, ANNA, dove), 'Anna legge');
     await permesso(leggi(BRUNO, ANNA, dove), 'Bruno vede se Anna l\'ha preso');
     await permesso(scrivi(ANNA, ANNA, cassetta(BRUNO, true, 1), dove), 'Anna lo prende: la cassetta torna vuota');
     await permesso(scrivi(ANNA, BRUNO, cassetta(ANNA, true, 1, { frase: 'bellamossa' }), dove), 'Anna manda una frase pronta');
     await permesso(scrivi(BRUNO, BRUNO, cassetta(ANNA, true, 1), dove), 'Bruno la prende');
-    await permesso(scrivi(BRUNO, ANNA, cassetta(BRUNO, true, 2, { testo: 'x'.repeat(140) }), dove), '140 caratteri');
+    await permesso(scrivi(BRUNO, ANNA, cassetta(BRUNO, true, 2, { frase: 'x'.repeat(16) }), dove), 'un codice nuovo, di 16 lettere');
     await permesso(scrivi(BRUNO, ANNA, cassetta(BRUNO, true, 2), dove), 'Bruno si riprende il suo');
     await permesso(cancella(ANNA, ANNA, dove), 'Anna esce');
     await permesso(cancella(BRUNO, BRUNO, dove), 'Bruno esce');
@@ -500,23 +500,27 @@ test('messaggi: due amici si scrivono, uno alla volta, e alla fine non resta nie
 test('messaggi: anche a partita finita ci si puo\' salutare', async () => {
     const id = await prepara('finished', { isPrivate: true });
     await permesso(scrivi(ANNA, ANNA, cassetta(BRUNO, true), messaggi(id)), 'Anna riapre dopo la fine');
-    await permesso(scrivi(BRUNO, ANNA, cassetta(BRUNO, true, 1, { testo: 'Bella partita!' }), messaggi(id)), 'Bruno saluta');
+    await permesso(scrivi(BRUNO, ANNA, cassetta(BRUNO, true, 1, { frase: 'bengiocato' }), messaggi(id)), 'Bruno saluta');
 });
 
-test('messaggi: fra sconosciuti passano solo le frasi pronte', async () => {
-    const id = await tavoloConCassette(false);
-    const dove = messaggi(id);
-    await permesso(scrivi(BRUNO, ANNA, cassetta(BRUNO, false, 1, { frase: 'ciao' }), dove), 'una frase pronta');
-    await permesso(scrivi(ANNA, ANNA, cassetta(BRUNO, false, 1), dove), 'Anna la prende');
-    await negato(scrivi(BRUNO, ANNA, cassetta(BRUNO, false, 2, { testo: 'dove abiti?' }), dove), 'un testo libero');
-    await negato(scrivi(BRUNO, ANNA, cassetta(BRUNO, true, 2, { testo: 'dove abiti?' }), dove), 'un testo libero dicendo che e\' privata');
-    await negato(scrivi(BRUNO, ANNA, cassetta(BRUNO, false, 2, { frase: 'ciao', testo: 'dove abiti?' }), dove), 'frase e testo insieme');
-    for (const frase of ['Ciao', 'ciao a te', 'x', 'a'.repeat(17), '3391234567', 'www.sito', '', 'ciao\n', 'cià']) {
-        await negato(scrivi(BRUNO, ANNA, cassetta(BRUNO, false, 2, { frase }), dove), `un testo travestito da codice: «${frase}»`);
+test('messaggi: passano solo le frasi pronte, fra sconosciuti e fra amici', async () => {
+    for (const privata of [false, true]) {
+        const id = await tavoloConCassette(privata);
+        const dove = messaggi(id);
+        await permesso(scrivi(BRUNO, ANNA, cassetta(BRUNO, privata, 1, { frase: 'ciao' }), dove), 'una frase pronta');
+        await permesso(scrivi(ANNA, ANNA, cassetta(BRUNO, privata, 1), dove), 'Anna la prende');
+        for (const testo of ['dove abiti?', 'ciao', 'x']) {
+            await negato(scrivi(BRUNO, ANNA, cassetta(BRUNO, privata, 2, { testo }), dove), `un testo libero: «${testo}»`);
+            await negato(scrivi(BRUNO, ANNA, cassetta(BRUNO, !privata, 2, { testo }), dove), 'cambiando il tipo di tavolo');
+            await negato(scrivi(BRUNO, ANNA, cassetta(BRUNO, privata, 2, { frase: 'ciao', testo }), dove), 'frase e testo insieme');
+        }
+        for (const frase of ['Ciao', 'ciao a te', 'x', 'a'.repeat(17), '3391234567', 'www.sito', '', 'ciao\n', 'cià']) {
+            await negato(scrivi(BRUNO, ANNA, cassetta(BRUNO, privata, 2, { frase }), dove), `un testo travestito da codice: «${frase}»`);
+        }
+        // «privata» deve dire la verita' sulla stanza: la scrive anche il gioco di prima
+        await permesso(cancella(ANNA, ANNA, dove), 'Anna chiude');
+        await negato(scrivi(ANNA, ANNA, cassetta(BRUNO, !privata), dove), 'una cassetta che dice il falso sulla stanza');
     }
-    // E nemmeno chi riceve puo' aprire una cassetta che accetta il testo libero
-    await permesso(cancella(ANNA, ANNA, dove), 'Anna chiude');
-    await negato(scrivi(ANNA, ANNA, cassetta(BRUNO, true), dove), 'una cassetta «privata» in una partita col mondo');
 });
 
 test('messaggi: un terzo non legge, non ascolta, non scrive e non toglie', async () => {
@@ -530,13 +534,13 @@ test('messaggi: un terzo non legge, non ascolta, non scrive e non toglie', async
 
     await permesso(scrivi(ANNA, ANNA, cassetta(BRUNO, true), dove), 'Anna apre');
     for (const momento of ['vuota', 'piena']) {
-        if (momento === 'piena') await permesso(scrivi(BRUNO, ANNA, cassetta(BRUNO, true, 1, { testo: 'solo per te' }), dove), 'Bruno scrive');
+        if (momento === 'piena') await permesso(scrivi(BRUNO, ANNA, cassetta(BRUNO, true, 1, { frase: 'grazie' }), dove), 'Bruno scrive');
         await negato(leggi(CARLA, ANNA, dove), `Carla legge (${momento})`);
         await negato(scrivi(CARLA, ANNA, cassetta(BRUNO, true, 1), dove), `Carla svuota (${momento})`);
         await negato(cancella(CARLA, ANNA, dove), `Carla cancella (${momento})`);
-        await negato(scrivi(CARLA, ANNA, cassetta(CARLA, true, 2, { testo: 'sono io' }), dove), `Carla scrive (${momento})`);
-        await negato(scrivi(CARLA, ANNA, cassetta(BRUNO, true, 2, { testo: 'sono Bruno' }), dove), `Carla si finge Bruno (${momento})`);
-        await negato(scrivi(null, ANNA, cassetta(BRUNO, true, 2, { testo: 'nessuno' }), dove), `senza accesso (${momento})`);
+        await negato(scrivi(CARLA, ANNA, cassetta(CARLA, true, 2, { frase: 'ciao' }), dove), `Carla scrive (${momento})`);
+        await negato(scrivi(CARLA, ANNA, cassetta(BRUNO, true, 2, { frase: 'ciao' }), dove), `Carla si finge Bruno (${momento})`);
+        await negato(scrivi(null, ANNA, cassetta(BRUNO, true, 2, { frase: 'ciao' }), dove), `senza accesso (${momento})`);
     }
     await negato(scrivi(CARLA, CARLA, cassetta(ANNA, true), dove), 'Carla apre una cassetta sua a quel tavolo');
     await negato(scrivi(CARLA, BRUNO, cassetta(ANNA, true), dove), 'Carla apre quella di Bruno');
@@ -548,38 +552,38 @@ test('messaggi: un terzo non legge, non ascolta, non scrive e non toglie', async
 test('messaggi: chi scrive rispetta il passo di chi riceve', async () => {
     const id = await tavoloConCassette(true);
     const dove = messaggi(id);
-    const testo = { testo: 'ciao' };
-    await negato(scrivi(BRUNO, ANNA, cassetta(BRUNO, true, 0, testo), dove), 'lo stesso numero');
-    await negato(scrivi(BRUNO, ANNA, cassetta(BRUNO, true, 2, testo), dove), 'un numero saltato');
-    await permesso(scrivi(BRUNO, ANNA, cassetta(BRUNO, true, 1, testo), dove), 'il primo');
-    await negato(scrivi(BRUNO, ANNA, cassetta(BRUNO, true, 2, testo), dove), 'un secondo sopra il primo');
-    await negato(scrivi(BRUNO, ANNA, cassetta(BRUNO, true, 1, { testo: 'cambiato' }), dove), 'il primo cambiato');
+    const frase = { frase: 'ciao' };
+    await negato(scrivi(BRUNO, ANNA, cassetta(BRUNO, true, 0, frase), dove), 'lo stesso numero');
+    await negato(scrivi(BRUNO, ANNA, cassetta(BRUNO, true, 2, frase), dove), 'un numero saltato');
+    await permesso(scrivi(BRUNO, ANNA, cassetta(BRUNO, true, 1, frase), dove), 'il primo');
+    await negato(scrivi(BRUNO, ANNA, cassetta(BRUNO, true, 2, frase), dove), 'un secondo sopra il primo');
+    await negato(scrivi(BRUNO, ANNA, cassetta(BRUNO, true, 1, { frase: 'grazie' }), dove), 'il primo cambiato');
     await negato(cancella(BRUNO, ANNA, dove), 'Bruno toglie la cassetta di Anna');
     await permesso(scrivi(BRUNO, ANNA, cassetta(BRUNO, true, 1), dove), 'Bruno si riprende il suo');
     await negato(scrivi(BRUNO, ANNA, cassetta(BRUNO, true, 0), dove), 'Bruno azzera il conto');
-    await permesso(scrivi(BRUNO, ANNA, cassetta(BRUNO, true, 2, testo), dove), 'il prossimo, col numero dopo');
+    await permesso(scrivi(BRUNO, ANNA, cassetta(BRUNO, true, 2, frase), dove), 'il prossimo, col numero dopo');
 
     // Il tetto per partita
     await scrivi('amministratore', ANNA, cassetta(BRUNO, true, 499), dove);
-    await permesso(scrivi(BRUNO, ANNA, cassetta(BRUNO, true, 500, testo), dove), 'il cinquecentesimo');
+    await permesso(scrivi(BRUNO, ANNA, cassetta(BRUNO, true, 500, frase), dove), 'il cinquecentesimo');
     await permesso(scrivi(ANNA, ANNA, cassetta(BRUNO, true, 500), dove), 'Anna lo prende');
-    await negato(scrivi(BRUNO, ANNA, cassetta(BRUNO, true, 501, testo), dove), 'uno di piu\'');
+    await negato(scrivi(BRUNO, ANNA, cassetta(BRUNO, true, 501, frase), dove), 'uno di piu\'');
 
     // Anna ha chiuso: Bruno non le scrive piu', e non puo' riaprirla lui
     await permesso(cancella(ANNA, ANNA, dove), 'Anna chiude');
-    await negato(scrivi(BRUNO, ANNA, cassetta(BRUNO, true, 1, testo), dove), 'scrivere a chi ha chiuso');
+    await negato(scrivi(BRUNO, ANNA, cassetta(BRUNO, true, 1, frase), dove), 'scrivere a chi ha chiuso');
     await negato(scrivi(BRUNO, ANNA, cassetta(BRUNO, true), dove), 'riaprirla al posto suo');
 });
 
 test('messaggi: chi riceve non fabbrica parole dell\'altro', async () => {
     const id = await tavoloConCassette(true);
     const dove = messaggi(id);
-    await negato(scrivi(ANNA, ANNA, cassetta(BRUNO, true, 1, { testo: 'l\'ha detto Bruno' }), dove), 'Anna scrive nella sua');
+    await negato(scrivi(ANNA, ANNA, cassetta(BRUNO, true, 1, { frase: 'ciao' }), dove), 'Anna scrive nella sua');
     await negato(scrivi(ANNA, ANNA, cassetta(ANNA, true, 0), dove), 'Anna si mette al posto di Bruno');
     await negato(scrivi(ANNA, ANNA, cassetta(CARLA, true, 0), dove), 'Anna cambia con chi parla');
     await negato(scrivi(ANNA, ANNA, cassetta(BRUNO, false, 0), dove), 'Anna cambia «privata»');
     await permesso(cancella(ANNA, ANNA, dove), 'Anna chiude');
-    await negato(scrivi(ANNA, ANNA, cassetta(BRUNO, true, 0, { testo: 'l\'ha detto Bruno' }), dove), 'una cassetta che nasce piena');
+    await negato(scrivi(ANNA, ANNA, cassetta(BRUNO, true, 0, { frase: 'ciao' }), dove), 'una cassetta che nasce piena');
     await negato(scrivi(ANNA, ANNA, cassetta(BRUNO, true, 7), dove), 'una cassetta che nasce col conto avanti');
     await negato(scrivi(ANNA, ANNA, cassetta(ANNA, true), dove), 'una cassetta per parlare da sola');
 });
@@ -588,16 +592,16 @@ test('messaggi: solo i campi previsti, del tipo giusto e di misura ragionevole',
     const id = await tavoloConCassette(true);
     const dove = messaggi(id);
     const sbagliati = [
-        ['141 caratteri', { testo: 'x'.repeat(141) }], ['vuoto', { testo: '' }], ['niente dentro', {}],
-        ['un numero', { testo: 5 }], ['nullo', { testo: null }], ['vero', { testo: true }],
-        ['un campo in piu\'', { testo: 'ciao', foto: 'x' }], ['una frase che e\' un numero', { frase: 5 }], ['una frase nulla', { frase: null }]
+        ['un testo', { testo: 'ciao' }], ['un testo nullo', { testo: null }], ['niente dentro', {}],
+        ['17 lettere', { frase: 'x'.repeat(17) }], ['vuota', { frase: '' }], ['vero', { frase: true }],
+        ['un campo in piu\'', { frase: 'ciao', foto: 'x' }], ['una frase che e\' un numero', { frase: 5 }], ['una frase nulla', { frase: null }]
     ];
     for (const [cosa, dentro] of sbagliati) await negato(scrivi(BRUNO, ANNA, cassetta(BRUNO, true, 1, dentro), dove), cosa);
-    for (const n of ['1', 1.5, null, true]) await negato(scrivi(BRUNO, ANNA, cassetta(BRUNO, true, n, { testo: 'ciao' }), dove), `numero: ${n}`);
-    await negato(scrivi(BRUNO, ANNA, { privata: true, n: 1, testo: 'ciao' }, dove), 'senza dire da chi');
-    await negato(scrivi(BRUNO, ANNA, { da: BRUNO, n: 1, testo: 'ciao' }, dove), 'senza dire se e\' privata');
-    await negato(scrivi(BRUNO, ANNA, { da: BRUNO, privata: true, testo: 'ciao' }, dove), 'senza numero');
-    await permesso(scrivi(BRUNO, ANNA, cassetta(BRUNO, true, 1, { testo: 'ciao' }), dove), 'quello giusto passa ancora');
+    for (const n of ['1', 1.5, null, true]) await negato(scrivi(BRUNO, ANNA, cassetta(BRUNO, true, n, { frase: 'ciao' }), dove), `numero: ${n}`);
+    await negato(scrivi(BRUNO, ANNA, { privata: true, n: 1, frase: 'ciao' }, dove), 'senza dire da chi');
+    await negato(scrivi(BRUNO, ANNA, { da: BRUNO, n: 1, frase: 'ciao' }, dove), 'senza dire se e\' privata');
+    await negato(scrivi(BRUNO, ANNA, { da: BRUNO, privata: true, frase: 'ciao' }, dove), 'senza numero');
+    await permesso(scrivi(BRUNO, ANNA, cassetta(BRUNO, true, 1, { frase: 'ciao' }), dove), 'quello giusto passa ancora');
 });
 
 test('messaggi: niente cassette dove non c\'e\' una partita in due', async () => {
@@ -606,5 +610,5 @@ test('messaggi: niente cassette dove non c\'e\' una partita in due', async () =>
     await negato(scrivi(ANNA, ANNA, cassetta(null, true), messaggi(aspetta)), 'con nessuno');
     await negato(scrivi(ANNA, ANNA, cassetta(BRUNO, true), messaggi('ZUNESSUNA')), 'in una stanza che non c\'e\'');
     const id = await tavoloConCassette(true);
-    await negato(scrivi(BRUNO, 'altro', cassetta(BRUNO, true, 1, { testo: 'x' }), `${messaggi(id)}/${ANNA}/sotto`), 'sotto la cassetta');
+    await negato(scrivi(BRUNO, 'altro', cassetta(BRUNO, true, 1, { frase: 'ciao' }), `${messaggi(id)}/${ANNA}/sotto`), 'sotto la cassetta');
 });

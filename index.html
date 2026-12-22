@@ -210,7 +210,7 @@
                 <span class="zu-posto__tocca" aria-hidden="true">Tocca a te</span>
                 <div id="topTimerBox" aria-label="Tempo del giocatore in alto">10:00</div>
                 <!-- Sul telefono: il messaggio appena arrivato, accanto a chi l'ha scritto -->
-                <button id="messaggioArrivato" type="button" class="zu-fumetto hidden"><span id="messaggioArrivatoTesto" class="zu-fumetto__testo" dir="auto"></span><span class="zu-sr"> (apri i messaggi)</span></button>
+                <button id="messaggioArrivato" type="button" class="zu-fumetto hidden"><span id="messaggioArrivatoTesto" class="zu-fumetto__testo"></span><span class="zu-sr"> (apri i messaggi)</span></button>
             </div>
 
             <!-- La scacchiera: cornice scura, coordinate incise nel bordo -->
@@ -522,7 +522,7 @@
             </div>
 
             <!-- I messaggi con l'altro giocatore (19.12.2026): online, se li riceve.
-                 Sul telefono il pannello si apre in alto, sopra la tastiera (ui/messaggi.js) -->
+                 Solo frasi pronte, quelle del momento. Sul telefono si apre in basso (ui/messaggi.js) -->
             <section id="messaggi" hidden class="zu-messaggi" aria-labelledby="messaggiTitolo" tabindex="-1">
                 <h2 id="messaggiTitolo" class="zu-messaggi__titolo">Messaggi</h2>
                 <div class="zu-messaggi__letti">
@@ -532,11 +532,6 @@
                 <button id="messaggiChiudi" type="button" class="zu-messaggi__chiudi" aria-label="Chiudi i messaggi">
                     <svg class="zu-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
                 </button>
-                <form id="messaggiForm" class="zu-messaggi__scrivi" autocomplete="off">
-                    <label for="messaggioInput" class="zu-sr">Scrivi un messaggio</label>
-                    <input id="messaggioInput" type="text" maxlength="140" autocomplete="off" enterkeyhint="send" dir="auto" class="zu-campo">
-                    <button id="messaggiInvia" type="submit" class="zu-btn zu-btn--primario">Invia</button>
-                </form>
                 <div id="messaggiFrasi" class="zu-messaggi__frasi" role="group" aria-label="Frasi pronte"></div>
             </section>
 
@@ -700,7 +695,7 @@
             </button>
             <h2 id="modalOutcomeTitle" class="zu-foglio__titolo" tabindex="-1">Partita finita</h2>
             <p id="modalOutcomeSubtitle">Scacco matto</p>
-            <!-- Quello che l'altro scrive a partita finita -->
+            <!-- Quello che l'altro manda a partita finita -->
             <p id="modalMessaggio" class="zu-esito__messaggio hidden"></p>
 
             <div class="zu-foglio__azioni">
@@ -710,7 +705,7 @@
             <div class="zu-foglio__azioni">
                 <button id="modalReviewBoardBtn" type="button" class="zu-btn zu-btn--quieto">Guarda la scacchiera</button>
                 <button id="challengeFriendBtn" type="button" class="zu-btn zu-btn--quieto">Sfida un amico</button>
-                <button id="modalScriviBtn" type="button" class="zu-btn zu-btn--quieto hidden">Scrivi un messaggio</button>
+                <button id="modalScriviBtn" type="button" class="zu-btn zu-btn--quieto hidden">Saluta l'avversario</button>
             </div>
 
             <section class="zu-video" aria-labelledby="videoTitolo">
@@ -864,13 +859,12 @@
                 <p>Tocca un pezzo: i punti mostrano dove può andare, gli anelli cosa può prendere. Poi tocca la casa dove va, oppure trascina il pezzo. Per arroccare tocca il re, poi la casa a due passi verso la torre.</p>
             </section>
 
-            <!-- Cosa succede a quello che si scrive: si dice qui, dove si legge con calma (19.12.2026) -->
+            <!-- Cosa succede a quello che si manda: si dice qui, dove si legge con calma (19.12.2026). Solo frasi pronte dal 22.12.2026 -->
             <section class="zu-regola" aria-labelledby="regolaMessaggi">
                 <h3 id="regolaMessaggi" class="zu-regola__titolo">I messaggi</h3>
-                <p>Quando giochi online puoi scrivere all'altro giocatore, se anche lui ha i messaggi accesi. In «Online con il mondo» ci sono solo frasi pronte. Con un invito, invece, si scrive quello che si vuole: usa gli inviti solo con chi conosci.</p>
-                <p>I messaggi li possono leggere i due giocatori, non chi guarda la partita. ZeroUno Solution, che gestisce il gioco, non li controlla, ma tecnicamente può leggerli. Quello che mandi passa dai computer di Google e resta lì finché il gioco dell'altro non lo riceve. Google può tenerne una copia di sicurezza fino a circa sei mesi.</p>
-                <!-- Prima la foto, poi spegnere: spegnendo i messaggi spariscono, e con loro la prova -->
-                <p>Se ricevi qualcosa di brutto, fai una foto dello schermo e parlane con una persona di cui ti fidi. Poi spegni i messaggi nelle impostazioni (l'ingranaggio in alto a destra): da quel momento non li vedi più.</p>
+                <p>Quando giochi online puoi mandare all'altro giocatore una frase pronta, come «Ciao!» o «Bella mossa!», se anche lui ha i messaggi accesi. Non si può scrivere altro: così nessuno può mandarti parole brutte, link o domande personali.</p>
+                <p>Le frasi le vedono i due giocatori, non chi guarda la partita. Passano dai computer di Google e restano lì finché il gioco dell'altro non le riceve. Google può tenerne una copia di sicurezza fino a circa sei mesi.</p>
+                <p>Se non li vuoi, spegni i messaggi nelle impostazioni (l'ingranaggio in alto a destra): da quel momento non ne ricevi più.</p>
             </section>
 
             <div class="zu-foglio__azioni">

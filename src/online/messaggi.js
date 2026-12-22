@@ -16,11 +16,12 @@
  * - una conversazione non resta scritta da nessuna parte. Nel database c'e' al
  *   massimo l'ultimo messaggio non ancora preso.
  *
- * CON CHI. Dove si entra con un invito si scrive quello che si vuole; in
- * «Online con il mondo» si mandano solo le frasi pronte: dall'altra parte puo'
- * esserci un bambino, e nessuno controlla. Viaggia il codice della frase, non
- * le parole, e un testo libero lo rifiutano anche le regole del database
- * (firebase/firestore.rules), non solo lo schermo.
+ * SOLO FRASI PRONTE (22.12.2026). Fino alla v42 fra amici si scriveva quello
+ * che si voleva. Il titolare: «cosa pensi di impostare noi i messaggi e non
+ * lasciare spazio per scrivere?», e poi «Sì, solo frasi pronte». Dall'altra
+ * parte puo' esserci un bambino, e nessuno controlla. Viaggia il codice della
+ * frase, non le parole, e un testo libero lo rifiutano anche le regole del
+ * database (firebase/firestore.rules), non solo lo schermo.
  *
  * Qui non c'e' ne' la pagina ne' Firebase: la posta la porta
  * online/firestore.js, il disegno e' di ui/messaggi.js. Cosi' tutto si prova
@@ -34,22 +35,41 @@
  *
  * «Ben giocato!» e non «Complimenti!»: a chi ha appena perso, detto da chi ha
  * vinto, «Complimenti!» sembra una presa in giro (il Revisore, 19.12.2026).
+ * Niente «Un'altra partita?»: finita una partita online non si rigioca con la
+ * stessa persona toccando un bottone, e la domanda resterebbe li'.
  */
 export const FRASI = Object.freeze({
     ciao: 'Ciao!',
     buonapartita: 'Buona partita!',
     bellamossa: 'Bella mossa!',
     cipenso: 'Sto pensando',
+    tornosubito: 'Torno subito',
     bengiocato: 'Ben giocato!',
+    allaprossima: 'Alla prossima!',
     grazie: 'Grazie!'
 });
 
-/** Quali si offrono: con un amico c'e' gia' il campo per scrivere, ne bastano tre. */
-export const FRASI_FRA_AMICI = Object.freeze(['bellamossa', 'cipenso', 'bengiocato']);
-export const FRASI_COL_MONDO = Object.freeze(Object.keys(FRASI));
+/** Quali si offrono, e quando: poche alla volta, quelle che servono adesso. «Grazie!» risponde a tutte, e c'e' sempre. */
+export const FRASI_DEL_MOMENTO = Object.freeze({
+    inizio: Object.freeze(['ciao', 'buonapartita', 'grazie']),
+    partita: Object.freeze(['bellamossa', 'cipenso', 'tornosubito', 'grazie']),
+    fine: Object.freeze(['bengiocato', 'grazie', 'allaprossima'])
+});
 
-/** Quanti caratteri al massimo, qui e nelle regole. */
-export const LUNGHEZZA_MASSIMA = 140;
+/** Fino a quale mossa si e' all'inizio. */
+const ULTIMA_DELL_INIZIO = 3;
+
+/**
+ * A che punto e' la partita, per scegliere le frasi.
+ *
+ * @param {number} mossa     il numero della mossa, com'e' scritto nella posizione: chi rientra a meta' non ha la storia
+ * @param {boolean} finita
+ * @returns {'inizio'|'partita'|'fine'}
+ */
+export function momento(mossa, finita) {
+    if (finita) return 'fine';
+    return mossa <= ULTIMA_DELL_INIZIO ? 'inizio' : 'partita';
+}
 
 /** Dopo quanto un messaggio non preso si dice «non ancora arrivato». */
 export const ATTESA_MS = 10 * 1000;
@@ -66,54 +86,19 @@ export const IN_ATTESA_AL_MASSIMO = 4;
 /** Quante volte si apre la propria cassetta in una partita. */
 const APERTURE_MASSIME = 3;
 
-/**
- * Un testo scritto da una persona, pronto da mostrare a un'altra: una riga
- * sola, senza caratteri di comando e senza quelli che girano il verso della
- * scrittura (con quelli una frase si legge diversa da com'e' scritta).
- *
- * @param {unknown} valore
- * @returns {string} vuota se non c'e' niente da leggere
- */
-export function pulisciTesto(valore) {
-    if (typeof valore !== 'string') return '';
-    const pulito = valore
-        .replace(/[\u202A-\u202E\u2066-\u2069\u200E\u200F\u061C]/g, '')
-        .replace(/[\u0000-\u001F\u007F-\u009F\u2028\u2029]/g, ' ')
-        .replace(/\s+/g, ' ')
-        .trim();
-    // Si taglia per caratteri interi: meta' di una faccina diventa un quadratino
-    let corto = '';
-    for (const lettera of pulito) {
-        if (corto.length + lettera.length > LUNGHEZZA_MASSIMA) break;
-        corto += lettera;
-    }
-    return corto.trim();
-}
-
 /** La frase pronta con quel codice, o stringa vuota se non la si conosce. */
 export function frasePronta(codice) {
     // Object.hasOwn e' piu' corto, ma manca sugli iPhone fermi a iOS 15.3 e nei Chrome fino al 92
     return typeof codice === 'string' && Object.prototype.hasOwnProperty.call(FRASI, codice) ? FRASI[codice] : '';
 }
 
-/**
- * Cosa si legge di un messaggio arrivato, o stringa vuota se non si mostra.
- * Fra sconosciuti il testo libero non si guarda nemmeno: le regole non lo
- * lasciano passare, e se passasse si ferma qui.
- */
-export function leggiMessaggio(contenuto, privata) {
-    if (!contenuto || typeof contenuto !== 'object') return '';
-    return frasePronta(contenuto.frase) || (privata ? pulisciTesto(contenuto.testo) : '');
-}
-
 /** Vero se nella cassetta c'e' un messaggio. */
-const piena = (cassetta) => cassetta.frase !== undefined || cassetta.testo !== undefined;
+const piena = (cassetta) => cassetta.frase !== undefined;
 
 /**
  * Una conversazione, dall'arrivo dell'avversario all'uscita dalla partita.
  *
  * @param {object} p
- * @param {boolean} p.privata     con un amico (testo libero) o con uno sconosciuto
  * @param {object} p.posta        chi porta i messaggi (online/firestore.js):
  *   ascoltaMia(fn, guasto), ascoltaSua(fn, guasto)
  *                          chiamano fn(cassetta|null) a ogni cambio, guasto() se
@@ -127,7 +112,7 @@ const piena = (cassetta) => cassetta.frase !== undefined || cassetta.testo !== u
  * @param {() => void} [p.suCambio]               qualcosa e' cambiato: ridisegna
  * @param {(testo: string) => void} [p.suArrivo]  e' arrivato un messaggio da mostrare
  */
-export function creaConversazione({ privata, posta, suCambio = () => {}, suArrivo = () => {} }) {
+export function creaConversazione({ posta, suCambio = () => {}, suArrivo = () => {} }) {
     /**
      * Quello che si vede, dal piu' vecchio: { mio, testo, stato }.
      * Lo stato di un mio messaggio: 'viaggia', poi 'arrivato'; 'fermo' se dopo
@@ -205,7 +190,8 @@ export function creaConversazione({ privata, posta, suCambio = () => {}, suArriv
         }
         ultimoPreso = mia.n;
         ultimaPresa = performance.now();
-        const testo = leggiMessaggio(mia, privata);
+        // Un codice sconosciuto (un gioco modificato, o piu' nuovo) si toglie e non si mostra
+        const testo = frasePronta(mia.frase);
         posta.prendi(mia.n).catch(() => {});
         if (!testo) return;
         messaggi.push({ mio: false, testo, stato: 'arrivato' });
@@ -312,9 +298,10 @@ export function creaConversazione({ privata, posta, suCambio = () => {}, suArriv
         });
     }
 
-    function manda(contenuto, testo) {
+    function manda(codice) {
+        const testo = frasePronta(codice);
         if (chiusa || !testo || !sua || inAttesa() >= IN_ATTESA_AL_MASSIMO) return false;
-        const messaggio = { mio: true, testo, stato: 'viaggia', contenuto };
+        const messaggio = { mio: true, testo, stato: 'viaggia', contenuto: { frase: codice } };
         messaggi.push(messaggio);
         fila.push(messaggio);
         aspetta(messaggio);
@@ -348,12 +335,8 @@ export function creaConversazione({ privata, posta, suCambio = () => {}, suArriv
         /** Vero se ce ne sono gia' troppi in attesa: prima ne deve prendere uno. */
         piena: () => inAttesa() >= IN_ATTESA_AL_MASSIMO,
 
-        mandaTesto(valore) {
-            const testo = pulisciTesto(valore);
-            return Boolean(privata) && manda({ testo }, testo);
-        },
-
-        mandaFrase: (codice) => manda({ frase: codice }, frasePronta(codice)),
+        /** Mette in fila la frase con quel codice. Falso se non si puo'. */
+        manda,
 
         /** Si esce: niente ascolti, niente sveglie, e la propria cassetta sparisce. */
         chiudi() {

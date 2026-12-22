@@ -17,6 +17,8 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { montaPagina } from './aiuti/pagina-finta.mjs';
+import { FRASI, FRASI_DEL_MOMENTO } from '../src/online/messaggi.js';
+import { chess, state } from '../src/core/state.js';
 
 const radice = join(dirname(fileURLToPath(import.meta.url)), '..');
 const leggi = (percorso) => readFileSync(join(radice, percorso), 'utf8');
@@ -57,7 +59,7 @@ globalThis.Tone = {
 /* Una pagina, un tavolo                                                */
 /* ------------------------------------------------------------------ */
 
-const DENTRO = { messaggi: ['messaggiElenco', 'messaggiNota', 'messaggiChiudi', 'messaggiForm', 'messaggiFrasi'], messaggiForm: ['messaggioInput', 'messaggiInvia'], messaggiBtn: ['messaggiBtnTesto', 'messaggiNuovi'], messaggioArrivato: ['messaggioArrivatoTesto'], gameOverModal: ['modalOutcomeTitle', 'modalMessaggio', 'modalPlayAgainBtn', 'modalMenuBtn', 'challengeFriendBtn', 'modalScriviBtn'] };
+const DENTRO = { messaggi: ['messaggiElenco', 'messaggiNota', 'messaggiChiudi', 'messaggiFrasi'], messaggiBtn: ['messaggiBtnTesto', 'messaggiNuovi'], messaggioArrivato: ['messaggioArrivatoTesto'], gameOverModal: ['modalOutcomeTitle', 'modalMessaggio', 'modalPlayAgainBtn', 'modalMenuBtn', 'challengeFriendBtn', 'modalScriviBtn'] };
 
 let pagina;
 let schermo;
@@ -68,8 +70,13 @@ const stato = () => pagina.corpo.dataset.messaggi || '';
 const righe = () => el('messaggiElenco').children.map((r) => r.children.map((f) => f.textContent).join('|'));
 const avvisi = () => el('toastContainer').children.map((a) => a.textContent);
 
-/** Una pagina nuova con il modulo appena partito: ogni prova comincia da capo. */
+/** La partita e' alla mossa numero tot. */
+const allaMossa = (n) => chess.load(`rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 ${n}`);
+
+/** Una pagina nuova con il modulo appena partito, all'inizio di una partita: ogni prova comincia da capo. */
 async function apri(come = {}) {
+    allaMossa(1);
+    state.matchEnded = false;
     pagina = montaPagina({ dentro: DENTRO, ...come });
     if (come.spenti) pagina.memoria.set('zerouno_messaggi', 'spenti');
     schermo = await import(`../src/ui/messaggi.js?giro=${++giro}`);
@@ -80,7 +87,8 @@ async function apri(come = {}) {
  * Ci si siede con qualcuno. Torna le leve: quello che succede dalla sua parte.
  * L'altro prende i messaggi da solo, finche' non gli si dice di no.
  */
-async function siede({ privata = true, nome = 'Luca', riceve = true } = {}) {
+async function siede({ nome = 'Luca', riceve = true } = {}) {
+    const privata = true;
     const lui = { n: 0, miei: [], chiusa: 0, prende: true, guasto: false };
     let dallaMia = () => {};
     let dallaSua = () => {};
@@ -100,12 +108,12 @@ async function siede({ privata = true, nome = 'Luca', riceve = true } = {}) {
         riprendi: async () => {},
         chiudi: async () => { lui.chiusa++; }
     };
-    schermo.apriMessaggi({ privata, nome, posta });
+    schermo.apriMessaggi({ nome, posta });
     /** Il messaggio e' appena arrivato: da quel momento non e' ancora passato niente. */
-    const manda = (testo) => { dallaMia({ da: 'lui', privata, n: ++lui.n, ...(testo.frase ? testo : { testo }) }); dallaMia({ da: 'lui', privata, n: lui.n }); };
+    const manda = (frase) => { dallaMia({ da: 'lui', privata, n: ++lui.n, frase }); dallaMia({ da: 'lui', privata, n: lui.n }); };
     Object.assign(lui, {
         manda,
-        scrive: async (testo) => { manda(testo); await passano(1001); },
+        scrive: async (codice) => { assert.ok(FRASI[codice], codice); manda(codice); await passano(1001); },
         esce: () => dallaSua(null),
         apre: () => dallaSua(vuota(0))
     });
@@ -119,9 +127,11 @@ const tocca = (id, tipo = 'click') => el(id).succede(tipo);
 /** Un dito, o il mouse: il suo clic ha un colpo. Quello fatto con un tasto no (`detail` e' zero). */
 const dito = (pezzo) => pezzo.succede('click', { detail: 1 });
 const frase = (quale) => el('messaggiFrasi').children[quale];
-async function manda(testo) { el('messaggioInput').value = testo; assert.ok(tocca('messaggiForm', 'submit').fermato, 'il browser ricarica la pagina, e la partita e\' persa'); await passano(100); }
+const scritte = () => el('messaggiFrasi').children.map((f) => f.textContent);
+/** Tocca la frase con quel codice: ci deve essere, adesso. */
+async function manda(codice) { const quale = scritte().indexOf(FRASI[codice]); assert.ok(quale >= 0, `«${FRASI[codice]}» adesso non c'e'`); frase(quale).succede('click'); await passano(100); }
 /** Come fa concludiPartita: prima lo dice a tutti, poi apre il foglio dell'esito. */
-const finita = () => { pagina.finestra.succede('zu:partita-finita'); el('gameOverModal').classList.remove('hidden'); };
+const finita = () => { state.matchEnded = true; pagina.finestra.succede('zu:partita-finita'); el('gameOverModal').classList.remove('hidden'); };
 
 beforeEach(() => { sveglie = []; colpi = 0; ora += 60_000; });
 
@@ -132,7 +142,7 @@ beforeEach(() => { sveglie = []; colpi = 0; ora += 60_000; });
 test('schermo messaggi: fuori da una partita non c\'e\' niente', async () => {
     await apri();
     assert.equal(stato(), '');
-    assert.equal(visibile('modalScriviBtn'), false, '«Scrivi un messaggio» alla fine di una partita contro il computer');
+    assert.equal(visibile('modalScriviBtn'), false, '«Saluta» alla fine di una partita contro il computer');
     schermo.chiudiMessaggi();
     tocca('messaggiBtn');
     assert.equal(stato(), '');
@@ -150,18 +160,17 @@ test('schermo messaggi: il bottone compare solo quando l\'altro puo\' ricevere',
     assert.equal(stato(), 'si');
     assert.deepEqual(nascosti(), [false, false]);
     assert.equal(el('messaggiTitolo').textContent, 'Messaggi con Luca');
-    assert.equal(el('messaggioInput').placeholder, 'Scrivi a Luca');
     lui.esce();
     assert.equal(stato(), '', 'uscito senza che ci si sia scritti: non resta niente da guardare');
     assert.deepEqual(nascosti(), [true, true]);
 });
 
-test('schermo messaggi: «Scrivi a Luca», ma «Scrivi ad Anna»', async () => {
-    for (const [nome, scritta] of [['Luca', 'Scrivi a Luca'], ['Anna', 'Scrivi ad Anna'], ['andrea', 'Scrivi ad andrea']]) {
+test('schermo messaggi: a partita finita si saluta l\'altro per nome, se ne ha scelto uno', async () => {
+    for (const [nome, scritta] of [['Luca', 'Saluta Luca'], ['Giocatore_AB12', 'Saluta l\'avversario']]) {
         await apri();
         await siede({ nome });
         finita();
-        assert.deepEqual([el('messaggioInput').placeholder, el('modalScriviBtn').textContent], [scritta, scritta]);
+        assert.deepEqual([visibile('modalScriviBtn'), el('modalScriviBtn').textContent, visibile('challengeFriendBtn')], [true, scritta, false]);
     }
 });
 
@@ -170,35 +179,70 @@ test('schermo messaggi: un nome scelto dalla macchina non si legge', async () =>
         await apri();
         await siede({ nome });
         assert.equal(el('messaggiTitolo').textContent, 'Messaggi con l\'avversario', nome);
-        assert.equal(el('messaggioInput').placeholder, 'Scrivi un messaggio');
     }
 });
 
-test('schermo messaggi: con un amico c\'e\' il campo, con uno sconosciuto solo le frasi', async () => {
+test('schermo messaggi: solo frasi pronte, quelle del momento', async () => {
+    const attese = (quando) => FRASI_DEL_MOMENTO[quando].map((c) => FRASI[c]);
     await apri();
+    const lui = await siede();
+    assert.deepEqual(scritte(), attese('inizio'));
+    assert.equal(el('messaggiNota').textContent, 'Tocca una frase: parte subito.');
+    await manda('ciao');
+    assert.deepEqual([lui.miei, righe()], [[{ frase: 'ciao' }], ['Tu: |Ciao!|']], 'viaggia il codice, non le parole');
+    // Va avanti la partita, e le frasi con lei
+    allaMossa(4);
+    schermo.seguiLaPartita();
+    assert.deepEqual(scritte(), attese('partita'));
+    const bottone = frase(0);
+    allaMossa(20);
+    schermo.seguiLaPartita();
+    assert.equal(frase(0), bottone, 'rifatti senza motivo: chi li sta usando coi tasti perde il posto');
+    finita();
+    assert.deepEqual(scritte(), attese('fine'));
+    // La partita dopo ricomincia dai saluti, e chi rientra a meta' trova le frasi di meta'
+    allaMossa(1);
+    state.matchEnded = false;
+    await siede({ nome: 'Sara' });
+    assert.deepEqual(scritte(), attese('inizio'));
+    await apri();
+    allaMossa(12);
     await siede();
-    assert.equal(visibile('messaggiForm'), true);
-    assert.equal(el('messaggiInvia').getAttribute('type'), 'submit', 'toccando «Invia» non parte niente');
-    assert.equal(el('messaggiFrasi').children.length, 3);
-    assert.equal(el('messaggiNota').textContent, 'Mai scrivere password o codici.');
-    await apri();
-    const lui = await siede({ privata: false });
-    assert.equal(visibile('messaggiForm'), false);
-    assert.equal(el('messaggiFrasi').children.length, 6);
-    assert.equal(el('messaggiNota').textContent, 'Con chi non conosci, solo frasi pronte.');
-    await manda('un testo mio');
-    assert.deepEqual([lui.miei, righe()], [[], []], 'il modulo nascosto non deve mandare niente');
-    el('messaggiFrasi').children[0].succede('click');
+    assert.deepEqual(scritte(), attese('partita'));
+});
+
+test('schermo messaggi: le frasi cambiano sotto il dito, e quella che ci compare al posto dell\'altra non parte', async () => {
+    await apri({ largo: 1280 });
+    const lui = await siede();
+    await passano(1000);
+    frase(0).focus();
+    allaMossa(4);
+    schermo.seguiLaPartita();
+    dito(frase(0));
+    assert.deepEqual(lui.miei, []);
+    assert.equal(pagina.documento.activeElement.id, 'messaggi', 'il fuoco era su un bottone che non c\'e\' piu\'');
+    await passano(500);
+    dito(frase(0));
     await passano(100);
-    assert.deepEqual(lui.miei, [{ frase: 'ciao' }]);
+    assert.deepEqual(lui.miei, [{ frase: 'bellamossa' }]);
+    // Senza nessuno dall'altra parte non succede niente
+    schermo.chiudiMessaggi();
+    allaMossa(1);
+    schermo.seguiLaPartita();
+    assert.equal(stato(), '');
+});
+
+test('schermo messaggi: le mosse arrivano fin qui', () => {
+    assert.match(leggi('src/ui/panels.js'), /renderTimersUI\(\);[\s\S]{0,160}seguiLaPartita\(\);\n\}/);
 });
 
 test('schermo messaggi: la versione di prima della pagina non ha il posto, e si gioca lo stesso', async () => {
     // Subito dopo un aggiornamento il browser puo' avere il codice nuovo e la pagina vecchia
     const soloNostri = [...leggi('index.html').matchAll(/id="((?:messag|modalMessag|modalScrivi)[^"]*)"/g)].map((m) => m[1]);
-    assert.ok(soloNostri.length >= 15, 'pochi elementi trovati: la prova non sta guardando niente');
+    assert.ok(soloNostri.length >= 12, 'pochi elementi trovati: la prova non sta guardando niente');
     await apri({ senza: soloNostri });
-    schermo.apriMessaggi({ privata: true, nome: 'Luca', posta: {} });
+    schermo.apriMessaggi({ nome: 'Luca', posta: {} });
+    schermo.seguiLaPartita();
     schermo.chiudiMessaggi();
     assert.equal(stato(), '');
 });
@@ -210,11 +254,11 @@ test('schermo messaggi: la versione di prima della pagina non ha il posto, e si 
 test('telefono: quello che arriva si vede nel fumetto, e aprendo il pannello il conto torna a zero', async () => {
     await apri();
     const lui = await siede();
-    await lui.scrive('Ciao Anna');
-    assert.deepEqual([visibile('messaggioArrivato'), el('messaggioArrivatoTesto').textContent], [true, 'Ciao Anna']);
+    await lui.scrive('ciao');
+    assert.deepEqual([visibile('messaggioArrivato'), el('messaggioArrivatoTesto').textContent], [true, 'Ciao!']);
     assert.deepEqual([visibile('messaggiNuovi'), el('messaggiNuovi').textContent], [true, '1']);
     assert.equal(el('messaggiBtn').getAttribute('aria-label'), 'Messaggi, da leggere: 1');
-    assert.equal(el('messaggiAnnuncio').textContent, 'Luca scrive: Ciao Anna');
+    assert.equal(el('messaggiAnnuncio').textContent, 'Luca scrive: Ciao!');
     assert.equal(el('messaggiAnnuncio').getAttribute('aria-live'), 'polite', 'chi non vede lo schermo non lo sente');
     await passano(10_000);
     assert.equal(visibile('messaggioArrivato'), false, 'il fumetto se ne va da solo');
@@ -222,12 +266,12 @@ test('telefono: quello che arriva si vede nel fumetto, e aprendo il pannello il 
 
     pagina.finestra.scrollY = 70;
     tocca('messaggiBtn');
-    assert.deepEqual([stato(), pagina.documento.activeElement.id, pagina.finestra.scrollY], ['aperti', 'messaggioInput', 0]);
+    assert.deepEqual([stato(), pagina.documento.activeElement.id, pagina.finestra.scrollY], ['aperti', 'messaggi', 70], 'il pannello sta in basso: la pagina non si muove');
     assert.equal(visibile('messaggiNuovi'), false);
     assert.equal(el('messaggiBtn').getAttribute('aria-expanded'), 'true');
-    await lui.scrive('Ci sei?');
+    await lui.scrive('cipenso');
     assert.deepEqual([visibile('messaggioArrivato'), visibile('messaggiNuovi')], [false, false], 'col pannello aperto si legge li\'');
-    assert.deepEqual(righe(), ['Luca: |Ciao Anna|', 'Luca: |Ci sei?|']);
+    assert.deepEqual(righe(), ['Luca: |Ciao!|', 'Luca: |Sto pensando|']);
     el('messaggi').succede('keydown', { key: 'Escape' });
     assert.deepEqual([stato(), pagina.documento.activeElement.id, pagina.finestra.scrollY], ['si', 'messaggiBtn', 70]);
 });
@@ -235,7 +279,7 @@ test('telefono: quello che arriva si vede nel fumetto, e aprendo il pannello il 
 test('telefono: toccando il fumetto si aprono i messaggi, e la crocetta li chiude', async () => {
     await apri();
     const lui = await siede();
-    await lui.scrive('Ciao');
+    await lui.scrive('ciao');
     tocca('messaggioArrivato');
     assert.deepEqual([stato(), visibile('messaggioArrivato')], ['aperti', false]);
     tocca('messaggiChiudi');
@@ -245,10 +289,10 @@ test('telefono: toccando il fumetto si aprono i messaggi, e la crocetta li chiud
 test('telefono: chi scrive troppo non disturba: dopo tre fumetti cresce solo il numero', async () => {
     await apri();
     const lui = await siede();
-    for (const t of ['uno', 'due', 'tre', 'quattro', 'cinque']) await lui.scrive(t);
-    assert.deepEqual([el('messaggioArrivatoTesto').textContent, el('messaggiNuovi').textContent], ['tre', '5']);
+    for (const c of ['ciao', 'buonapartita', 'cipenso', 'grazie', 'ciao']) await lui.scrive(c);
+    assert.deepEqual([el('messaggioArrivatoTesto').textContent, el('messaggiNuovi').textContent], ['Sto pensando', '5']);
     assert.equal(colpi, 1, 'un suono ogni dieci secondi, non uno per messaggio');
-    for (let i = 0; i < 6; i++) await lui.scrive('ancora');
+    for (let i = 0; i < 6; i++) await lui.scrive('bellamossa');
     assert.equal(el('messaggiNuovi').textContent, '9+');
     assert.equal(colpi, 1);
 });
@@ -256,14 +300,14 @@ test('telefono: chi scrive troppo non disturba: dopo tre fumetti cresce solo il 
 test('telefono: si apre sul primo messaggio non letto, e poi si segue l\'ultimo', async () => {
     await apri();
     const lui = await siede();
-    await lui.scrive('gia\' letto');
+    await lui.scrive('ciao');
     tocca('messaggiBtn');
     el('messaggi').succede('keydown', { key: 'Escape' });
-    for (const t of ['uno', 'due']) await lui.scrive(t);
+    for (const c of ['buonapartita', 'cipenso']) await lui.scrive(c);
     tocca('messaggiBtn');
     const elenco = el('messaggiElenco');
     assert.deepEqual([elenco.scrollTop, elenco.stile['--da-leggere']], [40, '80px']);
-    await lui.scrive('tre');
+    await lui.scrive('grazie');
     assert.deepEqual([elenco.scrollTop, elenco.stile['--da-leggere']], [120, '40px']);
 });
 
@@ -271,7 +315,7 @@ test('telefono: il tempo del fumetto non corre mentre la pagina non si vede', as
     await apri();
     const lui = await siede();
     pagina.documento.hidden = true;
-    await lui.scrive('Torno subito');
+    await lui.scrive('tornosubito');
     await passano(60_000);
     assert.equal(visibile('messaggioArrivato'), true);
     pagina.documento.hidden = false;
@@ -285,9 +329,9 @@ test('telefono: il tempo del fumetto non corre mentre la pagina non si vede', as
 test('telefono: un fumetto nuovo resta i suoi dieci secondi, non quelli che restavano al primo', async () => {
     await apri();
     const lui = await siede();
-    await lui.scrive('uno');
+    await lui.scrive('ciao');
     await passano(7_000);
-    await lui.scrive('due');
+    await lui.scrive('buonapartita');
     await passano(5_000);
     assert.equal(visibile('messaggioArrivato'), true);
 });
@@ -297,19 +341,19 @@ test('telefono: mandato il messaggio si torna a giocare, e «Inviato» si dice s
     const lui = await siede();
     lui.prende = false;
     tocca('messaggiBtn');
-    await manda('  Bella   partita ');
-    assert.deepEqual(lui.miei, [{ testo: 'Bella partita' }]);
-    assert.deepEqual([stato(), el('messaggioInput').value, el('messaggiBtnTesto').textContent], ['si', '', 'Messaggi'], 'lui non l\'ha ancora preso');
-    assert.deepEqual(righe(), ['Tu: |Bella partita|'], 'quello che si e\' scritto si rilegge subito');
+    await manda('buonapartita');
+    assert.deepEqual(lui.miei, [{ frase: 'buonapartita' }]);
+    assert.deepEqual([stato(), el('messaggiBtnTesto').textContent], ['si', 'Messaggi'], 'lui non l\'ha ancora preso');
+    assert.deepEqual(righe(), ['Tu: |Buona partita!|'], 'quello che si e\' mandato si rilegge subito');
     lui.prende = true;
     await passano(10_000);
     assert.deepEqual(avvisi(), ['Il tuo messaggio non è ancora arrivato.']);
-    assert.deepEqual(righe(), ['Tu: |Bella partita|Non ancora arrivato']);
+    assert.deepEqual(righe(), ['Tu: |Buona partita!|Non ancora arrivato']);
 
     await apri();
     await siede();
     tocca('messaggiBtn');
-    await manda('Ciao');
+    await manda('ciao');
     assert.equal(el('messaggiBtnTesto').textContent, 'Inviato');
     assert.equal(el('messaggiAnnuncio').textContent, 'Messaggio inviato');
     await passano(2_000);
@@ -317,18 +361,16 @@ test('telefono: mandato il messaggio si torna a giocare, e «Inviato» si dice s
     assert.deepEqual(avvisi(), []);
 });
 
-test('telefono: un messaggio rifiutato si dice, e un campo vuoto non fa niente', async () => {
+test('telefono: un messaggio rifiutato si dice', async () => {
     await apri();
     const lui = await siede();
     tocca('messaggiBtn');
-    await manda('   ');
-    assert.deepEqual([stato(), righe()], ['aperti', []]);
     lui.guasto = true;
-    await manda('Ciao');
-    assert.deepEqual([avvisi(), righe()], [[], ['Tu: |Ciao|']], 'un «no» puo\' essere il doppione di un messaggio arrivato: prima si guarda');
+    await manda('ciao');
+    assert.deepEqual([avvisi(), righe()], [[], ['Tu: |Ciao!|']], 'un «no» puo\' essere il doppione di un messaggio arrivato: prima si guarda');
     await passano(3_000);
     assert.deepEqual(avvisi(), ['Messaggio non inviato. Riprova.']);
-    assert.deepEqual(righe(), ['Tu: |Ciao|Non inviato']);
+    assert.deepEqual(righe(), ['Tu: |Ciao!|Non inviato']);
 });
 
 test('telefono: se l\'altro se ne va prima di prendere il messaggio, l\'avviso dice perche\'', async () => {
@@ -337,10 +379,10 @@ test('telefono: se l\'altro se ne va prima di prendere il messaggio, l\'avviso d
         const lui = await siede({ nome });
         lui.prende = false;
         tocca('messaggiBtn');
-        await manda('Ciao');
+        await manda('ciao');
         lui.esce();
         assert.deepEqual(avvisi(), [`Forse il tuo messaggio non è arrivato. ${chi} non riceve più messaggi.`]);
-        assert.deepEqual(righe(), ['Tu: |Ciao|Forse non arrivato']);
+        assert.deepEqual(righe(), ['Tu: |Ciao!|Forse non arrivato']);
         await passano(5_000);
         assert.equal(avvisi().length, 1, 'un avviso lungo sparisce prima che si finisca di leggerlo');
         await passano(1_000);
@@ -350,18 +392,18 @@ test('telefono: se l\'altro se ne va prima di prendere il messaggio, l\'avviso d
     await apri();
     const lui = await siede();
     lui.prende = false;
-    for (const t of ['uno', 'due']) { tocca('messaggiBtn'); await manda(t); }
+    for (const c of ['ciao', 'grazie']) { tocca('messaggiBtn'); await manda(c); }
     lui.esce();
     assert.deepEqual(avvisi(), ['Messaggio non inviato. Luca non riceve più messaggi.']);
-    assert.deepEqual(righe(), ['Tu: |uno|Forse non arrivato', 'Tu: |due|Non inviato']);
+    assert.deepEqual(righe(), ['Tu: |Ciao!|Forse non arrivato', 'Tu: |Grazie!|Non inviato']);
     // Ha ricaricato la pagina, ed e' di nuovo li'
     await apri();
     const altro = await siede();
     altro.prende = false;
     tocca('messaggiBtn');
-    await manda('Ciao');
+    await manda('ciao');
     altro.apre();
-    assert.deepEqual([avvisi(), righe()], [['Forse il tuo messaggio non è arrivato.'], ['Tu: |Ciao|Forse non arrivato']]);
+    assert.deepEqual([avvisi(), righe()], [['Forse il tuo messaggio non è arrivato.'], ['Tu: |Ciao!|Forse non arrivato']]);
 });
 
 test('telefono: mandato col dito il bottone non resta col bordo acceso, con la tastiera si\'', async () => {
@@ -369,47 +411,39 @@ test('telefono: mandato col dito il bottone non resta col bordo acceso, con la t
     await siede();
     for (const [detail, bordo] of [[1, false], [0, undefined]]) {
         el('messaggiBtn').succede('click', { detail });
-        el('messaggioInput').focus();
-        await manda('Ciao');
+        frase(0).focus();
+        await manda('ciao');
         assert.equal(pagina.documento.activeElement.id, 'messaggiBtn');
         assert.deepEqual(el('messaggiBtn').comeIlFuoco, { preventScroll: true, ...(bordo === false && { focusVisible: false }) });
     }
 });
 
-test('telefono: un altro tocco sul bottone richiude il pannello, e quello che si scriveva resta', async () => {
+test('telefono: un altro tocco sul bottone richiude il pannello', async () => {
     await apri();
     await siede();
-    pagina.finestra.scrollY = 70;
     tocca('messaggiBtn');
-    el('messaggioInput').value = 'mezza fra';
     tocca('messaggiBtn');
-    assert.deepEqual([stato(), el('messaggiBtn').getAttribute('aria-expanded'), pagina.finestra.scrollY, el('messaggioInput').value], ['si', 'false', 70, 'mezza fra']);
+    assert.deepEqual([stato(), el('messaggiBtn').getAttribute('aria-expanded')], ['si', 'false']);
 });
 
-test('telefono: toccando la scacchiera mentre si scrive ci si ferma li\', senza muovere pezzi', async () => {
-    await apri();
+test('telefono: toccando la scacchiera il pannello si chiude, e il tocco vale', async () => {
+    for (const tipo of ['touchstart', 'mousedown']) {
+        await apri();
+        await siede();
+        tocca('messaggiBtn');
+        const tocco = tocca('boardWrapper', tipo);
+        assert.deepEqual([tocco.fermato, tocco.sparito, stato()], [false, false, 'si'], 'per muovere ci vogliono due tocchi');
+    }
+    await apri({ largo: 1280 });
     await siede();
-    pagina.finestra.scrollY = 70;
-    tocca('messaggiBtn');
-    el('messaggioInput').value = 'mezza fra';
-    let tocco = tocca('boardWrapper', 'touchstart');
-    assert.deepEqual([tocco.fermato, tocco.sparito, stato(), el('messaggioInput').value], [true, true, 'si', 'mezza fra']);
-    assert.equal(pagina.finestra.scrollY, 0, 'la pagina non si muove: sotto il dito resta la stessa casa');
-    // Pannello chiuso, o aperto senza scrivere: il tocco arriva alla scacchiera
-    tocco = tocca('boardWrapper', 'touchstart');
-    assert.deepEqual([tocco.fermato, tocco.sparito], [false, false]);
-    tocca('messaggiBtn');
-    el('messaggi').focus();
-    tocco = tocca('boardWrapper', 'mousedown');
-    assert.deepEqual([tocco.fermato, tocco.sparito, stato()], [false, false, 'si']);
-    // La scacchiera sta dentro boardWrapper: senza capture il tocco arriva prima a lei, e la mossa parte
-    assert.match(leggi('src/ui/messaggi.js'), /el\('boardWrapper'\)\.addEventListener\([\s\S]+?\}, \{ capture: true, passive: false \}\);/);
+    tocca('boardWrapper', 'mousedown');
+    assert.equal(stato(), 'si', 'sul computer resta dov\'e\'');
 });
 
 test('telefono: quando torna la barra degli indirizzi l\'elenco non si muove, girando lo schermo si\'', async () => {
     await apri();
     const lui = await siede();
-    for (const t of ['uno', 'due', 'tre']) await lui.scrive(t);
+    for (const c of ['ciao', 'buonapartita', 'grazie']) await lui.scrive(c);
     tocca('messaggiBtn');
     const elenco = el('messaggiElenco');
     assert.equal(elenco.scrollTop, 0, 'si parte dal primo non letto');
@@ -426,7 +460,7 @@ test('telefono: con la pagina ingrandita con due dita si viene portati davanti a
     for (const scale of [2, 1]) {
         pagina.finestra.visualViewport = { scale };
         tocca('messaggiBtn');
-        assert.deepEqual(el('messaggioInput').comeIlFuoco, { preventScroll: scale === 1 }, `ingrandita ${scale}`);
+        assert.deepEqual(el('messaggi').comeIlFuoco, { preventScroll: scale === 1 }, `ingrandita ${scale}`);
         tocca('messaggiChiudi');
     }
 });
@@ -435,7 +469,7 @@ test('la stessa frase due volte: l\'annuncio cambia, o certi lettori di schermo 
     await apri();
     const lui = await siede();
     const detti = [];
-    for (let i = 0; i < 3; i++) { await lui.scrive('Bella mossa!'); detti.push(el('messaggiAnnuncio').textContent); }
+    for (let i = 0; i < 3; i++) { await lui.scrive('bellamossa'); detti.push(el('messaggiAnnuncio').textContent); }
     assert.deepEqual(detti.map((d) => d.trim()), Array(3).fill('Luca scrive: Bella mossa!'));
     assert.ok(detti[0] !== detti[1] && detti[1] !== detti[2]);
 });
@@ -447,23 +481,22 @@ test('la stessa frase due volte: l\'annuncio cambia, o certi lettori di schermo 
 test('tocchi svelti: due sul fumetto aprono i messaggi, e non mandano la frase che ci compare sotto', async () => {
     await apri();
     const lui = await siede();
-    await lui.scrive('Ciao');
+    await lui.scrive('ciao');
     dito(el('messaggioArrivato'));
     await passano(300);
     dito(frase(0));
-    assert.equal(dito(el('messaggiInvia')).fermato, true, '«Invia» non deve far partire quello che si stava scrivendo');
     dito(el('messaggiBtn'));
     assert.deepEqual([lui.miei, stato()], [[], 'aperti'], 'anche due tocchi svelti sul bottone aprono, e basta');
     // Un tasto non punta da nessuna parte: vale subito
     frase(1).succede('click', { detail: 0 });
     await passano(1000);
-    assert.deepEqual([lui.miei, stato()], [[{ frase: 'cipenso' }], 'si']);
+    assert.deepEqual([lui.miei, stato()], [[{ frase: 'buonapartita' }], 'si']);
     // Passato mezzo secondo, un tocco e' un tocco
     dito(el('messaggiBtn'));
     await passano(500);
     dito(frase(0));
     await passano(100);
-    assert.deepEqual(lui.miei.slice(1), [{ frase: 'bellamossa' }]);
+    assert.deepEqual(lui.miei.slice(1), [{ frase: 'ciao' }]);
     // E cosi' a ogni apertura, anche se intanto non e' cambiato niente
     for (let i = 0; i < 2; i++) {
         dito(el('messaggiBtn'));
@@ -474,32 +507,21 @@ test('tocchi svelti: due sul fumetto aprono i messaggi, e non mandano la frase c
     }
 });
 
-test('tocchi svelti: un tocco che non vale non toglie il fuoco al campo, o la tastiera del telefono si chiude', async () => {
-    await apri();
-    await siede();
-    dito(el('messaggiBtn'));
-    for (const pezzo of [el('messaggiInvia'), frase(0)]) {
-        assert.equal(pezzo.succede('mousedown', { detail: 1 }).fermato, true);
-    }
-    await passano(500);
-    assert.equal(el('messaggiInvia').succede('mousedown', { detail: 1 }).fermato, false);
-});
-
 test('tocchi svelti: un messaggio che arriva sposta le frasi, e quello che si tocca in quel momento non parte', async () => {
     await apri();
     const lui = await siede();
     el('messaggiElenco').massimo = 80; // due righe, poi scorre
     tocca('messaggiBtn');
-    await lui.scrive('uno');
-    lui.manda('due');
+    await lui.scrive('ciao');
+    lui.manda('buonapartita');
     dito(frase(0));
     assert.deepEqual(lui.miei, []);
     await passano(1001);
     // L'elenco e' pieno: scorre lui, le frasi restano dove sono. Chi scrive tanto non ci deve fermare
-    lui.manda('tre');
+    lui.manda('grazie');
     dito(frase(0));
     await passano(100);
-    assert.deepEqual(lui.miei, [{ frase: 'bellamossa' }]);
+    assert.deepEqual(lui.miei, [{ frase: 'ciao' }]);
 });
 
 test('tocchi svelti: un messaggio nel foglio dell\'esito non sposta i bottoni, e se li sposta il tocco non vale', async () => {
@@ -508,7 +530,7 @@ test('tocchi svelti: un messaggio nel foglio dell\'esito non sposta i bottoni, e
     finita();
     const dove = () => el('modalMenuBtn').getBoundingClientRect().top;
     const prima = dove();
-    lui.manda('Bella partita!');
+    lui.manda('bengiocato');
     assert.deepEqual([dove(), el('gameOverModal').scrollTop], [prima, 40], '«Torna al menu» diventa «Gioca ancora» sotto il dito');
     assert.equal(dito(el('modalMenuBtn')).fermato, false, 'non si e\' mosso niente: il tocco vale');
 
@@ -517,15 +539,15 @@ test('tocchi svelti: un messaggio nel foglio dell\'esito non sposta i bottoni, e
     const altro = await siede();
     finita();
     Object.defineProperty(el('gameOverModal'), 'scrollTop', { get: () => 0, set() {} });
-    altro.manda('Bella partita!');
+    altro.manda('bengiocato');
     assert.equal(dito(el('modalMenuBtn')).sparito, true);
     assert.equal(el('modalMenuBtn').succede('click', { detail: 0 }).sparito, false, 'un tasto vale sempre');
     await passano(500);
     assert.equal(dito(el('modalMenuBtn')).sparito, false);
 });
 
-test('tocchi svelti: a chi sta scrivendo compare «Gioca ancora» sotto le dita, e non deve partire', async () => {
-    for (const [come, scrive, vale] of [['dal telefono', () => tocca('messaggiBtn'), false], ['dal computer', () => el('messaggioInput').focus(), false], ['chi non scriveva', () => {}, true]]) {
+test('tocchi svelti: a chi sta scegliendo una frase compare «Gioca ancora» sotto le dita, e non deve partire', async () => {
+    for (const [come, scrive, vale] of [['dal telefono', () => tocca('messaggiBtn'), false], ['dal computer', () => frase(0).focus(), false], ['chi non sceglieva', () => {}, true]]) {
         await apri({ largo: come === 'dal computer' ? 1280 : 390 });
         await siede();
         scrive();
@@ -537,35 +559,21 @@ test('tocchi svelti: a chi sta scrivendo compare «Gioca ancora» sotto le dita,
     }
 });
 
-test('tavoletta di traverso: toccando la scacchiera si toglie la tastiera, e il pezzo non si muove', async () => {
-    await apri({ largo: 1180, dita: true });
-    await siede();
-    el('messaggioInput').focus();
-    const tocchi = ['touchstart', 'touchstart'].map((tipo) => { const t = tocca('boardWrapper', tipo); return [t.fermato, t.sparito, pagina.documento.activeElement.tagName]; });
-    assert.deepEqual(tocchi, [[true, true, 'BODY'], [false, false, 'BODY']], 'il tocco dopo muove');
-    // Un computer ha la tastiera vera, anche quando lo schermo si tocca: il primo tocco muove
-    await apri({ largo: 1280 });
-    await siede();
-    el('messaggioInput').focus();
-    for (const tipo of ['touchstart', 'mousedown']) assert.equal(tocca('boardWrapper', tipo).sparito, false, tipo);
-    assert.equal(pagina.documento.activeElement.id, 'messaggioInput');
-});
-
 /* ------------------------------------------------------------------ */
 /* Sul computer, le impostazioni, la fine della partita                 */
 /* ------------------------------------------------------------------ */
 
-test('computer: si legge subito nell\'elenco, e mentre si scrive il fuoco resta nel campo', async () => {
+test('computer: si legge subito nell\'elenco, e mandata una frase il pannello resta', async () => {
     await apri({ largo: 1280 });
     const lui = await siede();
-    await lui.scrive('Ciao');
+    await lui.scrive('ciao');
     assert.deepEqual([visibile('messaggioArrivato'), visibile('messaggiNuovi')], [false, false]);
     assert.equal(colpi, 1);
-    el('messaggioInput').focus();
-    await manda('Ciao a te');
-    assert.deepEqual([stato(), pagina.documento.activeElement.id, el('messaggiBtnTesto').textContent], ['si', 'messaggioInput', 'Messaggi']);
-    assert.deepEqual(righe(), ['Luca: |Ciao|', 'Tu: |Ciao a te|']);
-    assert.deepEqual(el('messaggiElenco').children.map((r) => r.dataset.mio), ['', '1'], 'non si distingue chi ha scritto cosa');
+    frase(0).focus();
+    await manda('grazie');
+    assert.deepEqual([stato(), pagina.documento.activeElement === frase(0), el('messaggiBtnTesto').textContent], ['si', true, 'Messaggi']);
+    assert.deepEqual(righe(), ['Luca: |Ciao!|', 'Tu: |Grazie!|']);
+    assert.deepEqual(el('messaggiElenco').children.map((r) => r.dataset.mio), ['', '1'], 'non si distingue chi ha mandato cosa');
 });
 
 test('computer: «Non ancora arrivato» e la nota di chi se n\'e\' andato non coprono l\'ultimo messaggio', async () => {
@@ -574,30 +582,34 @@ test('computer: «Non ancora arrivato» e la nota di chi se n\'e\' andato non co
     const lui = await siede();
     const scorre = async (cosa) => { el('messaggiElenco').scrollTop = 'ferma'; await cosa(); return el('messaggiElenco').scrollTop !== 'ferma'; };
     lui.prende = false;
-    await manda('Ci sei?');
-    assert.deepEqual([await scorre(() => passano(10_000)), righe()], [true, ['Tu: |Ci sei?|Non ancora arrivato']]);
-    assert.equal(el('messaggiAnnuncio').textContent, 'Non ancora arrivato: Ci sei?', 'chi non vede lo schermo crede che sia arrivato');
+    await manda('grazie');
+    assert.deepEqual([await scorre(() => passano(10_000)), righe()], [true, ['Tu: |Grazie!|Non ancora arrivato']]);
+    assert.equal(el('messaggiAnnuncio').textContent, 'Non ancora arrivato: Grazie!', 'chi non vede lo schermo crede che sia arrivato');
 
     await apri({ largo: 1280 });
     const altro = await siede();
-    await altro.scrive('Devo scappare, ciao!');
+    await altro.scrive('tornosubito');
     assert.deepEqual([await scorre(() => altro.esce()), el('messaggiNota').textContent], [true, 'Luca non riceve più messaggi.']);
     // Se non c'e' niente di nuovo da leggere non si muove: chi rilegge resta dov'e'
     assert.equal(await scorre(() => altro.apre()), false);
 });
 
-test('computer: con quattro messaggi in attesa «Invia» si spegne', async () => {
+test('computer: con quattro messaggi in attesa le frasi si spengono', async () => {
     await apri({ largo: 1280 });
     const lui = await siede();
     lui.prende = false;
-    for (const t of ['uno', 'due', 'tre', 'quattro']) await manda(t);
-    assert.equal(el('messaggiInvia').disabled, true);
+    for (const c of ['ciao', 'buonapartita', 'grazie', 'ciao']) await manda(c);
+    assert.ok(el('messaggiFrasi').children.every((f) => f.disabled));
+    // Anche quelle nuove, se intanto la partita va avanti
+    allaMossa(4);
+    schermo.seguiLaPartita();
+    assert.deepEqual([el('messaggiFrasi').children.length, el('messaggiFrasi').children.every((f) => f.disabled)], [4, true]);
 });
 
 test('messaggi spenti: vale subito e per le prossime partite, e l\'altro lo vede', async () => {
     await apri();
     const lui = await siede();
-    await lui.scrive('brutta parola');
+    await lui.scrive('ciao');
     tocca('messagesToggleBtn');
     assert.deepEqual([stato(), righe(), lui.chiusa], ['', [], 1]);
     assert.deepEqual([el('messagesToggleLabel').textContent, el('messagesToggleBtn').getAttribute('aria-pressed')], ['Messaggi spenti', 'false']);
@@ -608,7 +620,7 @@ test('messaggi spenti: vale subito e per le prossime partite, e l\'altro lo vede
     await respira();
     assert.deepEqual([el('messagesToggleLabel').textContent, pagina.memoria.has('zerouno_messaggi')], ['Messaggi accesi', false]);
     lei.apre();
-    await lei.scrive('eccoti');
+    await lei.scrive('ciao');
     assert.equal(stato(), 'si', 'riaccesi a meta\' partita, ci si scrive subito');
 });
 
@@ -630,40 +642,34 @@ test('messaggi spenti: ricaricata la pagina lo restano, e l\'impostazione lo dic
 test('se l\'altro non riceve piu\' lo si legge, e non si scrive a vuoto', async () => {
     await apri();
     const lui = await siede();
-    await lui.scrive('Devo andare');
+    await lui.scrive('allaprossima');
     lui.esce();
     assert.equal(stato(), 'si', 'c\'e\' ancora un messaggio da leggere');
     tocca('messaggiBtn');
     assert.equal(el('messaggiNota').textContent, 'Luca non riceve più messaggi.');
-    assert.equal(el('messaggiInvia').disabled, true);
     assert.ok(el('messaggiFrasi').children.every((f) => f.disabled));
-    assert.equal(pagina.documento.activeElement.id, 'messaggi', 'la tastiera non si apre per un campo che non manda');
+    assert.equal(pagina.documento.activeElement.id, 'messaggi');
     assert.equal(el('messaggi').getAttribute('tabindex'), '-1', 'senza, il browser non gli da\' il fuoco');
 });
 
-test('se l\'altro smette mentre gli si scrive il primo messaggio, il pannello resta e dice perche\'', async () => {
-    // Succede quando ricarica la pagina: pannello e tastiera sparivano a meta' di una parola
+test('se l\'altro smette mentre si sceglie la prima frase, il pannello resta e dice perche\'', async () => {
+    // Succede quando ricarica la pagina: il pannello spariva da sotto il dito
     await apri();
     const lui = await siede();
     tocca('messaggiBtn');
-    el('messaggioInput').value = 'Ciao Luca, come st';
     lui.esce();
-    assert.deepEqual([stato(), el('messaggiNota').textContent, el('messaggioInput').value, el('messaggiInvia').disabled], ['aperti', 'Luca non riceve più messaggi.', 'Ciao Luca, come st', true]);
-    tocca('messaggiChiudi');
+    assert.deepEqual([stato(), el('messaggiNota').textContent, frase(0).disabled], ['aperti', 'Luca non riceve più messaggi.', true]);
     lui.apre();
-    lui.esce();
-    assert.equal(stato(), 'si', 'col pannello chiuso quello che si scriveva si ritrova');
-    lui.apre();
-    assert.deepEqual([stato(), el('messaggiInvia').disabled], ['si', false]);
+    assert.deepEqual([stato(), frase(0).disabled], ['aperti', false]);
 });
 
 test('fine partita: un saluto arrivato un attimo prima si legge nel foglio, che copre tutto il resto', async () => {
     for (const largo of [390, 1280]) {
         await apri({ largo });
         const lui = await siede();
-        await lui.scrive('Devo andare, scusa!');
+        await lui.scrive('allaprossima');
         finita();
-        assert.deepEqual([visibile('modalMessaggio'), el('modalMessaggio').textContent, visibile('messaggioArrivato')], [true, 'Luca: Devo andare, scusa!', false], `largo ${largo}`);
+        assert.deepEqual([visibile('modalMessaggio'), el('modalMessaggio').textContent, visibile('messaggioArrivato')], [true, 'Luca: Alla prossima!', false], `largo ${largo}`);
         // La partita dopo il foglio e' pulito
         await siede({ nome: 'Sara' });
         finita();
@@ -672,7 +678,7 @@ test('fine partita: un saluto arrivato un attimo prima si legge nel foglio, che 
     // Quello di prima si e' gia' letto
     await apri();
     const lui = await siede();
-    await lui.scrive('Ciao');
+    await lui.scrive('ciao');
     await passano(10_000);
     finita();
     assert.equal(visibile('modalMessaggio'), false);
@@ -680,7 +686,7 @@ test('fine partita: un saluto arrivato un attimo prima si legge nel foglio, che 
     await apri();
     const altro = await siede();
     pagina.documento.hidden = true;
-    await altro.scrive('Torno subito');
+    await altro.scrive('tornosubito');
     await passano(60_000);
     finita();
     assert.equal(visibile('modalMessaggio'), true);
@@ -690,76 +696,66 @@ test('fine partita: i messaggi continuano, e il foglio dell\'esito li mostra', a
     await apri();
     const lui = await siede();
     tocca('messaggiBtn');
-    el('messaggioInput').value = 'stavo scriv';
     finita();
-    assert.deepEqual([stato(), el('messaggioInput').value], ['si', 'stavo scriv']);
-    assert.deepEqual([visibile('modalScriviBtn'), el('modalScriviBtn').textContent, visibile('challengeFriendBtn')], [true, 'Scrivi a Luca', false]);
-    await lui.scrive('Bella partita!');
-    assert.deepEqual([visibile('modalMessaggio'), el('modalMessaggio').textContent], [true, 'Luca: Bella partita!']);
+    assert.equal(stato(), 'si');
+    assert.deepEqual([visibile('modalScriviBtn'), el('modalScriviBtn').textContent, visibile('challengeFriendBtn')], [true, 'Saluta Luca', false]);
+    await lui.scrive('bengiocato');
+    assert.deepEqual([visibile('modalMessaggio'), el('modalMessaggio').textContent], [true, 'Luca: Ben giocato!']);
     assert.equal(visibile('messaggioArrivato'), false, 'il fumetto sta sotto il foglio');
     tocca('modalScriviBtn');
-    assert.deepEqual([visibile('gameOverModal'), stato(), pagina.documento.activeElement.id], [false, 'aperti', 'messaggioInput']);
+    assert.deepEqual([visibile('gameOverModal'), stato(), pagina.documento.activeElement.id], [false, 'aperti', 'messaggi']);
+    await manda('bengiocato');
+    assert.deepEqual(lui.miei, [{ frase: 'bengiocato' }]);
     schermo.chiudiMessaggi();
-    assert.deepEqual([stato(), visibile('modalScriviBtn'), visibile('challengeFriendBtn'), el('messaggioInput').value, lui.chiusa], ['', false, true, '', 1]);
+    assert.deepEqual([stato(), visibile('modalScriviBtn'), visibile('challengeFriendBtn'), lui.chiusa], ['', false, true, 1]);
 });
 
-test('fine partita: chi sta scrivendo non fa partire un\'altra partita con lo spazio', async () => {
+test('fine partita: chi sceglie una frase coi tasti non fa partire un\'altra partita con lo spazio', async () => {
     const { concludiPartita } = await import('../src/ui/gameover.js');
     const { chiudiFoglio } = await import('../src/ui/fogli.js');
     await apri();
     await siede();
     pagina.finestra.dispatchEvent = (evento) => pagina.finestra.succede(evento.type, { detail: evento.detail });
-    tocca('messaggiBtn'); // il fuoco e' nel campo
+    tocca('messaggiBtn');
+    frase(0).focus();
     concludiPartita();
     assert.equal(pagina.documento.activeElement.id, 'modalOutcomeTitle');
     assert.equal(el('modalOutcomeTitle').getAttribute('tabindex'), '-1', 'senza, il browser non gli da\' il fuoco');
-    // Chiuso il foglio, il fuoco torna su qualcosa che si vede: il campo sta nel pannello, e il pannello si e' chiuso
+    // Chiuso il foglio, il fuoco torna su qualcosa che si vede: il pannello si e' chiuso
     chiudiFoglio('gameOverModal');
     assert.equal(pagina.documento.activeElement.id, 'messaggiBtn');
 });
 
-test('fine partita: con uno sconosciuto resta «Sfida un amico»', async () => {
+test('fine partita: se l\'altro se n\'e\' andato torna «Sfida un amico»', async () => {
     await apri();
-    const lui = await siede({ privata: false, nome: 'Giocatore_AB12' });
+    const lui = await siede();
     finita();
+    lui.esce();
     assert.deepEqual([visibile('modalScriviBtn'), visibile('challengeFriendBtn')], [false, true]);
-    await lui.scrive({ frase: 'bengiocato' });
-    assert.equal(el('modalMessaggio').textContent, 'L\'avversario: Ben giocato!');
 });
 
 test('la partita dopo comincia pulita: niente della conversazione di prima', async () => {
     await apri();
     const primo = await siede({ nome: 'Luca' });
-    await primo.scrive('segreto fra noi');
+    await primo.scrive('ciao');
     const secondo = await siede({ nome: 'Sara' });
     assert.equal(primo.chiusa, 1);
     assert.deepEqual([righe(), visibile('messaggiNuovi'), visibile('messaggioArrivato'), el('messaggiTitolo').textContent], [[], false, false, 'Messaggi con Sara']);
-    await primo.scrive('ci sei ancora?');
+    await primo.scrive('cipenso');
     assert.deepEqual(righe(), [], 'chi si e\' lasciato non arriva piu\'');
-    await secondo.scrive('Ciao!');
+    await secondo.scrive('ciao');
     assert.deepEqual(righe(), ['Sara: |Ciao!|']);
 });
 
-test('i caratteri di comando nel testo restano testo', async () => {
-    // Una parola lunga va a capo: l'elenco nasconde quello che esce di lato
+test('i caratteri di comando nel nome restano testo', async () => {
     assert.match(leggi('src/css/styles.css'), /\.zu-messaggio__testo \{[^}]*overflow-wrap: anywhere;/);
     // La pagina finta si ferma da sola se qualcuno usa innerHTML
     await apri();
-    const lui = await siede({ nome: '<b>Zoe</b>' });
-    await lui.scrive('<img src=x onerror=alert(1)>');
-    assert.deepEqual(righe(), ['<b>Zoe</b>: |<img src=x onerror=alert(1)>|']);
-    assert.equal(el('messaggioArrivatoTesto').textContent, '<img src=x onerror=alert(1)>');
-});
-
-test('chi scrive in arabo o in ebraico si legge da destra: nell\'elenco, nel fumetto, nel campo e nel foglio dell\'esito', async () => {
-    await apri();
-    const lui = await siede();
-    await lui.scrive('أهلا Luca كيف حالك؟');
-    assert.equal(el('messaggiElenco').children[0].children[1].dir, 'auto');
-    assert.deepEqual(['messaggioArrivatoTesto', 'messaggioInput'].map((id) => el(id).getAttribute('dir')), ['auto', 'auto']);
-    // Nel foglio c'e' anche il nome: le parole stanno in un pezzo loro, o il browser mescola i due versi
+    const lui = await siede({ nome: '<img src=x onerror=alert(1)>' });
+    await lui.scrive('ciao');
+    assert.deepEqual(righe(), ['<img src=x onerror=alert(1)>: |Ciao!|']);
     finita();
-    assert.deepEqual(el('modalMessaggio').children.map((f) => [f.tagName, f.textContent]), [['#TESTO', 'Luca: '], ['BDI', 'أهلا Luca كيف حالك؟']]);
+    assert.equal(el('modalMessaggio').textContent, '<img src=x onerror=alert(1)>: Ciao!');
 });
 
 test('messaggi: la pagina li accende, e il foglio di stile li mostra quando lo dice il modulo', () => {
@@ -770,11 +766,11 @@ test('messaggi: la pagina li accende, e il foglio di stile li mostra quando lo d
     for (const pezzo of [
         '.zu-messaggi, .zu-messaggi-btn, .zu-fumetto { display: none; }',
         `${ONLINE} .zu-messaggi-btn { display: inline-flex;`,
-        'body[data-messaggi="aperti"] .zu-messaggi { position: fixed; inset: 0 0 auto; z-index: 45; display: grid;',
+        'body[data-messaggi="aperti"] .zu-messaggi { position: fixed; inset: auto 0 0; z-index: 45; display: grid;',
         `@media (min-width: 900px) { ${ONLINE} .zu-messaggi { display: block;`
     ]) assert.ok(stile.includes(pezzo), `i messaggi non si vedono piu\' come devono: ${pezzo}`);
     // Col testo ingrandito le frasi vanno a capo, e il bottone va sotto «Tocca a te»: prima uscivano dai bordi
-    for (const pezzo of ['.zu-messaggi__frasi { display: flex; flex-wrap: wrap;', '.zu-frase { flex: 1 1 30%;', 'body[data-online="1"] .zu-stato__testi { min-width: min-content; }']) assert.ok(stile.includes(pezzo), `testo ingrandito: ${pezzo}`);
+    for (const pezzo of ['.zu-messaggi__frasi { display: flex; flex-wrap: wrap;', '.zu-frase { flex: 1 1 30%;', '.zu-messaggi__frasi[data-momento="partita"] .zu-frase { flex-basis: 45%; }', 'body[data-online="1"] .zu-stato__testi { min-width: min-content; }']) assert.ok(stile.includes(pezzo), `testo ingrandito: ${pezzo}`);
     assert.match(stile, /\.zu-frase \{[^}]*white-space: nowrap;/);
     // I bottoni del foglio li tiene fermi il modulo: se lo fa anche il browser si muovono due volte
     assert.match(stile, /\.zu-esito \{[^}]*overflow-anchor: none;/);
@@ -804,8 +800,8 @@ test('online: le cassette si aprono quando arriva l\'avversario e si chiudono us
     assert.deepEqual(passi.arrivato, { ascolti: TUTTO, scritture: [] });
     assert.deepEqual(passi.aperta, { ascolti: TUTTO, scritture: [['setDoc', 'CODICE/messaggi/io', { da: 'lui', privata: true, n: 0 }]] });
     assert.deepEqual(passi.letto, { ascolti: TUTTO, scritture: [['setDoc', 'CODICE/messaggi/io', { da: 'lui', privata: true, n: 1 }]] }, 'letto e svuotato, e una mossa non riapre niente');
-    assert.equal(passi.fumetto, 'Ciao Anna');
-    assert.deepEqual(passi.mandato.scritture, [['setDoc', 'CODICE/messaggi/lui', { da: 'io', privata: true, n: 1, testo: 'Ciao Luca' }]], 'non parte, o le regole lo rifiutano');
+    assert.equal(passi.fumetto, 'Ciao!');
+    assert.deepEqual(passi.mandato.scritture, [['setDoc', 'CODICE/messaggi/lui', { da: 'io', privata: true, n: 1, frase: 'ciao' }]], 'non parte, o le regole lo rifiutano');
     assert.deepEqual(passi.uscita, { ascolti: [], scritture: [['setDoc', 'CODICE/messaggi/lui', { da: 'io', privata: true, n: 1 }], ['deleteDoc', 'CODICE/messaggi/io', null]] });
     assert.deepEqual(passi.colNero, { titolo: 'Messaggi con Luca', scritture: [['setDoc', 'CODICE/messaggi/io', { da: 'lui', privata: false, n: 0 }]] });
     assert.deepEqual(passi.paginaChiusa, [['deleteDoc', 'CODICE/messaggi/io', null]], 'pagina chiusa a partita finita: l\'altro scrive ancora a nessuno');

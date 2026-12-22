@@ -618,9 +618,9 @@ export async function joinOnlineMatchById(roomCodeInput, { soloSeLibera = false,
                 /*
                  * Chi cerca nel mondo si siede solo a un tavolo pubblico. Fra
                  * quando lo si vede nella sala e adesso, chi l'ha aperto puo'
-                 * averlo rifatto privato con lo stesso codice, per scrivere a
-                 * uno sconosciuto quello che vuole. Dirlo qui basta: se non e'
-                 * piu' vero le regole rifiutano l'ingresso, nello stesso istante.
+                 * averlo rifatto privato con lo stesso codice: aspettava un
+                 * amico, non uno sconosciuto. Dirlo qui basta: se non e' piu'
+                 * vero le regole rifiutano l'ingresso, nello stesso istante.
                  */
                 ...(dalMondo && { isPrivate: false }),
                 updatedAt: Date.now()
@@ -695,7 +695,7 @@ export function listenToActiveMatch(roomCode) {
                 const lui = hoIlBianco ? data.blackUid : data.whiteUid;
                 if (!state.spectator && typeof lui === 'string' && lui) {
                     const privata = data.isPrivate === true;
-                    senzaFermare(() => apriMessaggi({ privata, nome: hoIlBianco ? blackName : whiteName, posta: postaFra(roomCode, lui, privata) }));
+                    senzaFermare(() => apriMessaggi({ nome: hoIlBianco ? blackName : whiteName, posta: postaFra(roomCode, lui, privata) }));
                 }
             }
 

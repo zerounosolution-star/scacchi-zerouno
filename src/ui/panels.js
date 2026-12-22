@@ -14,6 +14,7 @@ import { MOTIVI } from '../game/esito.js';
 import { enterReview } from './review.js';
 import { refreshNamePencils } from './nameedit.js';
 import { refreshBoardControls } from './comandi.js';
+import { seguiLaPartita } from './messaggi.js';
 
 /**
  * Scrive un testo solo se e' davvero cambiato.
@@ -195,6 +196,9 @@ export function updateStatusAndHistoryUI() {
 
     // L'orologio in corsa cambia a ogni mossa, non solo allo scoccare del secondo
     renderTimersUI();
+
+    // E online, andando avanti, cambiano le frasi da mandare
+    seguiLaPartita();
 }
 
 export function updateCapturedMaterialUI() {

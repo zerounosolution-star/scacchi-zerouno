@@ -2018,12 +2018,7 @@ body[data-allenatore="1"] .zu-allenatore { display: block; }
 .zu-messaggio__stato { margin-top: 2px; font-size: 13px; color: var(--text-2); }
 .zu-messaggio__stato:empty { display: none; }
 
-.zu-messaggi__scrivi { display: flex; gap: 8px; }
-.zu-messaggi__scrivi .zu-campo { min-width: 0; min-height: var(--tap); padding-block: 8px; text-overflow: ellipsis; }
-.zu-messaggi__scrivi .zu-btn { min-height: var(--tap); padding: 0 16px; }
-/* Oro solo quando c'e' qualcosa da mandare */
-.zu-messaggi__scrivi .zu-campo:placeholder-shown + .zu-btn { border-color: var(--line-2); background: var(--surface-2); color: var(--text-2); }
-/* Tre per riga. Col testo ingrandito una frase va a capo intera: non esce dal suo bottone */
+/* Tre su una riga, quattro in due file. Col testo ingrandito una frase va a capo intera: non esce dal suo bottone */
 .zu-messaggi__frasi { display: flex; flex-wrap: wrap; gap: 6px; }
 .zu-frase {
     flex: 1 1 30%;
@@ -2038,16 +2033,17 @@ body[data-allenatore="1"] .zu-allenatore { display: block; }
     color: var(--text);
     transition: background-color 0.16s ease, border-color 0.16s ease, transform 0.12s ease;
 }
+.zu-messaggi__frasi[data-momento="partita"] .zu-frase { flex-basis: 45%; }
 .zu-frase:hover { background: var(--surface-3); border-color: var(--accent-line); }
 .zu-frase:active { transform: scale(0.98); }
-.zu-frase:disabled, .zu-messaggi__scrivi .zu-btn:disabled { opacity: 0.45; pointer-events: none; }
+.zu-frase:disabled { opacity: 0.45; pointer-events: none; }
 /* Dove lo spazio e' poco, i telefoni stretti e la colonna del computer: una riga sola */
 @media (max-width: 359.98px), (min-width: 900px) {
     .zu-frase { padding-inline: 4px; font-size: 13px; }
 }
 .zu-messaggi:focus { outline: none; }
 
-/* Quello che l'altro scrive a partita finita, nel foglio dell'esito */
+/* Quello che l'altro manda a partita finita, nel foglio dell'esito */
 .zu-esito__messaggio {
     width: fit-content;
     max-width: 100%;
@@ -2061,7 +2057,7 @@ body[data-allenatore="1"] .zu-allenatore { display: block; }
 }
 #modalOutcomeTitle:focus { outline: none; }
 
-/* --- Sul telefono: un bottone, e il pannello in alto -------------------- */
+/* --- Sul telefono: un bottone, e il pannello in basso ------------------- */
 
 @media (max-width: 899.98px) {
     /* La riga e' alta quanto il bottone gia' dall'inizio: quando compare,
@@ -2102,21 +2098,22 @@ body[data-allenatore="1"] .zu-allenatore { display: block; }
         color: var(--accent-ink);
     }
 
-    /* In alto: in basso ci sta la tastiera. Copre la testata e il nome
-       dell'avversario, e finisce dove cominciano i pezzi */
+    /* In basso, dove sta il pollice: copre i comandi, non la scacchiera. Fino
+       alla v42 stava in alto, perche' in basso c'era la tastiera */
     body[data-messaggi="aperti"] .zu-messaggi {
         position: fixed;
-        inset: 0 0 auto;
+        inset: auto 0 0;
         z-index: 45;
         display: grid;
         grid-template-columns: minmax(0, 1fr) var(--tap);
         align-items: center;
         column-gap: 4px;
-        padding: 0 8px 6px;
-        border-bottom: 1px solid var(--line-2);
+        padding: 4px 10px calc(12px + env(safe-area-inset-bottom));
+        border-top: 1px solid var(--line-2);
+        border-radius: var(--r-lg) var(--r-lg) 0 0;
         background: var(--surface);
-        box-shadow: var(--ombra-1);
-        animation: zu-messaggi-scende 0.2s var(--esce) both;
+        box-shadow: 0 -12px 32px rgb(0 0 0 / 0.45);
+        animation: zu-messaggi-sale 0.2s var(--esce) both;
     }
     .zu-messaggi__titolo {
         position: absolute;
@@ -2127,7 +2124,7 @@ body[data-allenatore="1"] .zu-allenatore { display: block; }
         white-space: nowrap;
     }
     .zu-messaggi__letti { padding: 4px 0 6px 4px; }
-    /* 114 = cinque righe, il messaggio piu' lungo: si legge tutto senza scorrere */
+    /* 114 = tre messaggi: si leggono senza scorrere */
     .zu-messaggi__elenco { max-height: clamp(34px, var(--da-leggere, 34px), 114px); }
     .zu-messaggio__testo { max-width: 100%; }
     .zu-messaggi__chiudi {
@@ -2142,10 +2139,9 @@ body[data-allenatore="1"] .zu-allenatore { display: block; }
         background: transparent;
         color: var(--text-2);
     }
-    /* Dentro: fuori lo taglia il bordo dello schermo e lo copre «Invia» */
+    /* Dentro: fuori lo taglia il bordo dello schermo */
     .zu-messaggi__chiudi:focus-visible { outline-offset: -4px; }
-    .zu-messaggi__scrivi, .zu-messaggi__frasi { grid-column: 1 / -1; }
-    .zu-messaggi__scrivi:not(.hidden) + .zu-messaggi__frasi { margin-top: 6px; }
+    .zu-messaggi__frasi { grid-column: 1 / -1; }
 
     /* Quello che arriva: un fumetto accanto a chi l'ha scritto. Non copre ne'
        l'orologio ne' un pezzo */
@@ -2186,7 +2182,7 @@ body[data-allenatore="1"] .zu-allenatore { display: block; }
     body .zu-messaggi-btn:hover { border-color: var(--line-2); background: var(--surface-2); color: var(--text); }
     .zu-messaggi__chiudi:hover { background: var(--surface-2); color: var(--text); }
 }
-@keyframes zu-messaggi-scende { from { transform: translateY(-12px); opacity: 0; } }
+@keyframes zu-messaggi-sale { from { transform: translateY(12px); opacity: 0; } }
 @keyframes zu-fumetto-entra { from { transform: translateY(-50%) scale(0.94); opacity: 0; } }
 
 /* --- Sul computer: a destra, sempre aperti ------------------------------- */
@@ -2201,13 +2197,12 @@ body[data-allenatore="1"] .zu-allenatore { display: block; }
         background: var(--bg-2);
     }
     .zu-messaggi__titolo { font-size: 14px; font-weight: 600; color: var(--text); }
-    /* Alto sempre uguale: quando arriva un messaggio il campo non scappa sotto le dita */
+    /* Alto sempre uguale: quando arriva un messaggio le frasi non scappano sotto il mouse */
     .zu-messaggi__letti { display: flex; flex-direction: column; justify-content: flex-end; height: 136px; margin: 8px 0 10px; }
     .zu-messaggi__nota { margin-top: 6px; }
     .zu-messaggi__chiudi { display: none; }
     /* Con «Mosse» aperto ci stanno tutti e due */
     body[data-messaggi="si"] #moveHistoryContainer { max-height: min(24vh, 220px); }
-    .zu-messaggi__frasi { margin-top: 8px; }
 }
 
 /* ============================================================================
