@@ -53,9 +53,28 @@ function tavola(fine) {
 
     // Le vene piu' scure sono meno lucide: la vernice le riempie peggio
     // E le case chiare sono color miele: i pezzi chiari, piu' bianchi, ci si vedono sopra
+    const tinte = { uNoce: { value: new THREE.Color(1, 1, 1) }, uMiele: { value: new THREE.Color(1, 1, 1) } };
+    m.userData.tinte = tinte;
     m.onBeforeCompile = (sh) => {
-        sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
-            diffuseColor.rgb *= mix(vec3(1.0), vec3(0.80, 0.70, 0.56), smoothstep(0.22, 0.55, dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11))));`).replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+        Object.assign(sh.uniforms, tinte);
+        // La vena si legge un gradino piu' fitta di quanto farebbe la scheda video: da basso il legno non si impasta
+        sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `
+            #ifdef USE_MAP
+                diffuseColor *= texture2D(map, vMapUv, -0.8);
+            #endif
+            float chiara = smoothstep(0.22, 0.55, dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)));
+            // Il verde da torneo resta un verde sobrio, e la cornice resta di legno
+            float verde = smoothstep(0.0, 0.03, diffuseColor.g - diffuseColor.r);
+            diffuseColor.rgb *= mix(mix(uNoce, vec3(0.78, 0.60, 0.62), verde), uMiele, chiara);`)
+            .replace('#include <common>', '#include <common>\nuniform vec3 uNoce, uMiele;')
+            // Guardata da basso la vernice specchia la stanza, e sulle case scure era un velo grigio-rosa (titolare, 22.12.2026)
+            .replace('#include <aomap_fragment>', `
+                float radente = 1.0 - clamp(dot(geometryNormal, geometryViewDir), 0.0, 1.0);
+                float velo = mix(0.75, 0.22, smoothstep(0.25, 0.70, radente));
+                reflectedLight.indirectSpecular *= velo; reflectedLight.directSpecular *= velo;
+                #ifdef USE_CLEARCOAT
+                    clearcoatSpecularIndirect *= velo * 0.25; clearcoatSpecularDirect *= velo * 0.25;   // la finestra riflessa copriva le case
+                #endif`).replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
             roughnessFactor = clamp(roughnessFactor + 0.10 - 0.16 * dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)), 0.05, 1.0);`);
     };
     return { gruppo, materiale: m };
@@ -186,12 +205,12 @@ function stanza() {
     g.setAttribute('dim', new THREE.BufferAttribute(dim, 1));
     const m = new THREE.ShaderMaterial({
         transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-        uniforms: { uForza: { value: 0.5 }, uAlto: { value: 800 }, uTempo: { value: 0 } },
+        uniforms: { uForza: { value: 0.5 }, uAlto: { value: 800 }, uTempo: { value: 0 }, uPunti: { value: 0 } },
         vertexShader: `attribute vec3 tinta; attribute float dim; uniform float uAlto, uTempo; varying vec3 vT;
             void main() { vec4 p = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * p; gl_PointSize = dim * uAlto * projectionMatrix[1][1] / -p.z * 0.62;
             vT = tinta * (0.88 + 0.12 * sin(uTempo * (0.3 + dim) + position.x)); }`,
-        fragmentShader: `uniform float uForza; varying vec3 vT; void main() { float r = length(gl_PointCoord - 0.5) * 2.0; float w = fwidth(r) * 1.5;
-            float a = (1.0 - smoothstep(0.93 - w, 0.97, r)) * (0.55 + 0.45 * smoothstep(0.55, 0.95, r)); gl_FragColor = vec4(vT * a * uForza, 1.0);
+        fragmentShader: `uniform float uForza, uPunti; varying vec3 vT; void main() { if (uPunti < 0.01) discard; float r = length(gl_PointCoord - 0.5) * 2.0; float w = fwidth(r) * 1.5;
+            float a = (1.0 - smoothstep(0.93 - w, 0.97, r)) * (0.55 + 0.45 * smoothstep(0.55, 0.95, r)); gl_FragColor = vec4(vT * a * uForza * uPunti, 1.0);
             #include <tonemapping_fragment>
             #include <colorspace_fragment>
 }`
@@ -242,7 +261,7 @@ export function creaTavolo(scena, { fine, pezziMassimi }) {
 
     // Il piano del tavolo: sfuma nella stanza, cosi' non ha un bordo
     const g = new THREE.CircleGeometry(34, 48); g.rotateX(-Math.PI / 2);
-    const pianoMat = new THREE.MeshStandardMaterial({ roughness: 0.85, color: 0x9a8f86 });
+    const pianoMat = new THREE.MeshStandardMaterial({ roughness: 0.85, color: 0xa38a74 });
     pianoMat.onBeforeCompile = (sh) => {
         sh.uniforms.uStanza = st.materiale.uniforms.uForza;
         sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vMondo;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvMondo = position;');
@@ -270,7 +289,9 @@ export function creaTavolo(scena, { fine, pezziMassimi }) {
             if (!immagini.has(nome)) immagini.set(nome, caricaImmagine(`scacchiera-${nome}.webp`));
             const im = await immagini.get(nome);
             t.materiale.map = im; t.materiale.needsUpdate = true;
-            const pietra = nome === 'onyx';
+            const pietra = nome === 'onyx', { uNoce, uMiele } = t.materiale.userData.tinte;
+            // Noce piu' calda e miele piu' pieno: i pezzi chiari, piu' bianchi, ci si vedono sopra
+            if (pietra) { uNoce.value.setRGB(1, 1, 1); uMiele.value.setRGB(0.80, 0.76, 0.70); } else { uNoce.value.setRGB(0.92, 0.77, 0.63); uMiele.value.setRGB(0.80, 0.665, 0.485); }
             t.materiale.roughness = pietra ? 0.26 : (fine ? 0.46 : 0.42);
         }
     };

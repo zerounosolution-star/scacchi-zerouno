@@ -283,3 +283,12 @@ test('3D: chiuso il foglio del matto, la scacchiera torna chiara e da sopra', ()
     assert.match(testo('src/tre/avvio.js'), /setFinaleDiScena\(finale, \(\) => \{ if \(scena\) scena\.guarda\(\); \}\)/);
     assert.match(testo('src/ui/gameover.js'), /alChiudere: \(\) => \{ fermaVideo\(\); if \(dopoIlFoglio\) dopoIlFoglio\(\); \}/);
 });
+
+test('3D: guardata da basso, la scacchiera resta intera, calda e senza velo', () => {
+    const tavolo = testo('src/tre/tavolo.js'), regia = testo('src/tre/regia.js'), scena = testo('src/tre/scena.js');
+    assert.match(tavolo, /reflectedLight\.indirectSpecular \*= velo; reflectedLight\.directSpecular \*= velo;/, 'la stanza riflessa non copre le case');
+    assert.match(tavolo, /clearcoatSpecularIndirect \*= velo \* 0\.25/, 'nemmeno sulle schede forti, che hanno la vernice');
+    assert.match(regia, /const k = inquadra\(posa\.az, posa\.el, posa\.fov, aspetto, riquadro\)/, 'girata a mano si rifa\' l\'inquadratura');
+    assert.match(scena, /uPunti\.value = 1 - gioco/, 'le luci tonde del finale non macchiano la partita');
+    assert.match(scena, /legno\(grana, \{\}, livello >= 1\)/, 'pezzi verniciati anche sulle schede medie');
+});

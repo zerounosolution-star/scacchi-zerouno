@@ -65,11 +65,11 @@ export function creaLente(renderer, { campioni, profondo, compatto = true }) {
         uniforms: {
             t: { value: grande.texture }, tMezzo: { value: giu[0].texture }, tMorbido: { value: su[0].texture }, tAlone: { value: su[1].texture }, tFondo: { value: grande.depthTexture || null },
             uTempo: { value: 0 }, uFuoco: { value: 12 }, uApertura: { value: 0 }, uVicino: { value: 0.1 }, uLontano: { value: 80 },
-            uCentro: { value: new THREE.Vector2(0.5, 0.5) }, uForma: { value: 1.6 }, uBuio: { value: 0 }, uLato: { value: new THREE.Vector2(1, 1) }, uPasso: { value: new THREE.Vector2(1, 1) }, uGioco: { value: 0 }
+            uCentro: { value: new THREE.Vector2(0.5, 0.5) }, uForma: { value: 1.6 }, uBuio: { value: 0 }, uLato: { value: new THREE.Vector2(1, 1) }, uPasso: { value: new THREE.Vector2(1, 1) }, uNetto: { value: 0.22 }, uGioco: { value: 0 }
         },
         vertexShader: VERTICE,
         fragmentShader: `
-            uniform sampler2D t, tMezzo, tMorbido, tAlone, tFondo; uniform float uTempo, uFuoco, uApertura, uVicino, uLontano, uForma, uBuio, uGioco; uniform vec2 uCentro, uLato, uPasso; varying vec2 vUv;
+            uniform sampler2D t, tMezzo, tMorbido, tAlone, tFondo; uniform float uTempo, uFuoco, uApertura, uVicino, uLontano, uForma, uBuio, uGioco, uNetto; uniform vec2 uCentro, uLato, uPasso; varying vec2 vUv;
             float caso(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
             // Dove si disegna piu' fitto dello schermo: quattro assaggi dentro ogni punto
             vec3 peso(vec2 p) { vec3 a = texture2D(t, p).rgb; return a / (1.0 + max(a.r, max(a.g, a.b))); }
@@ -79,7 +79,7 @@ export function creaLente(renderer, { campioni, profondo, compatto = true }) {
                 // Mentre si gioca si deve leggere: i contorni si ravvivano un poco, senza aloni
                 if (uGioco > 0.01) {
                     vec3 n = texture2D(t, vUv + vec2(0.0, uPasso.y)).rgb, s = texture2D(t, vUv - vec2(0.0, uPasso.y)).rgb, e = texture2D(t, vUv + vec2(uPasso.x, 0.0)).rgb, o = texture2D(t, vUv - vec2(uPasso.x, 0.0)).rgb;
-                    c = clamp(c + (c * 4.0 - n - s - e - o) * 0.16 * uGioco, min(c, min(min(n, s), min(e, o))), max(c, max(max(n, s), max(e, o))));
+                    c = clamp(c + (c * 4.0 - n - s - e - o) * uNetto * uGioco, min(c, min(min(n, s), min(e, o))), max(c, max(max(n, s), max(e, o))));
                 }
                 #ifdef PROFONDO
                 if (uApertura > 0.001) {
@@ -99,6 +99,10 @@ export function creaLente(renderer, { campioni, profondo, compatto = true }) {
                 gl_FragColor = vec4(max(c, 0.0), 1.0);
                 #include <tonemapping_fragment>
                 #include <colorspace_fragment>
+                // La pellicola (ACES) spegne i colori: mentre si gioca si ridanno, e il legno torna legno
+                vec3 k = gl_FragColor.rgb; float gr = dot(k, vec3(0.299, 0.587, 0.114));
+                k = mix(vec3(gr), k, 1.09); k = mix(k, k * k * (3.0 - 2.0 * k), 0.16);
+                gl_FragColor.rgb = mix(gl_FragColor.rgb, clamp(k, 0.0, 1.0), uGioco);
                 // Le ombre appena fredde, le luci appena calde; poi la grana, piu' forte nei mezzi toni
                 float l = dot(gl_FragColor.rgb, vec3(0.299, 0.587, 0.114));
                 gl_FragColor.rgb += (vec3(0.012, 0.004, -0.010) * l + vec3(-0.004, 0.0, 0.006) * (1.0 - l)) * smoothstep(0.0, 0.2, l);

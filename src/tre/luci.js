@@ -146,7 +146,9 @@ export function creaLuci(scena, renderer, { ombra }) {
             const luce = 1 - vero.buio * 0.86;
             sole.position.setFromSphericalCoords(LONTANO, Math.PI / 2 - el, az);
             sole.target.position.set(0, 0, vero.turno * 0.9); sole.position.z += vero.turno * 0.9;
-            sole.color.setRGB(...vero.tinta); sole.intensity = vero.forza * luce; sole.angle = vero.cono;
+            // Mentre si gioca la sera resta calda ma non arancione: i pezzi chiari non si confondono con le case (22.12.2026)
+            const bianca = 0.55 * vero.gioco * (1 - vero.buio), [tr, tv, tb] = vero.tinta;
+            sole.color.setRGB(tr, tv + Math.max(0, 0.84 - tv) * bianca, tb + Math.max(0, 0.62 - tb) * bianca); sole.intensity = vero.forza * luce; sole.angle = vero.cono;
             vero.gioco += (meta.gioco - vero.gioco) * (1 - Math.exp(-dt * 1.6)); sole.shadow.intensity = 1 - 0.42 * vero.gioco * (1 - vero.buio);
             vero.vetri += (meta.vetri - vero.vetri) * (1 - Math.exp(-dt * 1.6));
             disegnaGrata(vero.grata * vero.vetri);

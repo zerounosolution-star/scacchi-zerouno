@@ -73,11 +73,11 @@ export async function creaScena({ tela, suoniAccesi, calmo, livello: voluto, cam
         const s = SERIE[temaOra], u = p.mesh.material.userData.u, [a, b] = s[p.colore];
         u.uChiaro.value.set(a); u.uScuro.value.set(b); u.uAnelli.value = s.anelli * (p.colore === 'b' ? 0.75 : 1);
         u.uPunta.value.set(...PUNTA[p.tipo]); u.uTinta.value.set(s.punta[p.colore]); u.uChiari.value = p.colore === 'w' ? 1 : 0;
-        p.mesh.material.roughness = s.lucido + (fine ? 0.08 : 0);
+        p.mesh.material.roughness = s.lucido + (livello >= 1 ? 0.08 : 0);
     }
 
     function nasci(chiave, casa) {
-        const [colore, tipo] = chiave, mat = legno(grana, {}, fine), mesh = new THREE.Mesh(forme[tipo], mat);
+        const [colore, tipo] = chiave, mat = legno(grana, {}, livello >= 1), mesh = new THREE.Mesh(forme[tipo], mat);
         mat.userData.u.uSeme.value.set(caso(), caso(), caso(), caso() * 6.28);
         mesh.castShadow = mesh.receiveShadow = true;
         const p = { id: prossimoId++, chiave, colore, tipo, casa, mesh, raggio: RAGGIO[tipo], suolo: 0, inPiedi: true, anima: null, su: 0, suMeta: 0, giro: 0, storto: { x: (caso() - 0.5) * 0.035, z: (caso() - 0.5) * 0.035 }, acceso: 0, accesoMeta: 0 };
@@ -470,6 +470,7 @@ export async function creaScena({ tela, suoniAccesi, calmo, livello: voluto, cam
         if (mossi) tavolo.contatti.aggiorna(pezzi);
         if (mossi || luceMossa) renderer.shadowMap.needsUpdate = true;
         tavolo.stanza.materiale.uniforms.uForza.value = luci.vero.fuori * 0.55 * (1 - luci.vero.buio * 0.8); tavolo.stanza.materiale.uniforms.uTempo.value = tempo;
+        tavolo.stanza.materiale.uniforms.uPunti.value = 1 - gioco;   // le luci tonde sono del finale: mentre si gioca sembrano macchie
         tavolo.polvere.materiale.uniforms.uTempo.value = tempo; tavolo.polvere.materiale.uniforms.uForza.value = calmo() ? 0 : (regia.modo === 'partita' ? 0.16 : 0.55) * (1 - luci.vero.buio * 0.5);
         return mossi || filoMosso || segniMossi || !regia.fermo;
     }
@@ -505,8 +506,8 @@ export async function creaScena({ tela, suoniAccesi, calmo, livello: voluto, cam
         // Dove si disegna in piccolo per stare al passo, appena tutto e' fermo si torna alla misura piena:
         // mentre si pensa la scacchiera e' sempre nitida
         fermoDa = mosso || regia.modo !== 'partita' || (finita && !finita.guardata) ? 0 : fermoDa + dt;
-        const piena = Boolean(lente) && fermoDa > 0.3 && !attese.length;
-        if (piena !== nitida) { nitida = piena; misuraDisegno(); }
+        const piena = Boolean(lente) && fermoDa > 0.08 && !attese.length;
+        if (piena !== nitida) { nitida = piena; lente.finale.uNetto.value = nitida ? 0.34 : 0.22; misuraDisegno(); }
         if (nitida) { passata = 0; stampa(); return; }
         disegna();
         if (regia.modo !== 'menu' && (!finita || finita.guardata) && tempo > sveglioFino + 40) return;

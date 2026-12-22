@@ -589,6 +589,12 @@ punto, e si somma (`stampa()` in `scena.js`, `raffina()` in `lente.js`). I bordi
 lisci senza una tela enorme, e poi il lavoro si ferma: riparte `sveglia()`. Per questo
 la camera non segue il mouse: ogni movimento toglierebbe la piena misura.
 
+La scacchiera si puo' abbassare a mano fin quasi al tavolo, e da li' la vernice specchiava la
+stanza: un velo grigio sulle case scure. In `tavolo.js` il riflesso cala quanto piu' lo sguardo e'
+radente (`velo`), e `regia.js` rifa' l'inquadratura, cosi' la scacchiera non esce di lato. Le tinte
+delle case sono in `tavolo.tema()`, quelle dei pezzi in `SERIE` (`pezzi.js`). La sera, mentre si
+gioca, il sole e' meno arancione che nel menu: i pezzi chiari non si confondono con le case.
+
 **Dove si fatica si disegna piu' in piccolo**, ma solo mentre qualcosa si muove
 (`scala`, fino a `minima`). Sugli schermi con un punto solo si disegna piu' fitto e si
 riduce (`fitto`), o i bordi farebbero gli scalini.

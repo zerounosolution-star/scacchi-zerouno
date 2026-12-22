@@ -102,6 +102,11 @@ export function creaRegia({ camera, calmo }) {
         if (modo === 'fine' && finale) { Object.assign(posa, finale(tempo)); return; }
         posa.az += mano.az;
         posa.el = THREE.MathUtils.clamp(posa.el + mano.el, 14 * GRADI, 88 * GRADI);
+        // Girata a mano, la scacchiera resta tutta nel suo posto: prima, da basso, usciva di lato
+        if (Math.abs(mano.az) > 0.02 || Math.abs(mano.el) > 0.02) {
+            const k = inquadra(posa.az, posa.el, posa.fov, aspetto, riquadro), quanto = THREE.MathUtils.smoothstep(Math.max(Math.abs(mano.az), Math.abs(mano.el)), 0.02, 0.30);
+            posa.dist += (Math.min(k.dist, quadro.dist * 1.3) - posa.dist) * quanto; posa.sx += (k.sx - posa.sx) * quanto; posa.sy += (k.sy - posa.sy) * quanto;
+        }
         posa.dist *= mano.zoom;
         if (spinta && !calmo()) {
             const k = spinta.quanto;
@@ -203,7 +208,7 @@ export function creaRegia({ camera, calmo }) {
             camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
             camera.updateMatrixWorld();
         },
-        get fermo() { return CAMPI.every((c) => Math.abs(m[c].vel) < 0.002) && scossa < 0.01; },
+        get fermo() { return CAMPI.every((c) => Math.abs(m[c].vel) < 0.010) && scossa < 0.01; },
         get fuoco() { return m.dist.v + m.fuoco.v; },
         get apertura() { return m.apertura.v; },
         get centro() { return { x: (riquadro.x0 + riquadro.x1) / 4 + 0.5, y: (riquadro.y0 + riquadro.y1) / 4 + 0.5 }; }

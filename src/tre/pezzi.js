@@ -13,9 +13,9 @@ const DOVE = new URL('../../assets/tre/', import.meta.url);
 
 /** Le due serie, per ciascun tema della scacchiera: [chiaro, scuro] della venatura. */
 export const SERIE = {
-    classic: { w: ['#F9ECD2', '#D9BB88'], b: ['#33211A', '#1A100C'], anelli: 0.42, lucido: 0.30, punta: { w: '#3E2114', b: '#F2CE8A' } },
+    classic: { w: ['#FFEECB', '#C68E4E'], b: ['#452013', '#140906'], anelli: 0.50, lucido: 0.34, punta: { w: '#3E2114', b: '#F2CE8A' } },
     onyx: { w: ['#F4F0E6', '#D8D0BF'], b: ['#2A2C2F', '#121417'], anelli: 0.25, lucido: 0.20, punta: { w: '#23262A', b: '#E9DDBF' } },
-    club: { w: ['#F9ECD2', '#D9BB88'], b: ['#33211A', '#1A100C'], anelli: 0.42, lucido: 0.30, punta: { w: '#3E2114', b: '#F2CE8A' } }
+    club: { w: ['#FFEECB', '#C68E4E'], b: ['#452013', '#140906'], anelli: 0.50, lucido: 0.34, punta: { w: '#3E2114', b: '#F2CE8A' } }
 };
 
 /**
@@ -82,7 +82,10 @@ export function legno(grana, uniformiComuni, fine) {
                     float f = fract(d);
                     float anello = smoothstep(0.0, 0.82, f) * (1.0 - smoothstep(0.86, 1.0, f));
                     float fibra = texture2D(uGrana, vec2(atan(p.z, p.x) * 0.477465 + d * 0.013, p.y * 0.42 + uSeme.z)).g - 0.5;
-                    float t = 0.30 + uAnelli * (0.34 * anello + 0.62 * fibra) + 0.55 * nube;
+                    // I pori: trattini scuri lungo il tronco. Da lontano sarebbero sfarfallio, e si sciolgono
+                    float vicino = 1.0 - smoothstep(0.006, 0.022, fwidth(vPunto.y) + fwidth(vPunto.x) + fwidth(vPunto.z));
+                    float poro = smoothstep(0.60, 0.86, texture2D(uGrana, vec2(atan(p.z, p.x) * 2.6 + d * 0.05, p.y * 1.7 + uSeme.z)).g) * vicino;
+                    float t = 0.22 + uAnelli * (0.52 * anello + 0.95 * fibra + 0.30 * poro) + 0.60 * nube;
                     gLegno = clamp(t, 0.0, 1.0);
                     diffuseColor.rgb = mix(uChiaro, uScuro, gLegno);
                     float fy = fwidth(vPunto.y) + 1e-5, lr = length(vPunto.xz), fr = fwidth(lr) + 1e-5;
@@ -105,7 +108,9 @@ export function legno(grana, uniformiComuni, fine) {
                     // Il contorno: i pezzi chiari hanno il bordo scuro, quelli scuri un filo di luce. Cosi' si staccano dalla casa
                     float orlo = pow(1.0 - clamp(dot(geometryNormal, geometryViewDir), 0.0, 1.0), 2.4);
                     float chiaro = mix(uChiari, 1.0 - uChiari, gPunta);   // la punta e' del legno opposto, e anche il suo bordo
-                    reflectedLight.directDiffuse *= 1.0 - 0.62 * chiaro * orlo; reflectedLight.indirectDiffuse *= 1.0 - 0.62 * chiaro * orlo;
+                    // Il bordo dei chiari scende nel bruno, non nel grigio: e' legno, non porcellana
+                    vec3 bruno = mix(vec3(1.0), vec3(0.50, 0.34, 0.20), chiaro * orlo);
+                    reflectedLight.directDiffuse *= bruno; reflectedLight.indirectDiffuse *= bruno;
                     totalEmissiveRadiance += diffuseColor.rgb * uAcceso + vec3(1.0, 0.70, 0.44) * 0.30 * (1.0 - chiaro) * orlo * (0.35 + 0.65 * o);
                 }`);
     };
