@@ -238,18 +238,21 @@ export function creaTavolo(scena, { fine, pezziMassimi }) {
     const t = tavola(fine), s = segni(), c = contatti(pezziMassimi), st = stanza(), po = polvere(fine ? 110 : 50);
     scena.add(t.gruppo, s.velo, c.mesh, st.punti, po.punti);
 
-    // Il piano del tavolo: sparisce nel buio, cosi' non ha un bordo
+    // Il piano del tavolo: sfuma nella stanza, cosi' non ha un bordo
     const g = new THREE.CircleGeometry(34, 48); g.rotateX(-Math.PI / 2);
-    const pianoMat = new THREE.MeshStandardMaterial({ roughness: 0.62, color: 0x9a8f86 });
+    const pianoMat = new THREE.MeshStandardMaterial({ roughness: 0.85, color: 0x9a8f86 });
     pianoMat.onBeforeCompile = (sh) => {
+        sh.uniforms.uStanza = st.materiale.uniforms.uForza;
         sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vMondo;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvMondo = position;');
-        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vMondo;')
+        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vMondo; uniform float uStanza;')
             .replace('#include <opaque_fragment>', `
                 float r = length(vMondo.xz);
                 // L'ombra larga che la tavola lascia sul piano
                 vec2 q = max(abs(vMondo.xz) - 4.6, 0.0);
                 outgoingLight *= 1.0 - 0.72 * exp(-length(q) * 2.6);
-                outgoingLight *= 1.0 - smoothstep(7.0, 19.0, r);
+                // Lontano prende il colore del muro: fra piano e stanza non resta una riga
+                vec3 muro = vec3(0.0035, 0.0024, 0.0018) + vec3(0.055, 0.0275, 0.0128) * (0.55 + 0.45 * sin(atan(vMondo.z, vMondo.x) * 2.0 + 0.8)) * (0.35 + uStanza);
+                outgoingLight = mix(outgoingLight, muro, smoothstep(9.0, 26.0, r));
                 #include <opaque_fragment>`);
     };
     const piano = new THREE.Mesh(g, pianoMat);

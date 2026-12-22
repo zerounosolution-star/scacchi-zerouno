@@ -59,8 +59,8 @@ export function inquadra(az, el, fov, aspetto, s) {
 const RIPRESE = [
     // Il campo largo: la scacchiera nella luce della finestra
     { dura: 11, posa: (u) => ({ az: (-34 + 22 * u) * GRADI, el: (27 + 5 * u) * GRADI, dist: 17.5 - 1.6 * u, tx: 0, ty: 0.35, tz: 0, fov: 30, fuoco: 0, apertura: 1.4 }) },
-    // Rasoterra lungo la fila del Bianco: i cavalli passano davanti
-    { dura: 9, posa: (u) => ({ az: (68 - 10 * u) * GRADI, el: (9 + 2 * u) * GRADI, dist: 6.6, tx: 2.6 - 3.0 * u, ty: 0.80, tz: 3.1, fov: 27, fuoco: 0, apertura: 5.0 }) },
+    // Rasoterra, di tre quarti: il re e la donna del Bianco con le luci della stanza dietro
+    { dura: 9, posa: (u) => ({ az: (38 - 9 * u) * GRADI, el: (9 + 1.5 * u) * GRADI, dist: 7.8, tx: 0.35 - 0.5 * u, ty: 0.95, tz: 3.2, fov: 27, fuoco: 0, apertura: 2.6 }) },
     // Dall'alto, a piombo, che gira piano: il disegno della partita
     { dura: 9, posa: (u) => ({ az: (12 + 26 * u) * GRADI, el: (74 - 6 * u) * GRADI, dist: 17 - 1.5 * u, tx: 0, ty: 0, tz: 0, fov: 30, fuoco: 0, apertura: 0.6 }) },
     // Il re nero, da vicino, dietro le spalle dei bianchi
@@ -80,7 +80,7 @@ export function creaRegia({ camera, calmo }) {
     /** Il posto di chi gioca: alto quanto basta per leggere tutte le case. */
     function posto() {
         const larga = (riquadro.x1 - riquadro.x0) * aspetto / (riquadro.y1 - riquadro.y0);
-        const el = THREE.MathUtils.clamp(THREE.MathUtils.mapLinear(larga, 0.85, 1.6, 61, 48), 48, 61) * GRADI;
+        const el = THREE.MathUtils.clamp(THREE.MathUtils.mapLinear(larga, 0.85, 1.6, 57, 48), 48, 57) * GRADI;
         const k = inquadra(lato * Math.PI, el, 30, aspetto, riquadro);
         return { az: lato * Math.PI, el, dist: k.dist, tx: 0, ty: 0.2, tz: 0, fov: 30, sx: k.sx, sy: k.sy, fuoco: 0, apertura: 0.55 };
     }
@@ -122,7 +122,7 @@ export function creaRegia({ camera, calmo }) {
             for (const v of vicini) {
                 const dx = v.x - x, dz = v.z - z, davanti = dx * s + dz * c, fianco = Math.abs(dx * c - dz * s);
                 if (davanti < 0.2 || davanti > 7) continue;
-                const copre = Math.min(1, Math.max(0, v.raggio + 0.85 - fianco) / 0.85), spunta = Math.min(1, Math.max(0, v.alto - 0.25 - davanti * sale) / 0.8);
+                const copre = Math.min(1, Math.max(0, v.raggio + 0.85 - fianco) / 0.85), spunta = Math.min(1, Math.max(0, v.alto - 0.05 - davanti * sale) / 0.8);
                 costo += copre * spunta * 1.6;
             }
             if (!meglio || costo < meglio.costo) meglio = { giro, alza, costo };
@@ -162,9 +162,11 @@ export function creaRegia({ camera, calmo }) {
         spingi(x, z, quanto, tempo, dura) { if (modo !== 'partita') return; spinta = { x: x / 4.5, z: z / 4.5, quanto, fino: tempo + dura }; tempoMolla = Math.max(tempoMolla, 0.34); },
         scuoti(v) { if (!calmo()) scossa = Math.max(scossa, v); },
         gira(dx, dy) { mano.az -= dx; mano.el = THREE.MathUtils.clamp(mano.el + dy, -40 * GRADI, 40 * GRADI); tempoMolla = 0.12; },
-        zoom(k) { mano.zoom = THREE.MathUtils.clamp(mano.zoom * k, 0.45, 1.25); tempoMolla = 0.16; },
+        zoom(k) { mano.zoom = THREE.MathUtils.clamp(mano.zoom * k, 0.45, 1); tempoMolla = 0.16; },
         rimetti() { mano.az = mano.el = 0; mano.zoom = 1; tempoMolla = 0.45; },
         get girata() { return Math.abs(mano.az) > 0.02 || Math.abs(mano.el) > 0.02 || Math.abs(mano.zoom - 1) > 0.02; },
+        /** Girata davvero, non solo ingrandita. */
+        get storta() { return Math.abs(mano.az) > 0.02 || Math.abs(mano.el) > 0.02; },
         guarda(x, y) { occhio.x = x; occhio.y = y; },
         /** Per le prove: va a una ripresa del menu. */
         __salta(i) { ripresa = i % RIPRESE.length; oraRipresa = 0; pronto = 'taglia'; apre = true; },

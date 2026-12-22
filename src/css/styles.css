@@ -2231,7 +2231,8 @@ body[data-allenatore="1"] .zu-allenatore { display: block; }
 #tre:not([data-pronta="1"]) { visibility: hidden; }
 
 [data-tre="1"] .zu-tavolo { position: relative; background: #0A0705; }
-[data-tre="1"] .zu-posto { position: relative; z-index: 2; text-shadow: 0 1px 8px rgba(8, 6, 4, 0.9); }
+[data-tre="1"] .zu-posto { position: relative; z-index: 2; }
+[data-tre="1"] .zu-posto__nomi { text-shadow: 0 1px 8px rgba(8, 6, 4, 0.9); }
 [data-tre="1"] .chess-board-container {
     z-index: 1;
     padding: 0;
@@ -2246,7 +2247,10 @@ body[data-allenatore="1"] .zu-allenatore { display: block; }
 [data-tre="1"] #floatingDragPiece { visibility: hidden; }
 [data-tre="1"] #topTimerBox:not([data-active="1"]), [data-tre="1"] #bottomTimerBox:not([data-active="1"]) { background: rgba(20, 18, 15, 0.72); }
 
-#treRaddrizza { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); z-index: 3; min-height: 44px; }
+/* Sulla riga del proprio nome, cosi' non copre i pezzi. Sul telefono in piedi copre il
+   nome (il proprio, e solo finche' la vista e' girata), mai l'orologio */
+#treRaddrizza { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 3; min-height: 44px; background: var(--surface-2, #26231E); white-space: nowrap; }
+@media (max-width: 519.98px) { #treRaddrizza { left: 8px; transform: translateY(-50%); } }
 #treRaddrizza[hidden] { display: none; }
 
 @media (max-width: 899.98px) {

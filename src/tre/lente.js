@@ -88,6 +88,8 @@ export function creaLente(renderer, { campioni, profondo, compatto = true }) {
             su[0].setSize(Math.max(2, w >> 2), Math.max(2, h >> 2)); su[1].setSize(Math.max(2, w >> 2), Math.max(2, h >> 2));
             finale.uniforms.uLato.value.set(w, h);
         },
+        /** Fa preparare alla scheda video quello che servira' dopo, senza fermare il gioco. */
+        prepara(mondo, camera) { renderer.setRenderTarget(grande); renderer.compile(mondo, camera); renderer.setRenderTarget(null); },
         disegna(mondo, camera, tempo) {
             renderer.setRenderTarget(grande); renderer.render(mondo, camera);
             let da = grande;

@@ -109,7 +109,7 @@ PROFILI = {
          curva([(0.216, 0.712), (0.226, 0.76), (0.246, 0.80)], 4) + [(0.256, 0.808), (0.256, 0.948), (0.172, 0.948), (0.172, 0.868), (0.0, 0.856)],
     'b': piede(0.335, 1.0, 0.168, 0.318) + curva([(0.158, 0.322), (0.128, 0.43), (0.106, 0.56), (0.101, 0.66), (0.108, 0.715)]) +
          [(0.166, 0.724)] + curva([(0.166, 0.724), (0.182, 0.738), (0.166, 0.752)]) + [(0.124, 0.760)] + toro(0.116, 0.776, 0.014) + [(0.104, 0.794)] +
-         curva([(0.104, 0.796), (0.140, 0.842), (0.158, 0.905), (0.147, 0.985), (0.108, 1.065), (0.062, 1.118), (0.036, 1.136)], 6) + palla(1.166, 0.040, -48, 12),
+         curva([(0.104, 0.796), (0.140, 0.842), (0.158, 0.905), (0.147, 0.985), (0.108, 1.065), (0.062, 1.118), (0.036, 1.136)], 6) + palla(1.172, 0.050, -44, 12),
     'q': piede(0.372, 1.12, 0.196, 0.352) + curva([(0.184, 0.356), (0.152, 0.48), (0.126, 0.64), (0.116, 0.78), (0.122, 0.875), (0.136, 0.915)]) +
          [(0.196, 0.926)] + curva([(0.196, 0.926), (0.214, 0.941), (0.196, 0.956)]) + [(0.154, 0.965)] + toro(0.146, 0.983, 0.016) + [(0.134, 1.003)] +
          curva([(0.134, 1.004), (0.140, 1.07), (0.160, 1.16), (0.196, 1.25), (0.226, 1.302)]) + [(0.232, 1.308), (0.222, 1.318), (0.188, 1.300)] +
@@ -188,12 +188,15 @@ def unisci(obs):
 
 
 def croce():
-    """La croce del re: bracci che si allargano, come nelle serie da torneo."""
-    s, l = 0.020, 0.040
-    A, B, y0 = 0.079, 0.079, 1.578
+    """
+    La croce del re: bracci che si allargano, come nelle serie da torneo. Piu' grande del
+    vero: sul telefono si guarda quasi dall'alto, ed e' l'unica cosa che distingue re e donna.
+    """
+    s, l = 0.034, 0.068
+    A, B, y0 = 0.126, 0.142, 1.606
     p = [(-s, -s), (-l, -A), (l, -A), (s, -s), (B, -l), (B, l), (s, s), (l, A), (-l, A), (-s, s), (-B, l), (-B, -l)]
     bm = bmesh.new()
-    d = 0.026
+    d = 0.040
     fr = [bm.verts.new((x, -d, y0 + z)) for x, z in p]
     re = [bm.verts.new((x, d, y0 + z)) for x, z in p]
     bm.faces.new(fr); bm.faces.new(list(reversed(re)))
@@ -218,7 +221,7 @@ def pezzo(t):
             booleana(corpo, sfera((0.250 * math.cos(a), 0.250 * math.sin(a), 1.346), 0.070, 16), 'DIFFERENCE')
         smusso(corpo, 0.004, 50, 2)
     if t == 'b':
-        booleana(corpo, scatola('taglio', (0.4, 0.028, 0.20), (0, -0.112, 1.052), (math.radians(52), 0, 0)), 'DIFFERENCE')
+        booleana(corpo, scatola('taglio', (0.4, 0.042, 0.20), (0, -0.108, 1.052), (math.radians(52), 0, 0)), 'DIFFERENCE')
         smusso(corpo, 0.004, 50, 2)
     if t == 'k':
         corpo = unisci([corpo, croce()])

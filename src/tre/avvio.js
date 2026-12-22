@@ -25,6 +25,7 @@ const PASSO_MENU_MS = 2600;
 const MENU_SOLO_MS = 4 * 60 * 1000;   // dopo quattro minuti senza nessuno la sfilata del menu si ferma
 
 let scena = null, tela = null, arrivo = null, osservatore = null, fallita = false;
+let giro = 0;                       // ogni accensione e ogni spegnimento ha il suo numero: chi arriva tardi lo vede e si ferma
 let sfilata = null;                 // la partita del menu: { quadri, n, orologio }
 let puntatore = { x: 0, y: 0, mouse: false }, finaleAperto = null, raddrizza = null, ultimoGesto = performance.now();
 
@@ -52,7 +53,8 @@ function disegnaTasto() {
     if (!btn) return;
     const acceso = Boolean(arrivo) && !fallita;
     btn.setAttribute('aria-pressed', acceso ? 'true' : 'false');
-    document.getElementById('treToggleLabel').textContent = acceso ? 'Scacchiera in 3D accesa' : 'Scacchiera in 3D spenta';
+    const pronta = Boolean(tela) && tela.dataset.pronta === '1';
+    document.getElementById('treToggleLabel').textContent = !acceso ? 'Scacchiera in 3D spenta' : pronta ? 'Scacchiera in 3D accesa' : 'Scacchiera in 3D: un momento…';
 }
 
 /** Uno di fronte all'altro il telefono sta piatto sul tavolo: li' serve la scacchiera piatta. */
@@ -211,7 +213,12 @@ function mostraCursore(tavolo, girando) {
     tavolo.style.setProperty('--tre-cursore', c);
 }
 
-function mostraRaddrizza() { if (raddrizza) raddrizza.hidden = !(scena && !nelMenu() && scena.regia.girata); }
+function mostraRaddrizza() {
+    if (!raddrizza) return;
+    raddrizza.hidden = !(scena && !nelMenu() && scena.regia.girata);
+    // Chi ha solo ingrandito ha gia' la scacchiera dritta
+    if (!raddrizza.hidden) raddrizza.textContent = scena.regia.storta ? 'Raddrizza la scacchiera' : 'Vedi tutta la scacchiera';
+}
 
 /* ------------------------------------------------------------------ */
 /* Nascita e fine della scena                                           */
@@ -220,17 +227,20 @@ function mostraRaddrizza() { if (raddrizza) raddrizza.hidden = !(scena && !nelMe
 async function accendi() {
     if (arrivo) return arrivo;
     fallita = false;
+    const mio = ++giro;
     arrivo = (async () => {
         const tavolo = document.querySelector('.zu-tavolo');
         tela = document.createElement('canvas'); tela.id = 'tre'; tela.setAttribute('aria-hidden', 'true');
         tavolo.prepend(tela);
         const [{ creaScena }, { preparaImmortale }] = await Promise.all([import('./scena.js'), import('./immortale.js')]);
+        if (mio !== giro) return null;
         const forzato = new URLSearchParams(location.search).get('livello3d');
         const nuova = await creaScena({
             tela, calmo, suoniAccesi: () => state.soundEnabled, livello: forzato === null ? undefined : Number(forzato),
-            troppoLento: () => { spegni(); fallita = true; disegnaTasto(); showToast('Qui il 3D va a scatti: torno alla scacchiera piatta.'); }
+            // Si ricorda: altrimenti ogni volta che apre il gioco lo rivede andare a scatti
+            troppoLento: () => { spegni(); fallita = true; ricorda(false); disegnaTasto(); showToast('Qui la scacchiera in 3D va a scatti: metto quella piatta. La riaccendi dalle impostazioni.'); }
         });
-        if (!arrivo) { nuova.spegni(); return null; }
+        if (mio !== giro) { nuova.spegni(); return null; }
         scena = nuova; sfilata = { quadri: preparaImmortale(), n: 0, orologio: null };
         tela.addEventListener('webglcontextlost', (e) => { e.preventDefault(); spegni(); fallita = true; disegnaTasto(); });
 
@@ -240,6 +250,7 @@ async function accendi() {
         if (!siPuo()) delete document.documentElement.dataset.tre; else { setOcchio((x, y) => scena.casaSotto(x, y, quantoSenso)); misura(); }
         aggiorna();
         await scena.scalda();
+        if (mio !== giro) return null;
         tela.dataset.pronta = '1';
         scena.mostra(!document.hidden && siPuo());
 
@@ -255,6 +266,7 @@ async function accendi() {
         setFinaleDiScena(finale);
         return scena;
     })().catch((err) => {
+        if (mio !== giro) return null;
         console.warn('Scacchiera in 3D non disponibile:', err.message);
         spegni(); fallita = true;
         return null;
@@ -266,6 +278,7 @@ async function accendi() {
 let misuratore = null;
 
 function spegni() {
+    giro++;
     fermaSfilata(); sfilata = null;
     if (osservatore) osservatore.disconnect(); if (misuratore) misuratore.disconnect(); osservatore = misuratore = null;
     delete document.documentElement.dataset.tre;
@@ -297,13 +310,14 @@ export function setupTre() {
     if (!btn || !wrapper || !window.WebGL2RenderingContext) return;
     btn.classList.remove('hidden');
     btn.addEventListener('click', () => {
-        if (arrivo) { spegni(); ricorda(false); disegnaTasto(); } else { ricorda(true); accendi().then((s) => { if (!s) showToast('Qui il 3D non si può accendere.'); }); }
+        if (arrivo) { spegni(); ricorda(false); disegnaTasto(); } else { ricorda(true); accendi().then((s) => { if (!s && fallita) showToast('Non riesco ad accendere la scacchiera in 3D: resta quella piatta.'); }); }
     });
 
     raddrizza = document.createElement('button');
-    raddrizza.type = 'button'; raddrizza.id = 'treRaddrizza'; raddrizza.className = 'zu-btn zu-btn--secondario'; raddrizza.textContent = 'Raddrizza la vista'; raddrizza.hidden = true;
+    raddrizza.type = 'button'; raddrizza.id = 'treRaddrizza'; raddrizza.className = 'zu-btn zu-btn--secondario'; raddrizza.textContent = 'Raddrizza la scacchiera'; raddrizza.hidden = true;
     raddrizza.addEventListener('click', () => { if (scena) { scena.regia.rimetti(); scena.sveglia(); } raddrizza.hidden = true; });
-    wrapper.append(raddrizza);
+    // Sta sulla riga del proprio nome, non sopra i pezzi
+    document.querySelector('.zu-posto--basso').append(raddrizza);
 
     setupPuntatore(document.querySelector('.zu-app'), wrapper);
     document.addEventListener('visibilitychange', () => { if (scena) scena.mostra(!document.hidden && document.documentElement.dataset.tre === '1'); });

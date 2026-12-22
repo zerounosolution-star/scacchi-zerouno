@@ -17,8 +17,8 @@ const GIORNO = [
     { t: 0.34, az: -1.30, el: 0.54, tinta: [1.00, 0.69, 0.38], forza: 5.0, grata: 1.00, cono: 0.46, lampada: 0.25, stanza: 0.44, riflesso: 0.35, freddo: 0.10, filo: 0.50, fuori: 0.50, esp: 1.02 },
     // Il tramonto: la luce e' rossa, dall'altra parte entra l'azzurro della sera
     { t: 0.60, az: -1.50, el: 0.46, tinta: [1.00, 0.45, 0.20], forza: 3.4, grata: 0.75, cono: 0.46, lampada: 0.70, stanza: 0.40, riflesso: 0.70, freddo: 1.00, filo: 0.85, fuori: 0.85, esp: 1.08 },
-    // Notte: resta la lampada, un cerchio di luce con la scacchiera in mezzo
-    { t: 1.00, az: -0.60, el: 1.16, tinta: [1.00, 0.73, 0.45], forza: 4.6, grata: 0.00, cono: 0.355, lampada: 0.42, stanza: 0.25, riflesso: 1.10, freddo: 0.85, filo: 0.60, fuori: 1.10, esp: 1.06 }
+    // Notte: resta la lampada, calda e bassa, un cerchio di luce con la scacchiera in mezzo
+    { t: 1.00, az: -0.60, el: 0.98, tinta: [1.00, 0.48, 0.18], forza: 3.2, grata: 0.00, cono: 0.355, lampada: 0.42, stanza: 0.20, riflesso: 1.10, freddo: 0.50, filo: 0.60, fuori: 1.10, esp: 1.06 }
 ];
 const LONTANO = 17;
 
@@ -104,10 +104,13 @@ export function creaLuci(scena, renderer, { ombra }) {
     const filo = new THREE.DirectionalLight(0xfff0dc, 0.5); scena.add(filo, filo.target);
     // L'accento: si accende solo sullo scacco e sul matto
     const accento = new THREE.SpotLight(0xff5a30, 0, 14, 0.24, 0.9, 0.8); accento.position.set(0, 7, 0); scena.add(accento, accento.target);
+    // Fa ombra solo nel finale: senza, il re caduto sembra sospeso
+    accento.shadow.mapSize.set(1024, 1024); accento.shadow.camera.near = 2; accento.shadow.camera.far = 12;
+    accento.shadow.bias = -0.0008; accento.shadow.normalBias = 0.02; accento.shadow.radius = 3;
 
-    const vero = { ...giorno(0), turno: 0, buio: 0, accento: 0 }, meta = { ...vero, tinta: [...vero.tinta] };
+    const vero = { ...giorno(0), turno: 0, buio: 0, accento: 0, vetri: 1 }, meta = { ...vero, tinta: [...vero.tinta] };
     vero.tinta = [...vero.tinta];
-    let calma = 1, ultimaOmbra = [0, 0, 0, 0];
+    let calma = 1, ultimaOmbra = [0, 0, 0, 0], punta = [0, 0.4, 0, 0, 7, 0], puntaMeta = punta;
 
     return {
         sole, accento, vero, meta,
@@ -117,8 +120,16 @@ export function creaLuci(scena, renderer, { ombra }) {
         turno(v) { meta.turno = v; },
         /** Spegne la stanza (0..1) e accende l'accento su una casa. */
         buio(v) { meta.buio = v; },
-        accendi(x, z, forza, colore = 0xff5a30) { accento.target.position.set(x, 0.4, z); accento.position.set(x * 0.8, 7.2, z * 0.8 + 0.6); accento.color.set(colore); meta.accento = forza; },
+        accendi(x, z, forza, colore = 0xff5a30, da = [x * 0.8, 7.2, z * 0.8 + 0.6]) {
+            puntaMeta = [x, 0.4, z, ...da];
+            if (vero.accento < 0.05) punta = [...puntaMeta];
+            accento.color.set(colore); meta.accento = forza;
+        },
         spegni() { meta.accento = 0; },
+        /** L'accento fa ombra? Solo nel finale, e al posto del sole (quasi spento), che tiene l'ultima fatta. */
+        ombraAccento(si) { accento.castShadow = si; sole.shadow.autoUpdate = !si; },
+        /** Quanto si stampa la finestra sul legno: piena nel menu, leggera quando si gioca, o sporca le case. */
+        finestra(v) { meta.vetri = v; },
         subito() { Object.assign(vero, meta, { tinta: [...meta.tinta] }); },
         /** @returns {boolean} vero se le ombre vanno ridisegnate */
         passo(dt, tempo, camera, esposizione) {
@@ -134,7 +145,11 @@ export function creaLuci(scena, renderer, { ombra }) {
             sole.position.setFromSphericalCoords(LONTANO, Math.PI / 2 - el, az);
             sole.target.position.set(0, 0, vero.turno * 0.9); sole.position.z += vero.turno * 0.9;
             sole.color.setRGB(...vero.tinta); sole.intensity = vero.forza * luce; sole.angle = vero.cono;
-            disegnaGrata(vero.grata);
+            vero.vetri += (meta.vetri - vero.vetri) * (1 - Math.exp(-dt * 1.6));
+            disegnaGrata(vero.grata * vero.vetri);
+            const mira = 1 - Math.exp(-dt * 3.2); let puntaMossa = false;
+            punta = punta.map((v, i) => { const d = puntaMeta[i] - v; if (Math.abs(d) < 0.004) return puntaMeta[i]; puntaMossa = true; return v + d * mira; });
+            accento.target.position.set(punta[0], punta[1], punta[2]); accento.position.set(punta[3], punta[4], punta[5]);
             lampada.intensity = vero.lampada * 26 * luce * (1 + 0.015 * Math.sin(tempo * 7.3) * Math.sin(tempo * 3.1));
             lampada.position.z = -3.4 + vero.turno * 1.6;
             scena.environmentIntensity = vero.stanza * (1 - vero.buio * 0.80);
@@ -148,7 +163,7 @@ export function creaLuci(scena, renderer, { ombra }) {
             const o = [sole.position.x, sole.position.y, sole.position.z, vero.turno + vero.cono * 10];
             const spostata = o.some((v, i) => Math.abs(v - ultimaOmbra[i]) > 0.012);
             if (spostata) ultimaOmbra = o;
-            return spostata;
+            return spostata || (puntaMossa && accento.castShadow);
         }
     };
 }

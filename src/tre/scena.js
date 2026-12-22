@@ -16,7 +16,6 @@ import { creaLente } from './lente.js';
 import { creaSuono } from './suono.js';
 
 const RAGGIO = { P: 0.27, N: 0.33, B: 0.31, R: 0.33, Q: 0.36, K: 0.37 };
-const ALTO = { P: 0.78, N: 1.1, B: 1.21, R: 0.95, Q: 1.47, K: 1.66 };
 const PEZZI_MASSIMI = 40;
 
 const dolce = (k) => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2);
@@ -165,8 +164,7 @@ export async function creaScena({ tela, suoniAccesi, calmo, livello: voluto, cam
         const quante = cosa.spostati.length + cosa.presi.length + cosa.tornati.length + cosa.nati.length;
         if (!prima) { metti(l.posizione); } else if (quante) metteInScena(cosa, l, quante);
 
-        const casi = Object.fromEntries(Object.entries(l.segni).map(([k, v]) => [k, new Set(v)]));
-        tavolo.segni.imposta((c, nome) => casi[nome] ? casi[nome].has('abcdefgh'[c & 7] + ((c >> 3) + 1)) : false);
+        segna(l);
         const scelta = l.segni.scelto && l.segni.scelto[0];
         for (const p of pezzi) { p.suMeta = p.casa && p.casa === scelta && p !== trascinato ? 0.13 : 0; p.accesoMeta = p.casa && p.casa === scelta ? 0.10 : 0; }
 
@@ -176,10 +174,18 @@ export async function creaScena({ tela, suoniAccesi, calmo, livello: voluto, cam
         const re = l.segni.scacco && l.segni.scacco[0];
         if (re && !finita) { const c = centro(re); luci.accendi(c.x, c.z, 1); } else if (!finita) luci.spegni();
 
+        luci.finestra(nelMenu ? 1 : 0.45);
         if (nelMenu) regia.menu(); else if (!finita) { if (regia.modo === 'menu') suono.suona('sipario'); regia.partita(); }
         regia.lato(l.basso === 'b' && !nelMenu ? 1 : 0);
         if (!prima) luci.subito();
         sveglia();
+    }
+
+    function segna(l) {
+        const casi = Object.fromEntries(Object.entries(l.segni).map(([k, v]) => [k, new Set(v)]));
+        // A partita finita il rosso dello scacco se ne va: accanto al re caduto sembrerebbe altro
+        if (finita) delete casi.scacco;
+        tavolo.segni.imposta((c, nome) => casi[nome] ? casi[nome].has('abcdefgh'[c & 7] + ((c >> 3) + 1)) : false);
     }
 
     function metti(posizione) { for (const [casa, chiave] of Object.entries(posizione)) nasci(chiave, casa); }
@@ -281,15 +287,22 @@ export async function creaScena({ tela, suoniAccesi, calmo, livello: voluto, cam
         const aspetta = pezzi.some((p) => p.anima) ? 0.75 : 0.15;
         fra(aspetta, () => {
             if (!finita) return;
-            suono.suona('finale', { esito });
+            suono.suona('finale', { esito }); segna(letta);
             if (!re) { luci.buio(0.35); luci.spegni(); regia.fine(0, 0, tempo, true); return; }
-            luci.buio(1); luci.accendi(re.mesh.position.x, re.mesh.position.z, 1.5, 0xffc27a);
             const inPiedi = pezzi.filter((q) => q !== re && q.casa).map((q) => ({ x: q.mesh.position.x, z: q.mesh.position.z, raggio: q.raggio, alto: altezza(q) }));
             const daDove = regia.fine(re.mesh.position.x, re.mesh.position.z, tempo, false, inPiedi);
+            luci.buio(1); illumina(re.mesh.position.x, re.mesh.position.z, daDove);
+            if (livello >= 1) luci.ombraAccento(true);
             fra(0.75, () => { if (finita) abbatti(re, daDove); });
         });
         sveglia();
         return calmo() ? 1300 : re ? 4300 : 2200;
+    }
+
+    /** Il faro del finale: alto, di fianco a chi guarda e un poco davanti, cosi' le ombre si vedono. */
+    function illumina(x, z, az) {
+        const s = Math.sin(az), c = Math.cos(az);
+        luci.accendi(x, z, 1.3, 0xffc27a, [x + c * 2.2 + s * 1.6, 6.6, z - s * 2.2 + c * 1.6]);
     }
 
     const altezza = (p) => { const g = p.mesh.geometry; if (!g.boundingBox) g.computeBoundingBox(); return g.boundingBox.max.y * p.mesh.scale.y; };
@@ -302,11 +315,14 @@ export async function creaScena({ tela, suoniAccesi, calmo, livello: voluto, cam
             const a = i * Math.PI / 8;
             let costo = Math.abs(Math.cos(a - versoCamera)) * 0.35 + (Math.cos(a - versoCamera) < 0 ? 0.15 : 0), appoggio = 84.5 * Math.PI / 180;
             for (const q of pezzi) { if (q === p || !q.casa) continue; const dx = q.mesh.position.x - c.x, dz = q.mesh.position.z - c.z, lungo = dx * Math.sin(a) + dz * Math.cos(a), largo = Math.abs(dx * Math.cos(a) - dz * Math.sin(a)); if (lungo > 0 && lungo < 2.0 && largo < q.raggio + 0.24) { costo += 3 - lungo; appoggio = Math.min(appoggio, Math.atan(Math.max(0.2, lungo - p.raggio - 0.30) / altezza(q))); } }
+            // Oltre il bordo no: resterebbe in bilico sul nulla
+            if (Math.max(Math.abs(c.x + Math.sin(a) * 1.75), Math.abs(c.z + Math.cos(a) * 1.75)) > 5.0) costo += 1.9;
             if (!migliore || costo < migliore.costo) migliore = { a, costo, appoggio };
         }
         const { a, appoggio: angolo } = migliore, asse = new THREE.Vector3(Math.cos(a), 0, -Math.sin(a)), r = p.raggio * 0.98, giro = p.giro, da = p.mesh.position.clone();
         // Sdraiato appoggia la base e la croce: poco meno di un angolo retto. Se c'e' folla si ferma contro il vicino
         let suonata = false; p.inPiedi = false;
+        const meta = Math.sin(angolo) * 0.85; illumina(da.x + Math.sin(a) * meta, da.z + Math.cos(a) * meta, versoCamera);
         p.anima = {
             t: 0, dura: 1.9,
             passo(k) {
@@ -327,7 +343,7 @@ export async function creaScena({ tela, suoniAccesi, calmo, livello: voluto, cam
     }
 
     function rialza() {
-        finita = null; attese.length = 0; luci.buio(0); luci.spegni(); ritmo = ritmoMeta = 1;
+        finita = null; attese.length = 0; luci.buio(0); luci.spegni(); luci.ombraAccento(false); ritmo = ritmoMeta = 1;
         for (const p of pezzi) if (!p.inPiedi) { p.inPiedi = true; const d = p.casa ? dove(p, p.casa) : null; if (d) muovi(p, { x: d.x, z: d.z }, { dura: 0.5, arco: 0.4, tuffo: 0 }); }
     }
 
@@ -431,7 +447,8 @@ export async function creaScena({ tela, suoniAccesi, calmo, livello: voluto, cam
 
     /** Se i quadri arrivano tardi si disegna piu' in piccolo; se non basta, lo si dice. */
     function misuraLentezza(ms) {
-        if (ms > 400) return;
+        // Nel finale non si cambia misura: rifare la tela a meta' caduta si vedrebbe
+        if (ms > 400 || finita) return;
         somma += ms; conto++;
         if (conto < 40) return;
         const media = somma / conto; somma = 0; conto = 0; ultimaMisura = 1000 / media;
@@ -475,7 +492,7 @@ export async function creaScena({ tela, suoniAccesi, calmo, livello: voluto, cam
         renderer, camera, regia, luci, suono, pezzi, scheda, livello,
         aggiorna, misura, casaSotto, trascina, fine: fine_, sveglia,
         /** Disegna una volta tutto, cosi' il primo quadro vero non inciampa. */
-        async scalda() { tavolo.contatti.aggiorna(pezzi); passo(1 / 60); await renderer.compileAsync(scena, camera); renderer.shadowMap.needsUpdate = true; disegna(); },
+        async scalda() { tavolo.contatti.aggiorna(pezzi); passo(1 / 60); await renderer.compileAsync(scena, camera); renderer.shadowMap.needsUpdate = true; disegna(); if (lente) { luci.ombraAccento(true); lente.prepara(scena, camera); luci.ombraAccento(false); } },
         mostra(si) { vista = si; if (si) sveglia(); else suono.dormi(); },
         /** Per le prove: va avanti di tanti secondi e disegna, senza aspettare l'orologio. */
         avanti(secondi, passi = Math.ceil(secondi * 60)) { for (let i = 0; i < passi; i++) passo(secondi / passi); tavolo.contatti.aggiorna(pezzi); renderer.shadowMap.needsUpdate = true; disegna(); },

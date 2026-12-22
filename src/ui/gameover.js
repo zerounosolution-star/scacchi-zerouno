@@ -129,7 +129,6 @@ export function concludiPartita({ vincitore = null, motivo = MOTIVI.patta } = {}
     titoloEl.dataset.esito = tonoEsito(chi);
     document.getElementById('modalOutcomeSubtitle').textContent = motivo;
 
-    loadZeroUnoVideoInModal(pickRandomZeroUnoVideo());
     // Chi sta scrivendo un messaggio non deve far partire un'altra partita con lo spazio
     const scrive = document.activeElement && document.activeElement.id === 'messaggioInput';
 
@@ -145,6 +144,8 @@ export function concludiPartita({ vincitore = null, motivo = MOTIVI.patta } = {}
     const apri = () => {
         // Mentre il re cadeva si puo' essere annullata la mossa, o cominciata un'altra partita
         if (!state.matchEnded || state.partita !== partita || state.vista !== 'partita') return;
+        // Il video si carica adesso e non prima: mentre il re cade farebbe scattare la scena, e se si annulla resterebbe acceso di nascosto
+        loadZeroUnoVideoInModal(pickRandomZeroUnoVideo());
         apriFoglio('gameOverModal', { fuoco: scrive ? 'modalOutcomeTitle' : 'modalPlayAgainBtn', alChiudere: fermaVideo });
     };
     if (!(finaleDiScena && finaleDiScena({ vincitore, tono: tonoEsito(chi) }, apri))) apri();
