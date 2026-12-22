@@ -292,3 +292,18 @@ test('3D: guardata da basso, la scacchiera resta intera, calda e senza velo', ()
     assert.match(scena, /uPunti\.value = 1 - gioco/, 'le luci tonde del finale non macchiano la partita');
     assert.match(scena, /legno\(grana, \{\}, livello >= 1\)/, 'pezzi verniciati anche sulle schede medie');
 });
+
+test('3D: dove un pezzo si vede si prende, anche sotto la riga del nome e con la pagina scorsa', () => {
+    const input = testo('src/ui/input.js'), scena = testo('src/tre/scena.js'), stile = testo('src/css/styles.css');
+    // I tocchi li riceve tutta la stanza, non solo la griglia piatta: l'ultima fila sta sotto nome e orologio
+    for (const tipo of ['mousedown', 'touchstart', 'touchmove', 'touchend']) assert.ok(input.includes(`stanza.addEventListener('${tipo}'`), tipo + ' solo sulla griglia');
+    const chi = input.slice(input.indexOf('const COMANDI_SOPRA'), input.indexOf('export function setupDesktopMouseAndTouchHandlers'));
+    for (const cosa of ['button', 'input', '.zu-partita', '.zu-menu', '#promotionOverlay', '#matchmakingOverlay']) assert.ok(chi.includes(cosa), cosa + ' deve restare un comando');
+    assert.ok(!chi.includes('.zu-posto'), 'la riga del nome lascia passare il tocco');
+    assert.match(chi, /!conOcchio\(\) \|\| state\.vista === 'menu' \|\| state\.matchEnded/, 'con la scacchiera piatta, nel menu e a partita finita non cambia niente');
+    // Sul telefono la tela scorre con la pagina: dove sta si chiede a ogni tocco
+    const mira = scena.slice(scena.indexOf('function mira('), scena.indexOf('function casaSotto('));
+    assert.match(mira, /renderer\.domElement\.getBoundingClientRect\(\)/);
+    assert.ok(!scena.includes('riquadroTela'), 'la misura vecchia sbaglia casa appena si scorre');
+    assert.match(stile, /\[data-vista="partita"\] \.zu-app \{ cursor: var\(--tre-cursore/);
+});

@@ -10,7 +10,7 @@ import { PIECE_SVGS } from '../data/pieces.js';
 import { chess, dragState, state } from '../core/state.js';
 import { playChessSound } from '../core/sound.js';
 import { showToast, canHumanControlCurrentTurn } from '../core/utils.js';
-import { getSquareFromClientCoords, renderBoard } from './board.js';
+import { conOcchio, getSquareFromClientCoords, renderBoard } from './board.js';
 import { applyClockIncrement } from './panels.js';
 import { makeAiMove } from '../engine/ai.js';
 import { saveMatch } from '../core/persistence.js';
@@ -43,16 +43,36 @@ export function setOsservatoreMosse(fn) {
     osservatoreMosse = typeof fn === 'function' ? fn : null;
 }
 
+/** Quello che sta sopra la scena e ha un tocco suo: li' non si muovono i pezzi. */
+const COMANDI_SOPRA = 'button, a, input, select, label, .zu-menu, .zu-partita, .zu-piede, #promotionOverlay, #matchmakingOverlay';
+
+/**
+ * Il tocco e' per la scacchiera?
+ *
+ * In 3D la scena e' piu' grande della griglia piatta che riceve i tocchi: i
+ * pezzi dell'ultima fila si vedono sotto la riga col nome e l'orologio, e da
+ * vicino anche fuori dal riquadro. Li' il clic si perdeva (titolare,
+ * 22.12.2026: «perche' non mi lascia prendere la torre»). Dove un pezzo si
+ * vede, si prende.
+ */
+function perLaScacchiera(e, boardEl) {
+    if (boardEl.contains(e.target)) return true;
+    if (!conOcchio() || state.vista === 'menu' || state.matchEnded) return false;
+    return !e.target.closest(COMANDI_SOPRA);
+}
+
 export function setupDesktopMouseAndTouchHandlers() {
     const boardEl = document.getElementById('chessboard');
+    const stanza = boardEl.closest('.zu-app') || boardEl;
     const floatingEl = document.getElementById('floatingDragPiece');
 
     // MOUSE DOWN SU DESKTOP
-    boardEl.addEventListener('mousedown', (e) => {
+    stanza.addEventListener('mousedown', (e) => {
         if (e.button !== 0) return; // Solo tasto sinistro del mouse
-        e.preventDefault(); // Impedisce selezione testo o drag nativo del browser
+        if (!perLaScacchiera(e, boardEl)) return;
 
         const sq = getSquareFromClientCoords(e.clientX, e.clientY);
+        if (sq || boardEl.contains(e.target)) e.preventDefault(); // Impedisce selezione testo o drag nativo del browser
         if (!sq) return;
 
         handlePointerDownOnSquare(sq, e.clientX, e.clientY);
@@ -115,8 +135,8 @@ export function setupDesktopMouseAndTouchHandlers() {
     });
 
     // SUPPORTO TOUCH PER TABLET & MOBILE
-    boardEl.addEventListener('touchstart', (e) => {
-        if (!e.touches || e.touches.length === 0) return;
+    stanza.addEventListener('touchstart', (e) => {
+        if (!e.touches || e.touches.length === 0 || !perLaScacchiera(e, boardEl)) return;
         const touch = e.touches[0];
         const sq = getSquareFromClientCoords(touch.clientX, touch.clientY);
         if (!sq) return;
@@ -124,7 +144,7 @@ export function setupDesktopMouseAndTouchHandlers() {
         handlePointerDownOnSquare(sq, touch.clientX, touch.clientY);
     }, { passive: false });
 
-    boardEl.addEventListener('touchmove', (e) => {
+    stanza.addEventListener('touchmove', (e) => {
         if (!dragState.active || !e.touches || e.touches.length === 0) return;
         const touch = e.touches[0];
         const dx = touch.clientX - dragState.startX;
@@ -144,9 +164,9 @@ export function setupDesktopMouseAndTouchHandlers() {
                 renderBoard();
             }
         }
-    }, { passive: false });
+    }, { passive: true });
 
-    boardEl.addEventListener('touchend', (e) => {
+    stanza.addEventListener('touchend', (e) => {
         if (!dragState.active) return;
         const touch = e.changedTouches && e.changedTouches[0];
         const targetSq = touch ? getSquareFromClientCoords(touch.clientX, touch.clientY) : null;
@@ -185,6 +205,9 @@ function spiegaPercheFermo(pezzo) {
 }
 
 export function handlePointerDownOnSquare(squareName, clientX, clientY) {
+    // Nel menu risponde gia' ui/schermi.js, che dice di scegliere come giocare: un avviso solo
+    if (state.vista === 'menu') return;
+
     if (state.review) {
         showToast('Stai rivedendo una mossa precedente. Torna alla partita per muovere.');
         return;

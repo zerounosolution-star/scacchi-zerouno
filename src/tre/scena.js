@@ -397,10 +397,16 @@ export async function creaScena({ tela, suoniAccesi, calmo, livello: voluto, cam
     /* ---------------------------------------------------------------- */
 
     const raggio = new THREE.Raycaster(), punto = new THREE.Vector2(), piano = new THREE.Plane(SU, 0), colpito = new THREE.Vector3();
-    let riquadroTela = { left: 0, top: 0, width: 1, height: 1 };
+    /**
+     * Dove sta la tela si chiede ogni volta: sul telefono scorre con la pagina, e con la misura
+     * presa all'inizio bastava scorrere un dito perche' ogni tocco cadesse su un'altra casa.
+     * @returns {boolean} falso se il punto e' fuori dalla tela, dove la scacchiera non si vede
+     */
     function mira(cx, cy) {
-        punto.set((cx - riquadroTela.left) / riquadroTela.width * 2 - 1, 1 - (cy - riquadroTela.top) / riquadroTela.height * 2);
+        const r = renderer.domElement.getBoundingClientRect();
+        punto.set((cx - r.left) / Math.max(1, r.width) * 2 - 1, 1 - (cy - r.top) / Math.max(1, r.height) * 2);
         raggio.setFromCamera(punto, camera);
+        return Math.abs(punto.x) <= 1 && Math.abs(punto.y) <= 1;
     }
     /**
      * La casa che la persona sta indicando. Un pezzo alto copre la casa dietro: se si
@@ -408,7 +414,8 @@ export async function creaScena({ tela, suoniAccesi, calmo, livello: voluto, cam
      * @param {(casa: string) => number} [quanto]  quanto una casa ha senso adesso (0..2)
      */
     function casaSotto(cx, cy, quanto = () => 0) {
-        mira(cx, cy);
+        const dentro = mira(cx, cy);
+        if (!dentro && !trascinato) return null;
         const suPiano = raggio.ray.intersectPlane(piano, colpito) ? casaIn(colpito.x, colpito.z) : null;
         if (trascinato) return suPiano;
         const toccati = raggio.intersectObjects(pezzi.filter((p) => p.casa && p.mesh.visible).map((p) => p.mesh), false);
@@ -569,7 +576,6 @@ export async function creaScena({ tela, suoniAccesi, calmo, livello: voluto, cam
     }
     /** @param {DOMRect} r dove sta la tela  @param {DOMRect} s dove deve stare la scacchiera */
     function misura(r, s) {
-        riquadroTela = r;
         if (r.width < 2 || r.height < 2) return;
         if (stretto !== r.width < r.height) {
             stretto = !stretto;

@@ -80,6 +80,8 @@ function describeSquare(squareName, piece, isLegalTarget) {
  */
 let occhio = null;
 export function setOcchio(fn) { occhio = typeof fn === 'function' ? fn : null; }
+/** Vero quando la casa sotto il dito la dice la scena in 3D. */
+export function conOcchio() { return Boolean(occhio); }
 
 /* Calcola la casella (es. 'e4') direttamente dalle coordinate geometriche (clientX, clientY) */
 export function getSquareFromClientCoords(clientX, clientY) {

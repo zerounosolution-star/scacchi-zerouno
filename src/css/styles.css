@@ -2235,6 +2235,9 @@ body[data-allenatore="1"] .zu-allenatore { display: block; }
 }
 [data-tre="1"] .chess-grid { opacity: 0; }
 [data-tre="1"] .square { cursor: inherit; }
+/* I pezzi si prendono anche dove la scena esce dal riquadro (ui/input.js): il cursore lo dice */
+[data-tre="1"] body[data-vista="partita"] .zu-app { cursor: var(--tre-cursore, default); }
+[data-tre="1"] .zu-partita { cursor: auto; }
 [data-tre="1"] #floatingDragPiece { visibility: hidden; }
 [data-tre="1"] #topTimerBox:not([data-active="1"]), [data-tre="1"] #bottomTimerBox:not([data-active="1"]) { background: rgba(20, 18, 15, 0.72); }
 
@@ -2254,7 +2257,7 @@ body[data-allenatore="1"] .zu-allenatore { display: block; }
     [data-tre="1"] .zu-tavolo { height: calc(100dvh - var(--testata)); display: flex; flex-direction: column; justify-content: space-between; }
     [data-tre="1"] .chess-board-container { position: absolute; inset: 0; width: auto; max-width: none; aspect-ratio: auto; }
     [data-tre="1"] .zu-posto { pointer-events: none; }
-    [data-tre="1"] .zu-posto button { pointer-events: auto; }
+    [data-tre="1"] .zu-posto button, [data-tre="1"] .zu-posto input { pointer-events: auto; }
 }
 
 @media (min-width: 900px) {

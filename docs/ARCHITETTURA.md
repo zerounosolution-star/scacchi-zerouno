@@ -563,6 +563,13 @@ camera sopra, la luce piena e tutto a fuoco; il re resta a terra. La chiama
 `ui/gameover.js` alla chiusura del foglio, qualunque strada l'abbia chiuso. Prima
 restava la scena scura del finale, e «Gira» non cambiava niente.
 
+**Dove un pezzo si vede, si prende (v46).** In 3D la scena e' piu' grande della griglia
+piatta: l'ultima fila sta sotto la riga col nome e l'orologio, e da vicino la scacchiera esce
+dal riquadro. I tocchi li riceve tutta `.zu-app` (`perLaScacchiera` in `ui/input.js`), tranne
+pulsanti e pannelli; il cursore segue la stessa regola. Dove sta la tela si chiede a ogni tocco
+(`mira` in `tre/scena.js`): sul telefono scorre con la pagina, e con la misura presa una volta
+sola ogni tocco cadeva su un'altra casa. Con la scacchiera piatta non cambia niente.
+
 **Un tocco non resta mai muto (v44).** Un pezzo senza mosse dice perche'
 (`spiegaPercheFermo` in `ui/input.js`), e quando l'allenatore aspetta una scelta il
 titolo dice quale: «Tocca a te» faceva toccare pezzi che stanno fermi.

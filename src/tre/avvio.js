@@ -175,7 +175,7 @@ function quantoSenso(casa) {
     return !p || p.color !== chess.turn() ? 0 : chess.moves({ square: casa }).length ? 1 : 0.5;
 }
 
-function setupPuntatore(stanza, tavolo) {
+function setupPuntatore(stanza) {
     const dita = new Map(); let gira = null, apertura = 0, chiesto = false, tocco = 0;
     const inPartita = () => scena && document.documentElement.dataset.tre === '1' && !nelMenu();
 
@@ -206,7 +206,7 @@ function setupPuntatore(stanza, tavolo) {
             if (gira.va) { scena.regia.gira((e.clientX - gira.x) * 0.006, (e.clientY - gira.y) * 0.004); scena.sveglia(); mostraRaddrizza(); }
             gira.x = e.clientX; gira.y = e.clientY;
         }
-        if (!chiesto) { chiesto = true; requestAnimationFrame(() => { chiesto = false; mostraCursore(tavolo, gira && gira.va); }); }
+        if (!chiesto) { chiesto = true; requestAnimationFrame(() => { chiesto = false; mostraCursore(stanza, gira && gira.va); }); }
         scena.sveglia();
     });
     const via = (e) => {
@@ -218,7 +218,7 @@ function setupPuntatore(stanza, tavolo) {
     stanza.addEventListener('wheel', (e) => { if (!inPartita() || !e.ctrlKey) return; e.preventDefault(); scena.regia.zoom(1 + e.deltaY * 0.004); scena.sveglia(); mostraRaddrizza(); }, { passive: false });
 }
 
-function mostraCursore(tavolo, girando) {
+function mostraCursore(stanza, girando) {
     if (!puntatore.mouse || !scena) return;
     let c = 'default';
     if (girando || dragState.isDraggingVisual) c = 'grabbing';
@@ -226,7 +226,7 @@ function mostraCursore(tavolo, girando) {
         const casa = scena.casaSotto(puntatore.x, puntatore.y, quantoSenso);
         if (casa) for (const el of squareElementsMap.values()) if (el.dataset.square === casa) { if (el.matches('.playable-piece, .valid-move, .valid-capture')) c = 'pointer'; break; }
     }
-    tavolo.style.setProperty('--tre-cursore', c);
+    stanza.style.setProperty('--tre-cursore', c);
 }
 
 function mostraRaddrizza() {
@@ -335,7 +335,7 @@ export function setupTre() {
     // Sta sulla riga del proprio nome, non sopra i pezzi
     document.querySelector('.zu-posto--basso').append(raddrizza);
 
-    setupPuntatore(document.querySelector('.zu-app'), wrapper);
+    setupPuntatore(document.querySelector('.zu-app'));
     document.addEventListener('visibilitychange', () => { if (scena) scena.mostra(!document.hidden && document.documentElement.dataset.tre === '1'); });
     window.addEventListener('resize', misura);
     // Il primo tocco qualunque sveglia l'audio: i browser non lo permettono prima
