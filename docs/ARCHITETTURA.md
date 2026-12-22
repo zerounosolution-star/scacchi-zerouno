@@ -540,6 +540,38 @@ l'ha scritto un'altra persona. Tre regole, tutte coperte da
    ogni mossa ricevuta. La posizione si carica cosi' com'e' solo quando
    nessuna mossa singola ci arriva (ingresso a partita iniziata).
 
+## La scacchiera in tre dimensioni
+
+Dal 22.12.2026, richiesta del titolare: «i scacchi in 3d con la regia: camera,
+suoni, movimento luce». La scacchiera vera resta quella piatta: e' lei che conosce
+la partita, riceve i tocchi e parla ai lettori di schermo. Il 3D (`src/tre/`) la
+legge e la mette in scena sopra una tela che non riceve tocchi. Se manca la scheda
+video, se un file non arriva o se il dispositivo e' lento, si vede quella piatta.
+
+| File | Cosa fa |
+|---|---|
+| `avvio.js` | legge la scacchiera vera, accende e spegne, dice quale casa si e' toccata |
+| `scena.js` | muove i pezzi, tiene il tempo, misura se il dispositivo ce la fa |
+| `regia.js` / `luci.js` / `suono.js` | la camera, la luce che scende durante la partita, i suoni |
+| `lente.js` | quello che succede fra il disegno e lo schermo |
+| `pezzi.js` / `tavolo.js` | i legni, i segni sulle case |
+| `strumenti/tre/pezzi.py` | costruisce le forme con Blender: resta a casa |
+
+**Cinema nel menu e sul matto, chiarezza mentre si gioca.** In partita non c'e'
+niente di sfocato, le ombre sono corte, le case pulite (`uGioco`, `luci.gioco`). Re,
+donna, alfiere e torre hanno la punta di legno opposto (`PUNTA`): dall'alto e' la
+prima cosa che si vede. Le quote stanno anche in `pezzi.py`: `npm test` le confronta.
+
+**Chi si muove ha il filo d'oro**, dalla scelta fino a quando e' posato, anche se
+muove l'altro (`cerchia()` in `scena.js`).
+
+**Dove si fatica si disegna piu' in piccolo**, ma solo mentre qualcosa si muove:
+appena la scacchiera e' ferma il disegno torna alla misura piena (`nitida`).
+
+**La testa di un pezzo alto copre la casa dietro.** Se si tocca un pezzo vale lui,
+a meno che la casa coperta abbia piu' senso (`quantoSenso`): una casa dove si puo'
+andare vale piu' di un pezzo, un pezzo che si puo' muovere piu' di uno bloccato.
+
 ## Dove intervenire
 
 | Serve | File |
