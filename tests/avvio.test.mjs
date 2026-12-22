@@ -41,10 +41,13 @@ const dichiarati = tuttiIDichiarati.filter((f) => !f.startsWith('http'));
 /** Quelli di un'altra origine: oggi i tre di Firebase. */
 const dichiaratiFuori = tuttiIDichiarati.filter((f) => f.startsWith('http'));
 
-/** I moduli del gioco che il service worker tiene in dispensa (niente worker: non si importa). */
+/**
+ * I moduli del gioco che il service worker tiene in dispensa (niente worker: non si importa;
+ * niente src/tre/: la scacchiera in 3D arriva quando il gioco e' gia' in piedi, 22.12.2026).
+ */
 const inDispensa = [...sw.matchAll(/'\.\/(src\/[^']+\.js)'/g)]
     .map((m) => m[1])
-    .filter((f) => !f.endsWith('.worker.js'));
+    .filter((f) => !f.endsWith('.worker.js') && !f.startsWith('src/tre/'));
 
 test("avvio: ogni modulo del gioco e' dichiarato nella testa della pagina", () => {
     const persi = inDispensa.filter((f) => !dichiarati.includes(f));
@@ -62,6 +65,10 @@ test("avvio: i moduli dichiarati sono tanti quanti quelli veri", () => {
     assert.ok(dichiarati.length >= 30, 'troppo pochi moduli dichiarati: ' + dichiarati.length);
     assert.equal(new Set(dichiarati).size, dichiarati.length, 'ci sono dichiarazioni doppie');
     assert.equal(dichiarati.length, inDispensa.length, 'gli elenchi non combaciano piu');
+});
+
+test("avvio: la scacchiera in 3D non toglie banda all'apertura del gioco", () => {
+    assert.deepEqual(tuttiIDichiarati.filter((f) => /src\/tre\/|three/.test(f)), [], 'il 3D si scarica insieme al gioco');
 });
 
 test("avvio: i moduli si dichiarano prima di main.js, o non servono a niente", () => {

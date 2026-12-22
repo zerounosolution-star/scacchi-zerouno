@@ -50,8 +50,8 @@ test("schermo: nel capo della pagina restano tre tasti, e uno solo durante la pa
      * (solo durante la partita, per tornare alle scelte).
      */
     const bottoni = [...testa.matchAll(/<button\b[^>]*id="([^"]+)"/g)].map((m) => m[1]);
-    // Le voci della finestrella (dal 4.12.2026 anche «Le regole», dal 19.12 i messaggi) non contano
-    const fuoriDalPannello = bottoni.filter((id) => !['soundToggleBtn', 'messagesToggleBtn', 'fullscreenBtn', 'rulesMenuBtn'].includes(id));
+    // Le voci della finestrella (dal 4.12.2026 anche «Le regole», dal 19.12 i messaggi, dal 22.12 il 3D) non contano
+    const fuoriDalPannello = bottoni.filter((id) => !['soundToggleBtn', 'messagesToggleBtn', 'fullscreenBtn', 'rulesMenuBtn', 'treToggleBtn'].includes(id));
     assert.deepEqual(fuoriDalPannello.sort(), ['menuBtn', 'settingsBtn', 'shareAppBtn'], 'nel capo della pagina e cambiato un bottone');
     assert.match(testa, /id="menuBtn"[^>]*class="[^"]*zu-solo-partita/, 'il tasto Menu deve esserci solo durante la partita');
 });

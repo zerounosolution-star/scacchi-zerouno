@@ -72,8 +72,18 @@ function describeSquare(squareName, piece, isLegalTarget) {
     return parts.join(', ');
 }
 
+/**
+ * Con la scacchiera in 3D la casa sotto il dito non si calcola piu' con la griglia: la
+ * prospettiva la cambia. La dice la scena (src/tre/avvio.js, 22.12.2026).
+ *
+ * @type {null | ((x: number, y: number) => ?string)}
+ */
+let occhio = null;
+export function setOcchio(fn) { occhio = typeof fn === 'function' ? fn : null; }
+
 /* Calcola la casella (es. 'e4') direttamente dalle coordinate geometriche (clientX, clientY) */
 export function getSquareFromClientCoords(clientX, clientY) {
+    if (occhio) return occhio(clientX, clientY);
     const boardEl = document.getElementById('chessboard');
     if (!boardEl) return null;
     const rect = boardEl.getBoundingClientRect();

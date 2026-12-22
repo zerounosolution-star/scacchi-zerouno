@@ -15,6 +15,15 @@ import { playChessSound } from '../core/sound.js';
 import { titoloEsito, tonoEsito, MOTIVI } from '../game/esito.js';
 import { apriFoglio, chiudiFoglio } from './fogli.js';
 
+/**
+ * Con la scacchiera in 3D il re cade prima che si apra il foglio (src/tre/avvio.js,
+ * 22.12.2026). Se risponde vero, il foglio lo apre la scena chiamando `apri`.
+ *
+ * @type {null | ((esito: {vincitore: ?string, tono: string}, apri: () => void) => boolean)}
+ */
+let finaleDiScena = null;
+export function setFinaleDiScena(fn) { finaleDiScena = typeof fn === 'function' ? fn : null; }
+
 export function checkAndHandleGameOver() {
     if (!chess.game_over()) return false;
 
@@ -132,7 +141,13 @@ export function concludiPartita({ vincitore = null, motivo = MOTIVI.patta } = {}
     window.dispatchEvent(new CustomEvent('zu:partita-finita', { detail: { vincitore, motivo } }));
 
     // Per ultimo: il pannello dei messaggi si e' gia' chiuso, e chiudendo il foglio il fuoco torna su qualcosa che si vede
-    apriFoglio('gameOverModal', { fuoco: scrive ? 'modalOutcomeTitle' : 'modalPlayAgainBtn', alChiudere: fermaVideo });
+    const partita = state.partita;
+    const apri = () => {
+        // Mentre il re cadeva si puo' essere annullata la mossa, o cominciata un'altra partita
+        if (!state.matchEnded || state.partita !== partita || state.vista !== 'partita') return;
+        apriFoglio('gameOverModal', { fuoco: scrive ? 'modalOutcomeTitle' : 'modalPlayAgainBtn', alChiudere: fermaVideo });
+    };
+    if (!(finaleDiScena && finaleDiScena({ vincitore, tono: tonoEsito(chi) }, apri))) apri();
 }
 
 export function closeGameOverModal() {

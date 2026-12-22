@@ -126,6 +126,11 @@
                     <div id="settingsPanel" class="zu-pop hidden" role="group" aria-label="Impostazioni del gioco">
                         <!-- Ordine deciso il 27.11.2026: prima quello che serve subito,
                              il tema e il nome (si scelgono una volta) in fondo -->
+                        <!-- La scacchiera in 3D (22.12.2026): compare solo se il dispositivo puo' (src/tre/avvio.js) -->
+                        <button id="treToggleBtn" type="button" class="zu-pop-voce hidden" aria-pressed="false">
+                            <svg class="zu-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/></svg>
+                            <span id="treToggleLabel">Scacchiera in 3D</span>
+                        </button>
                         <button id="fullscreenBtn" type="button" class="zu-pop-voce" aria-pressed="false">
                             <svg id="fullscreenEnterIcon" class="zu-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8.5V5a1 1 0 011-1h3.5M15.5 4H19a1 1 0 011 1v3.5M20 15.5V19a1 1 0 01-1 1h-3.5M8.5 20H5a1 1 0 01-1-1v-3.5"/></svg>
                             <svg id="fullscreenExitIcon" class="zu-ico hidden" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 4v3.5a1 1 0 01-1 1H4M20 8.5h-3.5a1 1 0 01-1-1V4M15.5 20v-3.5a1 1 0 011-1H20M4 15.5h3.5a1 1 0 011 1V20"/></svg>

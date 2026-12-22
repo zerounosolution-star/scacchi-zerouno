@@ -2209,3 +2209,64 @@ body[data-allenatore="1"] .zu-allenatore { display: block; }
     body[data-messaggi="si"] #moveHistoryContainer { max-height: min(24vh, 220px); }
     .zu-messaggi__frasi { margin-top: 8px; }
 }
+
+/* ============================================================================
+   LA SCACCHIERA IN 3D (22.12.2026)
+   Vale solo con <html data-tre="1">, che mette src/tre/avvio.js quando la scena
+   e' pronta. La scacchiera piatta resta al suo posto, trasparente: riceve i
+   tocchi, la tastiera e i lettori di schermo. Sopra c'e' la tela, dietro ai comandi.
+   ========================================================================= */
+
+#tre { display: none; }
+[data-tre="1"] #tre {
+    display: block;
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 0;
+    pointer-events: none;
+    background: #0A0705;
+}
+#tre:not([data-pronta="1"]) { visibility: hidden; }
+
+[data-tre="1"] .zu-tavolo { position: relative; background: #0A0705; }
+[data-tre="1"] .zu-posto { position: relative; z-index: 2; text-shadow: 0 1px 8px rgba(8, 6, 4, 0.9); }
+[data-tre="1"] .chess-board-container {
+    z-index: 1;
+    padding: 0;
+    background: none;
+    box-shadow: none;
+    border-radius: 0;
+    cursor: var(--tre-cursore, default);
+    touch-action: pan-y;
+}
+[data-tre="1"] .chess-grid { opacity: 0; }
+[data-tre="1"] .square { cursor: inherit; }
+[data-tre="1"] #floatingDragPiece { visibility: hidden; }
+[data-tre="1"] #topTimerBox:not([data-active="1"]), [data-tre="1"] #bottomTimerBox:not([data-active="1"]) { background: rgba(20, 18, 15, 0.72); }
+
+#treRaddrizza { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); z-index: 3; min-height: 44px; }
+#treRaddrizza[hidden] { display: none; }
+
+@media (max-width: 899.98px) {
+    [data-tre="1"] .zu-tavolo { width: calc(100% + 16px); margin: -8px -8px 0; }
+    [data-tre="1"] .zu-posto { padding: 6px 12px; }
+}
+
+@media (min-width: 900px) {
+    [data-tre="1"] #tre { position: fixed; inset: var(--testata) 0 0 0; height: calc(100% - var(--testata)); }
+    [data-tre="1"] .zu-tavolo { position: static; background: none; }
+    [data-tre="1"] .zu-app { max-width: none; padding: 20px 28px; min-height: calc(100dvh - var(--testata)); }
+    [data-tre="1"] .zu-tavolo,
+    [data-tre="1"] body[data-vista="menu"] .zu-tavolo {
+        display: flex;
+        flex-direction: column;
+        justify-self: stretch;
+        max-width: none;
+        height: calc(100dvh - var(--testata) - 40px);
+    }
+    [data-tre="1"] .chess-board-container { flex: 1; min-height: 0; aspect-ratio: auto; }
+    [data-tre="1"] .zu-menu, [data-tre="1"] .zu-partita { z-index: 2; top: calc(var(--testata) + 20px); background: rgba(24, 22, 19, 0.92); }
+    [data-tre="1"] .zu-piede { position: relative; z-index: 2; background: var(--bg); }
+}

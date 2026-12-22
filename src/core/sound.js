@@ -8,8 +8,19 @@
 
 import { state } from './state.js';
 
+/**
+ * Con la scacchiera in 3D i colpi li suona la scena, nel momento in cui il pezzo tocca
+ * il legno (src/tre/suono.js, 22.12.2026). Se risponde vero, qui si tace.
+ *
+ * @type {null | ((tipo: string) => boolean)}
+ */
+let registaSuoni = null;
+export function setRegistaSuoni(fn) { registaSuoni = typeof fn === 'function' ? fn : null; }
+
 export function playChessSound(type = 'move') {
-    if (!state.soundEnabled || typeof Tone === 'undefined') return;
+    if (!state.soundEnabled) return;
+    if (registaSuoni && registaSuoni(type)) return;
+    if (typeof Tone === 'undefined') return;
     try {
         if (Tone.context.state !== 'running') {
             /*

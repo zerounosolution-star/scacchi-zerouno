@@ -25,7 +25,7 @@
  * la versione vecchia fino alla scadenza della cache del browser.
  */
 
-const CACHE_VERSION = 'v42';
+const CACHE_VERSION = 'v43';
 const CACHE_NAME = `scacchi-zerouno-${CACHE_VERSION}`;
 
 /** File indispensabili per giocare senza rete. */
@@ -81,6 +81,16 @@ const APP_SHELL = [
     './src/ui/allenatore.js',
     './src/ui/regole.js',
     './src/ui/messaggi.js',
+    './src/tre/avvio.js',
+    './src/tre/immortale.js',
+    './src/tre/lente.js',
+    './src/tre/luci.js',
+    './src/tre/mosse.js',
+    './src/tre/pezzi.js',
+    './src/tre/regia.js',
+    './src/tre/scena.js',
+    './src/tre/suono.js',
+    './src/tre/tavolo.js',
     './src/online/firestore.js',
     './src/online/invite.js',
     './src/online/lobby.js',

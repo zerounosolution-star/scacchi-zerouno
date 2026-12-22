@@ -367,6 +367,12 @@ window.onload = async function () {
         });
     });
 
+    /*
+     * La scacchiera in 3D (22.12.2026) arriva per ultima e per conto suo: se un file
+     * manca o la scheda video non c'e', il gioco e' gia' in piedi e resta com'era.
+     */
+    import('./tre/avvio.js').then((tre) => tre.setupTre()).catch((err) => console.warn('3D:', err.message));
+
     registerServiceWorker();
     await initFirebase();
 };

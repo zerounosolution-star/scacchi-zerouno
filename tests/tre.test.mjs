@@ -1,0 +1,205 @@
+/**
+ * TEST DELLA SCACCHIERA IN 3D
+ *
+ *   npm test
+ *
+ * Qui si prova quello che si puo' provare senza scheda video: quale pezzo di
+ * legno va in quale casa, l'inquadratura, la partita del menu, i file che
+ * devono finire sul sito. Il resto (immagine, tocchi, velocita') si guarda in un
+ * browser vero.
+ *
+ * La regola che conta: dopo ogni mossa, anche annullata o riguardata, i pezzi
+ * di legno stanno esattamente dove dice la partita. Uno di troppo o uno in
+ * meno, e chi gioca vede una partita che non esiste.
+ */
+
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, existsSync, readdirSync, statSync, mkdtempSync, rmSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { join, dirname } from 'node:path';
+import { tmpdir } from 'node:os';
+import { fileURLToPath } from 'node:url';
+
+import { ZeroUnoChessEngine } from '../src/engine/chess-engine.js';
+import { assegna, centro, casaIn, postoPreso } from '../src/tre/mosse.js';
+import { preparaImmortale } from '../src/tre/immortale.js';
+import { inquadra } from '../src/tre/regia.js';
+import { preparaSito } from '../strumenti/prepara-sito.mjs';
+
+const radice = join(dirname(fileURLToPath(import.meta.url)), '..');
+const testo = (f) => readFileSync(join(radice, f), 'utf8');
+
+/** La posizione di una partita: { e4: 'wP', ... } */
+function posizione(g) {
+    const p = {};
+    g.board().forEach((fila, r) => fila.forEach((x, c) => { if (x) p['abcdefgh'[c] + (8 - r)] = x.color + x.type.toUpperCase(); }));
+    return p;
+}
+
+/** Una scatola di pezzi di legno che ubbidisce ad assegna(), come fa src/tre/scena.js. */
+function scatola(inizio) {
+    let id = 1; const pezzi = Object.entries(inizio).map(([casa, chiave]) => ({ id: id++, chiave, casa }));
+    return {
+        pezzi,
+        porta(dopo, ultima) {
+            const cosa = assegna(pezzi, dopo, ultima), quale = (i) => pezzi.find((p) => p.id === i);
+            for (const s of cosa.presi) quale(s.id).casa = null;
+            for (const s of cosa.spostati) quale(s.id).casa = s.a;
+            for (const s of cosa.tornati) quale(s.id).casa = s.a;
+            for (const s of cosa.nati) { if (s.alPosto) pezzi.splice(pezzi.findIndex((p) => p.id === s.alPosto), 1); pezzi.push({ id: id++, chiave: s.chiave, casa: s.a }); }
+            return cosa;
+        },
+        vista() { const v = {}; for (const p of pezzi) if (p.casa) { assert.ok(!v[p.casa], 'due pezzi in ' + p.casa); v[p.casa] = p.chiave; } return v; }
+    };
+}
+
+function gioca(mosse) {
+    const g = new ZeroUnoChessEngine(), s = scatola(posizione(g)); let cosa = null;
+    for (const m of mosse.split(' ')) { const f = g.move({ from: m.slice(0, 2), to: m.slice(2), promotion: 'q' }); assert.ok(f, 'mossa sbagliata nella prova: ' + m); cosa = s.porta(posizione(g), f); }
+    return { g, s, cosa };
+}
+
+test('3D: le case e i loro centri si corrispondono', () => {
+    for (const c of 'abcdefgh') for (let r = 1; r <= 8; r++) { const q = centro(c + r); assert.equal(casaIn(q.x, q.z), c + r); }
+    assert.deepEqual(centro('a1'), { x: -3.5, z: 3.5 });
+    assert.equal(casaIn(4.2, 0), null);
+    assert.equal(casaIn(0, -4.2), null);
+});
+
+test('3D: una mossa sposta un pezzo solo, e proprio quello', () => {
+    const { cosa } = gioca('e2e4');
+    assert.deepEqual(cosa.spostati.map((s) => [s.da, s.a]), [['e2', 'e4']]);
+    assert.equal(cosa.presi.length + cosa.tornati.length + cosa.nati.length, 0);
+    // Due cavalli possono andare nella stessa casa: vale quello della mossa vera
+    const due = gioca('g1f3 a7a6 f3d4 a6a5 b1c3 a5a4 c3b5');
+    assert.deepEqual(due.cosa.spostati.map((s) => [s.da, s.a]), [['c3', 'b5']]);
+});
+
+test("3D: presa, presa al varco, arrocco e promozione", () => {
+    const presa = gioca('e2e4 d7d5 e4d5').cosa;
+    assert.deepEqual([presa.spostati.length, presa.presi.map((p) => p.da)], [1, ['d5']]);
+    const varco = gioca('e2e4 a7a6 e4e5 d7d5 e5d6').cosa;
+    assert.deepEqual([varco.spostati.map((s) => s.a), varco.presi.map((p) => p.da)], [['d6'], ['d5']]);
+    const arrocco = gioca('e2e4 e7e5 g1f3 b8c6 f1c4 f8c5 e1g1').cosa;
+    assert.deepEqual(arrocco.spostati.map((s) => s.da + s.a).sort(), ['e1g1', 'h1f1']);
+    const { cosa } = gioca('a2a4 b7b5 a4b5 a7a6 b5a6 b8c6 a6a7 c6b8 a7b8');
+    assert.equal(cosa.nati.length, 1);
+    assert.equal(cosa.nati[0].chiave, 'wQ');
+    assert.ok(cosa.nati[0].alPosto, 'il pedone promosso non sparisce');
+    assert.deepEqual(cosa.presi.map((p) => p.da), ['b8']);
+});
+
+test('3D: annullare una promozione non lascia una donna di troppo', () => {
+    const { g, s } = gioca('a2a4 b7b5 a4b5 a7a6 b5a6 b8c6 a6a7 c6b8 a7b8');
+    g.undo();
+    s.porta(posizione(g), { from: 'c6', to: 'b8' });
+    assert.deepEqual(s.vista(), posizione(g));
+    assert.equal(s.pezzi.filter((p) => p.chiave === 'wQ').length, 1, 'la donna nata dal pedone e rimasta sul tavolo');
+    assert.equal(s.pezzi.length, 32);
+});
+
+test('3D: cinquanta partite a caso, con mosse annullate e salti, e i pezzi stanno sempre al posto giusto', () => {
+    let seme = 20261222; const caso = (n) => { seme = (seme * 16807) % 2147483647; return seme % n; };
+    let promozioni = 0;
+    for (let partita = 0; partita < 50; partita++) {
+        const g = new ZeroUnoChessEngine(), s = scatola(posizione(g));
+        for (let i = 0; i < 90 && !g.game_over(); i++) {
+            const mosse = g.moves({ verbose: true }), scelte = mosse.filter((m) => m.captured || m.promotion || m.piece === 'p');
+            const m = scelte.length && caso(3) ? scelte[caso(scelte.length)] : mosse[caso(mosse.length)];
+            const f = g.move({ from: m.from, to: m.to, promotion: m.promotion || 'q' }); if (f.promotion) promozioni++;
+            s.porta(posizione(g), f);
+            assert.deepEqual(s.vista(), posizione(g));
+            if (caso(9) === 0) { const quante = 1 + caso(4); for (let k = 0; k < quante; k++) g.undo(); s.porta(posizione(g), {}); assert.deepEqual(s.vista(), posizione(g)); }
+        }
+        const nuova = new ZeroUnoChessEngine(); s.porta(posizione(nuova), {});
+        assert.deepEqual(s.vista(), posizione(nuova), 'partita nuova');
+    }
+    assert.ok(promozioni > 10, 'troppo poche promozioni per provare qualcosa: ' + promozioni);
+});
+
+test('3D: i pezzi presi hanno un posto ciascuno, fuori dalla scacchiera', () => {
+    const visti = new Set();
+    for (const colore of ['w', 'b']) for (let i = 0; i < 16; i++) {
+        const p = postoPreso(colore, i); assert.ok(Math.abs(p.x) > 4.8, 'un pezzo preso sta sulla scacchiera');
+        visti.add(p.x.toFixed(2) + ',' + p.z.toFixed(2));
+    }
+    assert.equal(visti.size, 32);
+});
+
+test("3D: la partita del menu e' L'Immortale, e finisce col matto", () => {
+    const q = preparaImmortale();
+    assert.equal(q.length, 46);
+    assert.equal(q[45].matto, true);
+    assert.equal(q[45].ultima.to, 'e7');
+    assert.equal(q[45].posizione.e7, 'wB');
+    assert.equal(q[45].scacco, 'd8');
+});
+
+test('3D: la scacchiera sta tutta nel suo riquadro, su ogni misura di schermo', () => {
+    const G = Math.PI / 180;
+    for (const [nome, aspetto, s, el] of [
+        ['computer', 1430 / 792, { x0: -0.95, x1: 0.38, y0: -0.93, y1: 0.93 }, 50],
+        ['telefono', 390 / 502, { x0: -0.99, x1: 0.99, y0: -0.7, y1: 0.75 }, 61],
+        ['telefono di lato', 844 / 330, { x0: -0.95, x1: 0.2, y0: -0.8, y1: 0.8 }, 48]
+    ]) for (const az of [0, Math.PI]) {
+        const k = inquadra(az, el * G, 30, aspetto, s), t = Math.tan(15 * G), ce = Math.cos(el * G), se = Math.sin(el * G);
+        for (const x of [-4.5, 4.5]) for (const z of [-4.5, 4.5]) {
+            const X = x * Math.cos(az) - z * Math.sin(az), Z = x * Math.sin(az) + z * Math.cos(az);
+            const prof = k.dist - (-0.2 * se + Z * ce), u = X / (prof * t * aspetto) + k.sx, v = (-0.2 * ce - Z * se) / (prof * t) + k.sy;
+            assert.ok(u > s.x0 - 0.02 && u < s.x1 + 0.02 && v > s.y0 - 0.02 && v < s.y1 + 0.02, `${nome}: l'angolo ${x},${z} esce (${u.toFixed(2)}, ${v.toFixed(2)})`);
+        }
+        assert.ok(k.dist > 8 && k.dist < 60, nome + ': distanza ' + k.dist);
+    }
+});
+
+test('3D: chi gioca decide, e la scelta resta', async () => {
+    globalThis.window ??= {}; window.matchMedia ??= () => ({ matches: false });
+    globalThis.document ??= { getElementById: () => null, querySelector: () => null, addEventListener() {}, body: { dataset: {} }, documentElement: { dataset: {} } };
+    globalThis.localStorage ??= { getItem: () => null, setItem() {} };
+    const { vuoleIl3D } = await import('../src/tre/avvio.js');
+    const memoria = (v) => ({ getItem: () => v });
+    assert.equal(vuoleIl3D(memoria(null), undefined), true);
+    assert.equal(vuoleIl3D(memoria('0'), undefined), false);
+    assert.equal(vuoleIl3D(memoria('1'), { saveData: true }), true, 'la scelta di chi gioca vale piu del risparmio dati');
+    assert.equal(vuoleIl3D(memoria(null), { saveData: true }), false, 'chi risparmia dati non scarica il 3D');
+    assert.equal(vuoleIl3D({ getItem() { throw new Error('chiusa'); } }, undefined), true);
+});
+
+test('3D: i segni che la scena legge esistono davvero sulla scacchiera', () => {
+    const scritti = testo('src/tre/avvio.js').match(/const SEGNI = \{([^}]+)\}/)[1];
+    const classi = [...scritti.matchAll(/\.([a-z-]+)/g)].map((m) => m[1]);
+    assert.ok(classi.length >= 9);
+    const casa = readdirSync(join(radice, 'src/ui')).filter((f) => f.endsWith('.js')).map((f) => testo('src/ui/' + f)).join('\n');
+    for (const c of classi) assert.ok(casa.includes(`'${c}'`) || casa.includes(`"${c}"`) || casa.includes(`\`${c}`), 'nessuno mette piu la classe ' + c);
+});
+
+test('3D: three.js e la copia ufficiale, con la sua licenza', () => {
+    // Impronta pubblicata da jsDelivr per three@0.169.0 /build/three.module.min.js, letta il 22.12.2026
+    const mia = createHash('sha256').update(readFileSync(join(radice, 'assets/vendor/three-0.169.0.module.min.js'))).digest('base64');
+    assert.equal(mia, '987jx1M0SaFQXMEstRKLiePU/T1+pisF+fVGSiF0cu4=');
+    assert.match(testo('assets/vendor/three-0.169.0.LICENSE.txt'), /MIT License/);
+});
+
+test('3D: sul sito arrivano tutti i file della scena, e gli attrezzi restano a casa', () => {
+    const uscita = mkdtempSync(join(tmpdir(), 'sito-tre-'));
+    try {
+        preparaSito(uscita);
+        const servono = [...readdirSync(join(radice, 'src/tre')).map((f) => 'src/tre/' + f), ...readdirSync(join(radice, 'assets/tre')).map((f) => 'assets/tre/' + f), 'assets/vendor/three-0.169.0.module.min.js', 'assets/vendor/three-0.169.0.LICENSE.txt'];
+        for (const f of servono) assert.ok(existsSync(join(uscita, f)), 'manca sul sito: ' + f);
+        assert.ok(!existsSync(join(uscita, 'strumenti')), 'gli attrezzi sono finiti sul sito');
+        // Tutto il 3D insieme: se un giorno cresce, chi apre dal telefono aspetta
+        const peso = servono.reduce((n, f) => n + statSync(join(radice, f)).size, 0);
+        assert.ok(peso < 2.3e6, `il 3D pesa ${(peso / 1e6).toFixed(2)} MB prima della compressione`);
+    } finally { rmSync(uscita, { recursive: true, force: true }); }
+});
+
+test('3D: il gioco non lo aspetta mai', () => {
+    const principale = testo('src/main.js');
+    assert.ok(!/^import .*tre\//m.test(principale), 'main.js carica il 3D insieme al gioco');
+    assert.match(principale, /import\('\.\/tre\/avvio\.js'\)[\s\S]{0,80}\.catch\(/);
+    const avvio = testo('src/tre/avvio.js');
+    assert.ok(!/^import .*(three|scena\.js)/m.test(avvio), 'il file di aggancio si porta dietro three.js anche col 3D spento');
+    const dispensa = testo('sw.js').match(/const APP_SHELL = \[([\s\S]*?)\];/)[1];
+    assert.ok(!/three|assets\/tre/.test(dispensa), 'il 3D pesante si scarica anche a chi lo tiene spento');
+});

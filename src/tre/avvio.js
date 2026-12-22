@@ -1,0 +1,322 @@
+/**
+ * LA SCACCHIERA IN 3D: L'AGGANCIO (22.12.2026)
+ *
+ * Il titolare: «vorrei crearlo i scacchi in 3d con la regia: camera, suoni,
+ * movimento luce».
+ *
+ * La scacchiera piatta resta sotto, invisibile, e continua a comandare: regole, tocchi,
+ * tastiera, lettori di schermo, online. La scena in 3D la guarda e la mette in scena.
+ * Cosi' il 3D non puo' rompere il gioco: se la scheda video non c'e', se il file non
+ * arriva o se il dispositivo e' lento, si torna alla scacchiera piatta e si gioca.
+ *
+ * main.js carica questo file quando il gioco e' gia' pronto; three.js e le forme dei
+ * pezzi (circa 900 KB compressi) si scaricano solo da qui, solo se il 3D e' acceso.
+ */
+
+import { chess, state, dragState, squareElementsMap } from '../core/state.js';
+import { showToast } from '../core/utils.js';
+import { setOcchio } from '../ui/board.js';
+import { setRegistaSuoni } from '../core/sound.js';
+import { setFinaleDiScena } from '../ui/gameover.js';
+
+const CHIAVE = 'zerouno_3d';
+const SEGNI = { scelto: '.selected', ultima: '.last-move', mossa: '.valid-move', presa: '.valid-capture', scacco: '.in-check', aiuto: '.segno-aiuto', pericolo: '.segno-pericolo', fuoco: '.keyboard-focus, .drag-hover' };
+const PASSO_MENU_MS = 2600;
+const MENU_SOLO_MS = 4 * 60 * 1000;   // dopo quattro minuti senza nessuno la sfilata del menu si ferma
+
+let scena = null, tela = null, arrivo = null, osservatore = null, fallita = false;
+let sfilata = null;                 // la partita del menu: { quadri, n, orologio }
+let puntatore = { x: 0, y: 0, mouse: false }, finaleAperto = null, raddrizza = null, ultimoGesto = performance.now();
+
+const meno = window.matchMedia('(prefers-reduced-motion: reduce)');
+const calmo = () => meno.matches;
+
+/* ------------------------------------------------------------------ */
+/* Acceso o spento                                                      */
+/* ------------------------------------------------------------------ */
+
+/** La scelta di chi gioca; senza una scelta il 3D parte, se non si sta risparmiando traffico. */
+export function vuoleIl3D(memoria = localStorage, rete = navigator.connection) {
+    try {
+        const scelto = memoria.getItem(CHIAVE);
+        if (scelto === '1') return true;
+        if (scelto === '0') return false;
+    } catch { /* memoria chiusa: vale la regola qui sotto */ }
+    return !(rete && rete.saveData);
+}
+
+function ricorda(si) { try { localStorage.setItem(CHIAVE, si ? '1' : '0'); } catch { /* pazienza */ } }
+
+function disegnaTasto() {
+    const btn = document.getElementById('treToggleBtn');
+    if (!btn) return;
+    const acceso = Boolean(arrivo) && !fallita;
+    btn.setAttribute('aria-pressed', acceso ? 'true' : 'false');
+    document.getElementById('treToggleLabel').textContent = acceso ? 'Scacchiera in 3D accesa' : 'Scacchiera in 3D spenta';
+}
+
+/** Uno di fronte all'altro il telefono sta piatto sul tavolo: li' serve la scacchiera piatta. */
+const siPuo = () => document.body.dataset.faccia !== '1';
+
+/** Mostra la scena o la scacchiera piatta, secondo com'e' la partita adesso. */
+function scegliVeduta() {
+    const si = Boolean(scena) && siPuo();
+    if ((document.documentElement.dataset.tre === '1') === si) return si;
+    if (si) document.documentElement.dataset.tre = '1'; else delete document.documentElement.dataset.tre;
+    setOcchio(si ? (x, y) => scena.casaSotto(x, y, quantoSenso) : null);
+    if (scena) scena.mostra(si && !document.hidden);
+    if (si) misura();
+    return si;
+}
+
+/* ------------------------------------------------------------------ */
+/* Leggere la scacchiera vera                                           */
+/* ------------------------------------------------------------------ */
+
+function leggi() {
+    const posizione = {}, segni = {};
+    for (const k of Object.keys(SEGNI)) segni[k] = [];
+    for (const casa of squareElementsMap.values()) {
+        const nome = casa.dataset.square, chiave = casa.querySelector('.piece-layer').dataset.pieceKey;
+        if (!nome) continue;
+        if (chiave) posizione[nome] = chiave;
+        for (const [k, quale] of Object.entries(SEGNI)) if (casa.matches(quale)) segni[k].push(nome);
+    }
+    const r = state.review, gioco = r ? r.game : chess, contro = state.gameMode !== 'local';
+    return {
+        posizione, segni,
+        ultima: r ? { from: r.from, to: r.to } : state.lastMoveSquares,
+        turno: gioco.turn(), basso: state.boardOrientation, mosse: r ? r.ply : chess.history().length,
+        vista: 'partita', tema: document.documentElement.dataset.boardTheme || 'classic',
+        mia: !contro || gioco.turn() !== state.playerColor, rivedi: Boolean(r)
+    };
+}
+
+const nelMenu = () => document.body.dataset.vista === 'menu';
+
+function aggiorna() {
+    if (!scena || !scegliVeduta()) return;
+    if (nelMenu()) { avviaSfilata(); return; }
+    fermaSfilata();
+    scena.aggiorna(leggi());
+    if (!dragState.isDraggingVisual) scena.trascina(null);
+    mostraRaddrizza();
+}
+
+/* ------------------------------------------------------------------ */
+/* La partita del menu                                                  */
+/* ------------------------------------------------------------------ */
+
+function mostraQuadro() {
+    const q = sfilata.quadri[sfilata.n];
+    scena.aggiorna({ posizione: q.posizione, ultima: q.ultima, turno: q.turno, mosse: sfilata.n, basso: 'w', vista: 'menu', mia: true, rivedi: false, tema: document.documentElement.dataset.boardTheme || 'classic', segni: { ultima: q.ultima.from ? [q.ultima.from, q.ultima.to] : [] } });
+}
+function avviaSfilata() {
+    if (!sfilata) return;
+    if (!sfilata.orologio) {
+        // Con «meno movimento» si vede una posizione sola, ferma, a meta' partita
+        sfilata.n = calmo() ? 22 : 0;
+        if (!calmo()) sfilata.orologio = setInterval(() => {
+            if (document.hidden) return;
+            if (performance.now() - ultimoGesto > MENU_SOLO_MS) { scena.mostra(false); return; }
+            sfilata.n = sfilata.n + 1 < sfilata.quadri.length + 3 ? sfilata.n + 1 : 0;
+            if (sfilata.n < sfilata.quadri.length) mostraQuadro();
+        }, PASSO_MENU_MS);
+    }
+    if (sfilata.n < sfilata.quadri.length) mostraQuadro();
+}
+function fermaSfilata() { if (sfilata && sfilata.orologio) { clearInterval(sfilata.orologio); sfilata.orologio = null; } }
+
+/* ------------------------------------------------------------------ */
+/* Dove sta la scacchiera nella pagina                                  */
+/* ------------------------------------------------------------------ */
+
+function misura() {
+    if (!scena || document.documentElement.dataset.tre !== '1') return;
+    const r = tela.getBoundingClientRect(), menu = document.getElementById('vistaMenu').getBoundingClientRect();
+    const largo = window.matchMedia('(min-width: 900px)').matches;
+    let s;
+    if (nelMenu()) s = largo ? { left: r.left, right: menu.left, top: r.top, bottom: r.bottom } : { left: r.left, right: r.right, top: r.top, bottom: Math.max(r.top + 80, Math.min(r.bottom, menu.top)) };
+    else {
+        // I nomi stanno agli angoli e la scacchiera in prospettiva si stringe in alto: puo' salire fra loro
+        const w = document.getElementById('boardWrapper').getBoundingClientRect(), m = largo ? 6 : 2;
+        s = { left: w.left + m, right: w.right - m, top: w.top - (largo ? 34 : 6), bottom: w.bottom + (largo ? 14 : 0) };
+    }
+    scena.misura(r, s);
+}
+
+/* ------------------------------------------------------------------ */
+/* Il dito e il mouse                                                   */
+/* ------------------------------------------------------------------ */
+
+/** Quanto ha senso una casa adesso: 2 = ci si puo' andare, 1 = c'e' un pezzo da muovere. */
+function quantoSenso(casa) {
+    if (state.legalMovesForSelected.some((m) => m.to === casa)) return 2;
+    const p = chess.get(casa);
+    return p && p.color === chess.turn() ? 1 : 0;
+}
+
+function setupPuntatore(stanza, tavolo) {
+    const dita = new Map(); let gira = null, apertura = 0, chiesto = false, tocco = 0;
+    const inPartita = () => scena && document.documentElement.dataset.tre === '1' && !nelMenu();
+
+    stanza.addEventListener('pointerdown', (e) => {
+        // Sul computer la scena riempie la finestra: si gira anche dal legno vuoto. I comandi restano comandi
+        if (!inPartita() || e.target.closest('.zu-menu, .zu-partita, .zu-piede, a, input')) return;
+        if (!e.target.closest('#boardWrapper') && !window.matchMedia('(min-width: 900px)').matches) return;
+        scena.suono.sveglia(); scena.sveglia();
+        if (finaleAperto) { finaleAperto(); return; }
+        if (e.target.closest('#promotionOverlay, #matchmakingOverlay, button')) return;
+        dita.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (dita.size === 1) gira = { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, va: false };
+        if (dita.size === 2) { const [a, b] = [...dita.values()]; apertura = Math.hypot(a.x - b.x, a.y - b.y); gira = null; }
+    });
+    window.addEventListener('pointermove', (e) => {
+        if (!scena || document.documentElement.dataset.tre !== '1') return;
+        puntatore = { x: e.clientX, y: e.clientY, mouse: e.pointerType === 'mouse' };
+        if (nelMenu()) return;
+        if (e.pointerType === 'mouse') { const r = tela.getBoundingClientRect(); scena.regia.guarda((e.clientX - r.left) / r.width * 2 - 1, (e.clientY - r.top) / r.height * 2 - 1); }
+        if (dita.has(e.pointerId)) dita.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (dita.size === 2) {
+            const [a, b] = [...dita.values()], ora = Math.hypot(a.x - b.x, a.y - b.y);
+            if (apertura > 0 && ora > 0) scena.regia.zoom(apertura / ora); apertura = ora; scena.sveglia(); mostraRaddrizza(); return;
+        }
+        // Un pezzo in mano comanda lui; altrimenti chi trascina gira intorno alla scacchiera
+        if (dragState.active) { gira = null; if (dragState.isDraggingVisual) scena.trascina(dragState.sourceSq, e.clientX, e.clientY); }
+        else if (gira && dita.size === 1) {
+            if (!gira.va && Math.hypot(e.clientX - gira.x0, e.clientY - gira.y0) > (e.pointerType === 'mouse' ? 8 : 16)) { gira.va = true; gira.x = e.clientX; gira.y = e.clientY; }
+            if (gira.va) { scena.regia.gira((e.clientX - gira.x) * 0.006, (e.clientY - gira.y) * 0.004); scena.sveglia(); mostraRaddrizza(); }
+            gira.x = e.clientX; gira.y = e.clientY;
+        }
+        if (!chiesto) { chiesto = true; requestAnimationFrame(() => { chiesto = false; mostraCursore(tavolo, gira && gira.va); }); }
+        scena.sveglia();
+    });
+    const via = (e) => {
+        dita.delete(e.pointerId);
+        if (gira && !gira.va && inPartita() && e.type === 'pointerup') { const ora = performance.now(); if (ora - tocco < 320 && !scena.casaSotto(e.clientX, e.clientY)) { scena.regia.rimetti(); mostraRaddrizza(); } tocco = ora; }
+        gira = null; apertura = 0;
+    };
+    window.addEventListener('pointerup', via); window.addEventListener('pointercancel', via);
+    stanza.addEventListener('wheel', (e) => { if (!inPartita() || !e.ctrlKey) return; e.preventDefault(); scena.regia.zoom(1 + e.deltaY * 0.004); scena.sveglia(); mostraRaddrizza(); }, { passive: false });
+}
+
+function mostraCursore(tavolo, girando) {
+    if (!puntatore.mouse || !scena) return;
+    let c = 'default';
+    if (girando || dragState.isDraggingVisual) c = 'grabbing';
+    else {
+        const casa = scena.casaSotto(puntatore.x, puntatore.y, quantoSenso);
+        if (casa) for (const el of squareElementsMap.values()) if (el.dataset.square === casa) { if (el.matches('.playable-piece, .valid-move, .valid-capture')) c = 'pointer'; break; }
+    }
+    tavolo.style.setProperty('--tre-cursore', c);
+}
+
+function mostraRaddrizza() { if (raddrizza) raddrizza.hidden = !(scena && !nelMenu() && scena.regia.girata); }
+
+/* ------------------------------------------------------------------ */
+/* Nascita e fine della scena                                           */
+/* ------------------------------------------------------------------ */
+
+async function accendi() {
+    if (arrivo) return arrivo;
+    fallita = false;
+    arrivo = (async () => {
+        const tavolo = document.querySelector('.zu-tavolo');
+        tela = document.createElement('canvas'); tela.id = 'tre'; tela.setAttribute('aria-hidden', 'true');
+        tavolo.prepend(tela);
+        const [{ creaScena }, { preparaImmortale }] = await Promise.all([import('./scena.js'), import('./immortale.js')]);
+        const forzato = new URLSearchParams(location.search).get('livello3d');
+        const nuova = await creaScena({
+            tela, calmo, suoniAccesi: () => state.soundEnabled, livello: forzato === null ? undefined : Number(forzato),
+            troppoLento: () => { spegni(); fallita = true; disegnaTasto(); showToast('Qui il 3D va a scatti: torno alla scacchiera piatta.'); }
+        });
+        if (!arrivo) { nuova.spegni(); return null; }
+        scena = nuova; sfilata = { quadri: preparaImmortale(), n: 0, orologio: null };
+        tela.addEventListener('webglcontextlost', (e) => { e.preventDefault(); spegni(); fallita = true; disegnaTasto(); });
+
+        // Prima si disegna tutto di nascosto, poi si mostra: niente scatti in vista
+        tela.dataset.pronta = '';
+        document.documentElement.dataset.tre = siPuo() ? '1' : '';
+        if (!siPuo()) delete document.documentElement.dataset.tre; else { setOcchio((x, y) => scena.casaSotto(x, y, quantoSenso)); misura(); }
+        aggiorna();
+        await scena.scalda();
+        tela.dataset.pronta = '1';
+        scena.mostra(!document.hidden && siPuo());
+
+        osservatore = new MutationObserver(aggiorna);
+        osservatore.observe(document.getElementById('chessboard'), { subtree: true, attributes: true, attributeFilter: ['class', 'data-piece-key', 'data-square'] });
+        osservatore.observe(document.body, { attributes: true, attributeFilter: ['data-vista', 'data-faccia'] });
+        osservatore.observe(document.documentElement, { attributes: true, attributeFilter: ['data-board-theme'] });
+        misuratore = new ResizeObserver(misura);
+        for (const el of [tela, document.getElementById('boardWrapper'), document.getElementById('vistaMenu')]) misuratore.observe(el);
+
+        // I suoni del gioco li fa la scena, quando il legno tocca il legno. I messaggi restano come sono
+        setRegistaSuoni((tipo) => document.documentElement.dataset.tre === '1' && tipo !== 'messaggio' && scena.suono.stato === 'running');
+        setFinaleDiScena(finale);
+        return scena;
+    })().catch((err) => {
+        console.warn('Scacchiera in 3D non disponibile:', err.message);
+        spegni(); fallita = true;
+        return null;
+    }).finally(disegnaTasto);
+    disegnaTasto();
+    return arrivo;
+}
+
+let misuratore = null;
+
+function spegni() {
+    fermaSfilata(); sfilata = null;
+    if (osservatore) osservatore.disconnect(); if (misuratore) misuratore.disconnect(); osservatore = misuratore = null;
+    delete document.documentElement.dataset.tre;
+    setOcchio(null); setRegistaSuoni(null); setFinaleDiScena(null);
+    if (finaleAperto) finaleAperto();
+    const vecchia = scena; scena = null; arrivo = null;
+    if (vecchia) vecchia.spegni();
+    if (tela) tela.remove(); tela = null;
+    if (raddrizza) raddrizza.hidden = true;
+}
+
+/**
+ * Il finale: prima cade il re, poi si apre il foglio. Un tocco salta l'attesa.
+ * @returns {boolean} vero se il foglio lo apre la scena, piu' tardi
+ */
+function finale({ vincitore, tono }, apri) {
+    if (!scena || document.documentElement.dataset.tre !== '1' || nelMenu()) return false;
+    // L'ultima mossa e' appena stata disegnata: si legge adesso, prima di mettere in scena la fine
+    aggiorna();
+    const quanto = scena.fine({ vincitore, esito: tono === 'vinto' ? 'vinta' : tono === 'perso' ? 'persa' : 'pari' });
+    if (!quanto) return false;
+    const orologio = setTimeout(() => finaleAperto && finaleAperto(), quanto);
+    finaleAperto = () => { clearTimeout(orologio); finaleAperto = null; apri(); };
+    return true;
+}
+
+export function setupTre() {
+    const btn = document.getElementById('treToggleBtn'), wrapper = document.getElementById('boardWrapper');
+    if (!btn || !wrapper || !window.WebGL2RenderingContext) return;
+    btn.classList.remove('hidden');
+    btn.addEventListener('click', () => {
+        if (arrivo) { spegni(); ricorda(false); disegnaTasto(); } else { ricorda(true); accendi().then((s) => { if (!s) showToast('Qui il 3D non si può accendere.'); }); }
+    });
+
+    raddrizza = document.createElement('button');
+    raddrizza.type = 'button'; raddrizza.id = 'treRaddrizza'; raddrizza.className = 'zu-btn zu-btn--secondario'; raddrizza.textContent = 'Raddrizza la vista'; raddrizza.hidden = true;
+    raddrizza.addEventListener('click', () => { if (scena) { scena.regia.rimetti(); scena.sveglia(); } raddrizza.hidden = true; });
+    wrapper.append(raddrizza);
+
+    setupPuntatore(document.querySelector('.zu-app'), wrapper);
+    document.addEventListener('visibilitychange', () => { if (scena) scena.mostra(!document.hidden && document.documentElement.dataset.tre === '1'); });
+    window.addEventListener('resize', misura);
+    // Il primo tocco qualunque sveglia l'audio: i browser non lo permettono prima
+    document.addEventListener('pointerdown', () => { if (scena) scena.suono.sveglia(); }, { capture: true });
+    for (const gesto of ['pointerdown', 'pointermove', 'keydown']) document.addEventListener(gesto, () => {
+        const fermi = performance.now() - ultimoGesto > MENU_SOLO_MS; ultimoGesto = performance.now();
+        if (fermi && scena) scena.mostra(!document.hidden && document.documentElement.dataset.tre === '1');
+    }, { capture: true, passive: true });
+
+    disegnaTasto();
+    if (vuoleIl3D()) accendi();
+    // Per le prove
+    window.__tre = { get scena() { return scena; }, accendi, spegni };
+}

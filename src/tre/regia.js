@@ -1,0 +1,184 @@
+/**
+ * IL REGISTA
+ *
+ * Decide dove sta la camera, dove guarda e cosa e' a fuoco. Tre regole:
+ *
+ * 1. Quando tocca a chi gioca la camera sta ferma: si pensa, non si guarda un film.
+ * 2. Quando muove l'altro la camera accompagna il pezzo e poi torna al suo posto.
+ * 3. Il cinema vero sta dove non disturba: nel menu, sulle prese importanti, sul matto.
+ *
+ * Chi ha chiesto al telefono «meno movimento» ha una camera ferma, sempre.
+ */
+
+import * as THREE from '../../assets/vendor/three-0.169.0.module.min.js';
+
+const GRADI = Math.PI / 180;
+const CAMPI = ['az', 'el', 'dist', 'tx', 'ty', 'tz', 'fov', 'sx', 'sy', 'fuoco', 'apertura'];
+
+/** Una molla senza rimbalzo: parte piano, arriva piano. */
+function molla(m, meta, tempo, dt) {
+    const w = 2 / Math.max(0.0001, tempo), x = w * dt, e = 1 / (1 + x + 0.48 * x * x + 0.235 * x * x * x);
+    const d = m.v - meta, t = (m.vel + w * d) * dt;
+    m.vel = (m.vel - w * t) * e;
+    m.v = meta + (d + t) * e;
+}
+
+/**
+ * La distanza e lo spostamento che fanno stare la scacchiera dentro un riquadro.
+ *
+ * @param {number} az  da dove si guarda, in radianti (0 = dal Bianco)
+ * @param {number} el  quanto si sta in alto
+ * @param {number} fov  apertura verticale, in gradi
+ * @param {number} aspetto  larghezza / altezza della tela
+ * @param {{x0:number,x1:number,y0:number,y1:number}} s  il riquadro, da -1 a 1
+ */
+export function inquadra(az, el, fov, aspetto, s) {
+    const t = Math.tan(fov * GRADI / 2), ce = Math.cos(el), se = Math.sin(el), ca = Math.cos(az), sa = Math.sin(az);
+    const verso = [sa * ce, se, ca * ce], destra = [ca, 0, -sa], su = [-sa * se, ce, -ca * se];
+    const punti = [];
+    for (const x of [-4.58, 4.58]) for (const z of [-4.58, 4.58]) punti.push([x, -0.1, z]);
+    for (const x of [-3.8, 3.8]) for (const z of [-3.7, 3.7]) punti.push([x, 1.35, z]);
+    let dist = 18, r = null;
+    for (let i = 0; i < 9; i++) {
+        let x0 = 9, x1 = -9, y0 = 9, y1 = -9;
+        for (const p of punti) {
+            const z = dist - (p[0] * verso[0] + (p[1] - 0.2) * verso[1] + p[2] * verso[2]);
+            const x = (p[0] * destra[0] + p[2] * destra[2]) / (z * t * aspetto);
+            const y = (p[0] * su[0] + (p[1] - 0.2) * su[1] + p[2] * su[2]) / (z * t);
+            x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+        }
+        r = { dist, sx: (s.x0 + s.x1) / 2 - (x0 + x1) / 2, sy: (s.y0 + s.y1) / 2 - (y0 + y1) / 2 };
+        const k = Math.max((x1 - x0) / (s.x1 - s.x0), (y1 - y0) / (s.y1 - s.y0));
+        if (Math.abs(k - 1) < 0.002) break;
+        dist *= 1 + (k - 1) * 0.92;
+    }
+    return r;
+}
+
+/** Le inquadrature del menu: otto secondi l'una, sempre in movimento lento. u va da 0 a 1. */
+const RIPRESE = [
+    // Il campo largo: la scacchiera nella luce della finestra
+    { dura: 11, posa: (u) => ({ az: (-34 + 22 * u) * GRADI, el: (27 + 5 * u) * GRADI, dist: 17.5 - 1.6 * u, tx: 0, ty: 0.35, tz: 0, fov: 30, fuoco: 0, apertura: 1.4 }) },
+    // Rasoterra lungo la fila del Bianco: i cavalli passano davanti
+    { dura: 9, posa: (u) => ({ az: (68 - 10 * u) * GRADI, el: (9 + 2 * u) * GRADI, dist: 6.6, tx: 2.6 - 3.0 * u, ty: 0.80, tz: 3.1, fov: 27, fuoco: 0, apertura: 5.0 }) },
+    // Dall'alto, a piombo, che gira piano: il disegno della partita
+    { dura: 9, posa: (u) => ({ az: (12 + 26 * u) * GRADI, el: (74 - 6 * u) * GRADI, dist: 17 - 1.5 * u, tx: 0, ty: 0, tz: 0, fov: 30, fuoco: 0, apertura: 0.6 }) },
+    // Il re nero, da vicino, dietro le spalle dei bianchi
+    { dura: 9, posa: (u) => ({ az: (18 - 30 * u) * GRADI, el: (13 + 3 * u) * GRADI, dist: 7.6 - 0.9 * u, tx: 0.3, ty: 0.95, tz: -3.3, fov: 26, fuoco: 0, apertura: 4.6 }) }
+];
+
+export function creaRegia({ camera, calmo }) {
+    const m = {}; for (const c of CAMPI) m[c] = { v: 0, vel: 0 };
+    const posa = { az: 0, el: 50 * GRADI, dist: 18, tx: 0, ty: 0.2, tz: 0, fov: 30, sx: 0, sy: 0, fuoco: 0, apertura: 0 };
+    let riquadro = { x0: -0.9, x1: 0.9, y0: -0.9, y1: 0.9 }, aspetto = 1.6, stretto = false;
+    let modo = 'menu', lato = 0, tempoMolla = 0.55, ripresa = 0, oraRipresa = 0, pronto = false, taglio = 0, apre = true;
+    let spinta = null;                               // { x, z, quanto, resta, giu }
+    const mano = { az: 0, el: 0, zoom: 1 };          // quello che ha girato chi gioca
+    const occhio = { x: 0, y: 0, vx: 0, vy: 0 };     // il mouse: un filo di parallasse
+    let scossa = 0, quadro = null;
+
+    /** Il posto di chi gioca: alto quanto basta per leggere tutte le case. */
+    function posto() {
+        const larga = (riquadro.x1 - riquadro.x0) * aspetto / (riquadro.y1 - riquadro.y0);
+        const el = THREE.MathUtils.clamp(THREE.MathUtils.mapLinear(larga, 0.85, 1.6, 61, 48), 48, 61) * GRADI;
+        const k = inquadra(lato * Math.PI, el, 30, aspetto, riquadro);
+        return { az: lato * Math.PI, el, dist: k.dist, tx: 0, ty: 0.2, tz: 0, fov: 30, sx: k.sx, sy: k.sy, fuoco: 0, apertura: 0.55 };
+    }
+
+    function calcola(tempo, dt) {
+        if (modo === 'menu') {
+            const r = RIPRESE[calmo() ? 0 : ripresa], u = calmo() ? 0.6 : Math.min(1, oraRipresa / r.dura);
+            Object.assign(posa, r.posa(u));
+            posa.sx = (riquadro.x0 + riquadro.x1) / 2; posa.sy = (riquadro.y0 + riquadro.y1) / 2;
+            // Sul telefono il riquadro e' stretto: ci si allontana quel tanto
+            const larga = (riquadro.x1 - riquadro.x0) * aspetto;
+            if (ripresa === 0 || ripresa === 2 || calmo()) posa.dist *= Math.max(1, 1.75 / larga, 1.15 / (riquadro.y1 - riquadro.y0));
+            return;
+        }
+        quadro = quadro || posto();
+        Object.assign(posa, quadro);
+        if (modo === 'fine' && finale) { Object.assign(posa, finale(tempo)); return; }
+        posa.az += mano.az + (calmo() ? 0 : occhio.vx * 2.1 * GRADI);
+        posa.el = THREE.MathUtils.clamp(posa.el + mano.el + (calmo() ? 0 : occhio.vy * 1.2 * GRADI), 14 * GRADI, 88 * GRADI);
+        posa.dist *= mano.zoom;
+        if (spinta && !calmo()) {
+            const k = spinta.quanto;
+            posa.tx += spinta.x * k * 1.5; posa.tz += spinta.z * k * 1.5; posa.dist *= 1 - k; posa.apertura += k * 7;
+            posa.el -= k * 0.35;
+            if (tempo > spinta.fino) spinta = null;
+        }
+    }
+    let finale = null;
+
+    const asse = new THREE.Vector3();
+    return {
+        get modo() { return modo; },
+        /** Dove deve stare la scacchiera, da -1 a 1, e la forma della tela. */
+        misura(s, a) { riquadro = s; aspetto = a; stretto = a < 1; quadro = null; },
+        /** @param {0|1} v  0 = si guarda dal Bianco, 1 = dal Nero */
+        lato(v) { if (v === lato) return; lato = v; quadro = null; mano.az = 0; mano.el = 0; tempoMolla = 0.62; },
+        menu() { if (modo === 'menu') return; modo = 'menu'; ripresa = 0; oraRipresa = 0; apre = false; finale = null; spinta = null; mano.az = mano.el = 0; mano.zoom = 1; tempoMolla = 1.1; },
+        partita() { if (modo === 'partita') return; const dalMenu = modo === 'menu'; modo = 'partita'; finale = null; quadro = null; tempoMolla = dalMenu ? 0.85 : 0.6; },
+        /** Il finale: la camera scende sul re caduto e gli gira intorno. */
+        fine(x, z, tempo, ampia) {
+            modo = 'fine'; tempoMolla = 1.0; spinta = null;
+            const da = m.az.v, verso = Math.abs(x) < 0.6 ? 1 : -Math.sign(x) * (Math.cos(da) > 0 ? 1 : -1);
+            if (calmo()) { finale = null; modo = 'partita'; return; }
+            finale = (t) => {
+                const u = t - tempo;
+                return {
+                    az: da + verso * (0.42 + Math.min(u, 60) * 0.028), el: (ampia ? 40 : 21) * GRADI, dist: ampia ? quadro.dist * 0.92 : (stretto ? 11 : 8.4) - Math.min(u, 6) * 0.12,
+                    tx: ampia ? 0 : x * 0.94, ty: ampia ? 0.2 : 0.42, tz: ampia ? 0 : z * 0.94, fov: 28, fuoco: 0, apertura: ampia ? 0.6 : 3.4
+                };
+            };
+        },
+        /** La camera va un poco verso una casa e poi torna. */
+        spingi(x, z, quanto, tempo, dura) { if (modo !== 'partita') return; spinta = { x: x / 4.5, z: z / 4.5, quanto, fino: tempo + dura }; tempoMolla = Math.max(tempoMolla, 0.34); },
+        scuoti(v) { if (!calmo()) scossa = Math.max(scossa, v); },
+        gira(dx, dy) { mano.az -= dx; mano.el = THREE.MathUtils.clamp(mano.el + dy, -40 * GRADI, 40 * GRADI); tempoMolla = 0.12; },
+        zoom(k) { mano.zoom = THREE.MathUtils.clamp(mano.zoom * k, 0.45, 1.25); tempoMolla = 0.16; },
+        rimetti() { mano.az = mano.el = 0; mano.zoom = 1; tempoMolla = 0.45; },
+        get girata() { return Math.abs(mano.az) > 0.02 || Math.abs(mano.el) > 0.02 || Math.abs(mano.zoom - 1) > 0.02; },
+        guarda(x, y) { occhio.x = x; occhio.y = y; },
+        /** Per le prove: va a una ripresa del menu. */
+        __salta(i) { ripresa = i % RIPRESE.length; oraRipresa = 0; pronto = 'taglia'; apre = true; },
+        /** Durante una partita: quanto e' buio fra un'inquadratura e l'altra del menu (0..1). */
+        get taglio() { return taglio; },
+        passo(dt, tempo) {
+            if (modo === 'menu' && !calmo()) {
+                oraRipresa += dt;
+                const dura = RIPRESE[ripresa].dura;
+                taglio = Math.max(THREE.MathUtils.smoothstep(oraRipresa, dura - 0.7, dura), apre ? 1 - THREE.MathUtils.smoothstep(oraRipresa, 0, 0.8) : 0);
+                if (oraRipresa >= dura) { ripresa = (ripresa + 1) % RIPRESE.length; oraRipresa = 0; pronto = 'taglia'; apre = true; }
+            } else taglio = Math.max(0, taglio - dt * 2.5);
+            const k = 1 - Math.exp(-dt * 3.2);
+            occhio.vx += (occhio.x - occhio.vx) * k; occhio.vy += (occhio.y - occhio.vy) * k;
+            calcola(tempo, dt);
+            // Si gira sempre per la strada piu' corta
+            if (pronto === true && modo !== 'fine') { const giro = Math.round((m.az.v - posa.az) / (2 * Math.PI)); posa.az += giro * 2 * Math.PI; }
+            for (const c of CAMPI) {
+                if (pronto !== true) { m[c].v = posa[c]; m[c].vel = 0; continue; }
+                molla(m[c], posa[c], modo === 'menu' && oraRipresa > 1.5 ? 0.25 : tempoMolla, dt);
+            }
+            pronto = true;
+            if (modo === 'partita' && !spinta) tempoMolla += (0.42 - tempoMolla) * Math.min(1, dt * 0.8);
+
+            scossa *= Math.exp(-dt * 7);
+            const e = m.el.v + Math.sin(tempo * 61) * scossa * 0.010, a = m.az.v + Math.sin(tempo * 47 + 1) * scossa * 0.008;
+            camera.fov = m.fov.v; camera.near = Math.max(0.3, m.dist.v * 0.12); camera.far = 80; camera.aspect = aspetto;
+            asse.set(Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e));
+            camera.position.set(m.tx.v, m.ty.v, m.tz.v).addScaledVector(asse, m.dist.v);
+            camera.up.set(-Math.sin(a) * Math.sin(e), Math.cos(e), -Math.cos(a) * Math.sin(e));
+            camera.lookAt(m.tx.v, m.ty.v, m.tz.v);
+            camera.updateProjectionMatrix();
+            // Lo spostamento del quadro, come una lente decentrabile: la prospettiva non si storce
+            camera.projectionMatrix.elements[8] = -m.sx.v; camera.projectionMatrix.elements[9] = -m.sy.v;
+            camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
+            camera.updateMatrixWorld();
+        },
+        get fermo() { return CAMPI.every((c) => Math.abs(m[c].vel) < 0.002) && scossa < 0.01; },
+        get fuoco() { return m.dist.v + m.fuoco.v; },
+        get apertura() { return m.apertura.v; },
+        get centro() { return { x: (riquadro.x0 + riquadro.x1) / 4 + 0.5, y: (riquadro.y0 + riquadro.y1) / 4 + 0.5 }; }
+    };
+}
