@@ -21,7 +21,8 @@ export function creaLente(renderer, { campioni, profondo, compatto = true }) {
     // Undici bit per colore invece di sedici: a occhio e' uguale, e la memoria da spostare e' la meta'
     const formato = { type: THREE.HalfFloatType, format: compatto ? THREE.RGBFormat : THREE.RGBAFormat, internalFormat: compatto ? 'R11F_G11F_B10F' : null, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false };
     const grande = new THREE.WebGLRenderTarget(4, 4, { ...formato, depthBuffer: true, samples: campioni });
-    if (profondo) { grande.depthTexture = new THREE.DepthTexture(4, 4); grande.depthTexture.type = THREE.UnsignedIntType; }
+    const fondo = (w, h) => new THREE.DepthTexture(w, h, THREE.UnsignedIntType);
+    if (profondo) grande.depthTexture = fondo(4, 4);
     const giu = [0, 1, 2, 3].map(() => new THREE.WebGLRenderTarget(4, 4, formato));
     const su = [0, 1].map(() => new THREE.WebGLRenderTarget(4, 4, formato));
 
@@ -63,7 +64,8 @@ export function creaLente(renderer, { campioni, profondo, compatto = true }) {
                 #ifdef PROFONDO
                     float d = texture2D(tFondo, vUv).x;
                     float z = uVicino * uLontano / (uLontano - d * (uLontano - uVicino));
-                    float k = clamp((abs(z - uFuoco) / z - 0.045) * uApertura, 0.0, 1.0);
+                    // Quasi zero e' la sagoma del pezzo cerchiato d'oro (scena.js), non una cosa vicina: resta a fuoco
+                    float k = d < 0.0002 ? 0.0 : clamp((abs(z - uFuoco) / z - 0.045) * uApertura, 0.0, 1.0);
                     c = mix(c, texture2D(tMezzo, vUv).rgb, smoothstep(0.0, 0.30, k));
                     c = mix(c, texture2D(tMorbido, vUv).rgb, smoothstep(0.22, 0.85, k));
                 #endif
@@ -89,6 +91,8 @@ export function creaLente(renderer, { campioni, profondo, compatto = true }) {
         finale: finale.uniforms,
         /** Quanto e' grande il disegno (w, h) e quanto lo schermo su cui finisce. */
         misura(w, h, schermoW = w, schermoH = h) {
+            // three.js non sa ingrandire la profondita' di prima: la scheda video la rifiuta e resta quella vecchia. Se ne fa una nuova
+            if (profondo && (w !== grande.width || h !== grande.height)) { grande.depthTexture.dispose(); grande.depthTexture = finale.uniforms.tFondo.value = fondo(w, h); }
             grande.setSize(w, h);
             giu.forEach((r, i) => r.setSize(Math.max(2, w >> (i + 1)), Math.max(2, h >> (i + 1))));
             su[0].setSize(Math.max(2, w >> 2), Math.max(2, h >> 2)); su[1].setSize(Math.max(2, w >> 2), Math.max(2, h >> 2));

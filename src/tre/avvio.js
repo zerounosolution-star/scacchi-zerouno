@@ -48,6 +48,19 @@ export function vuoleIl3D(memoria = localStorage, rete = navigator.connection) {
 
 function ricorda(si) { try { localStorage.setItem(CHIAVE, si ? '1' : '0'); } catch { /* pazienza */ } }
 
+/**
+ * La prima volta puo' essere colpa di un altro programma aperto: alla prossima visita si riprova.
+ * Alla seconda si crede al dispositivo, e la scacchiera piatta resta (22.12.2026: bastava un
+ * lavoro pesante accanto, e il 3D spariva per sempre).
+ */
+export function lentoDiNuovo(memoria = localStorage) {
+    try {
+        if (memoria.getItem(CHIAVE + '_lento')) return true;
+        memoria.setItem(CHIAVE + '_lento', '1');
+    } catch { /* memoria chiusa: si riprova ogni volta */ }
+    return false;
+}
+
 function disegnaTasto() {
     const btn = document.getElementById('treToggleBtn');
     if (!btn) return;
@@ -241,8 +254,8 @@ async function accendi() {
         const forzato = new URLSearchParams(location.search).get('livello3d');
         const nuova = await creaScena({
             tela, calmo, suoniAccesi: () => state.soundEnabled, livello: forzato === null ? undefined : Number(forzato),
-            // Si ricorda: altrimenti ogni volta che apre il gioco lo rivede andare a scatti
-            troppoLento: () => { spegni(); fallita = true; ricorda(false); disegnaTasto(); showToast('Qui la scacchiera in 3D va a scatti: metto quella piatta. La riaccendi dalle impostazioni.'); }
+            // Dalla seconda volta si ricorda: altrimenti ogni volta che apre il gioco lo rivede andare a scatti
+            troppoLento: () => { spegni(); fallita = true; if (lentoDiNuovo()) ricorda(false); disegnaTasto(); showToast('Qui la scacchiera in 3D va a scatti: metto quella piatta. La riaccendi dalle impostazioni.'); }
         });
         if (mio !== giro) { nuova.spegni(); return null; }
         scena = nuova; sfilata = { quadri: preparaImmortale(), n: 0, orologio: null };

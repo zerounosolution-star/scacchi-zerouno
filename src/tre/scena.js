@@ -96,7 +96,8 @@ export async function creaScena({ tela, suoniAccesi, calmo, livello: voluto, cam
      * Il filo d'oro intorno al pezzo che si sta muovendo, chiunque lo muova: e' lo stesso pezzo
      * disegnato un poco piu' grande, da dietro. Largo uguale a ogni distanza. Prima passa una
      * sagoma che non si vede e chiude tutto l'interno: resta solo il bordo di fuori, e il filo
-     * non entra nella criniera del cavallo o fra gli anelli della base.
+     * non entra nella criniera del cavallo o fra gli anelli della base. La sagoma sta attaccata
+     * all'occhio: la lente lo sa, e non la prende per una cosa fuori fuoco.
      */
     const sagoma = new THREE.Mesh(forme.P, new THREE.ShaderMaterial({
         transparent: true, colorWrite: false, depthFunc: THREE.AlwaysDepth,
@@ -444,7 +445,8 @@ export async function creaScena({ tela, suoniAccesi, calmo, livello: voluto, cam
             if (p.acceso !== p.accesoMeta) { p.acceso += (p.accesoMeta - p.acceso) * (1 - Math.exp(-d * (p.acceso > 1 ? 2.6 : 9))); if (Math.abs(p.acceso - p.accesoMeta) < 0.002) p.acceso = p.accesoMeta; p.mesh.material.userData.u.uAcceso.value = p.acceso; mossi = true; }
         }
         if (cerchiato) {
-            const resta = tempo < cerchiatoFino && !finita && cerchiato.casa !== null;
+            // Solo mentre si gioca: nel menu e nel finale a dire chi conta e' la messa a fuoco
+            const resta = regia.modo === 'partita' && tempo < cerchiatoFino && !finita && cerchiato.casa !== null;
             const largo = larghezzaFilo + ((resta ? 1 : 0) - larghezzaFilo) * (1 - Math.exp(-d * (resta ? 18 : 7)));
             filoMosso = Math.abs(largo - larghezzaFilo) > 0.002; larghezzaFilo = largo;
             sagoma.visible = larghezzaFilo > 0.03;
@@ -504,7 +506,7 @@ export async function creaScena({ tela, suoniAccesi, calmo, livello: voluto, cam
         if (conto < 40) return;
         const media = somma / conto; somma = 0; conto = 0; ultimaMisura = 1000 / media;
         if (media > 27 && scala > minima + 0.01) { tetto = scala; provaDopo = tempo + 45; scala = Math.max(minima, scala * (media > 45 ? 0.72 : 0.85)); cambiaScala(); lenti = veloci = 0; }
-        else if (media > 62) { if (++lenti >= 3) troppoLento(); }
+        else if (media > 62) { if (++lenti >= 3 && document.hasFocus()) troppoLento(); }   // se si guarda altrove il browser rallenta da solo
         else {
             lenti = 0;
             // Un rallentamento puo' venire da fuori (un altro programma): quando c'e' respiro si risale, con calma

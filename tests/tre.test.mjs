@@ -238,3 +238,24 @@ test('3D: il gioco non lo aspetta mai', () => {
     const dispensa = testo('sw.js').match(/const APP_SHELL = \[([\s\S]*?)\];/)[1];
     assert.ok(!/three|assets\/tre/.test(dispensa), 'il 3D pesante si scarica anche a chi lo tiene spento');
 });
+
+test('3D: un rallentamento solo non lo spegne per sempre, il secondo si\'', async () => {
+    const { lentoDiNuovo } = await import('../src/tre/avvio.js');
+    const dentro = {}, memoria = { getItem: (k) => dentro[k] ?? null, setItem: (k, v) => { dentro[k] = v; } };
+    assert.equal(lentoDiNuovo(memoria), false, 'la prima volta si riprova alla prossima visita');
+    assert.equal(dentro.zerouno_3d, undefined, 'la scelta di chi gioca non si tocca');
+    assert.equal(lentoDiNuovo(memoria), true, 'la seconda resta la scacchiera piatta');
+    assert.equal(lentoDiNuovo({ getItem() { throw new Error('chiusa'); } }), false);
+});
+
+test('3D: la profondita\' si rifa\' quando la tela cambia misura', () => {
+    const lente = readFileSync(join(radice, 'src/tre/lente.js'), 'utf8');
+    assert.match(lente, /grande\.depthTexture\.dispose\(\)[^\n]*fondo\(w, h\)/, 'three.js non sa ingrandire quella vecchia');
+});
+
+test('3D: il pezzo cerchiato d\'oro non finisce fuori fuoco', () => {
+    const lente = readFileSync(join(radice, 'src/tre/lente.js'), 'utf8'), scena = readFileSync(join(radice, 'src/tre/scena.js'), 'utf8');
+    const soglia = Number(lente.match(/d < ([\d.]+) \? 0\.0/)[1]), sagoma = Number(scena.match(/gl_Position\.z = (-[\d.]+) \* gl_Position\.w/)[1]);
+    assert.ok((sagoma + 1) / 2 < soglia, 'la lente deve riconoscere la sagoma');
+    assert.match(scena, /const resta = regia\.modo === 'partita'/, 'nel menu e nel finale niente filo d\'oro');
+});
