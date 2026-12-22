@@ -305,7 +305,7 @@ const TUTTO_ACCESO = [
     'initializeApp prova', 'getAuth true', 'getFirestore', 'signInAnonymously', 'onAuthStateChanged',
     'collection', 'where isPrivate == false', 'orderBy createdAt', 'limit 25', 'query', 'onSnapshot', 'invito',
     '--- stanza', 'doc', 'setDoc', 'doc', 'onSnapshot',
-    '--- mossa', 'doc', 'updateDoc fen,pgn,lastFrom,lastTo,updatedAt',
+    '--- mossa', 'doc', 'runTransaction 1', 'scrive fen,pgn,lastFrom,lastTo,updatedAt',
     '--- ingresso', 'doc', 'getDoc', 'doc', 'getDoc', 'updateDoc blackUid,blackName,status,updatedAt', 'doc', 'onSnapshot',
     '--- chiusura', 'doc', 'getDoc', 'deleteDoc'
 ];

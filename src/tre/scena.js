@@ -73,7 +73,9 @@ export async function creaScena({ tela, suoniAccesi, calmo, livello: voluto, cam
         const s = SERIE[temaOra], u = p.mesh.material.userData.u, [a, b] = s[p.colore];
         u.uChiaro.value.set(a); u.uScuro.value.set(b); u.uAnelli.value = s.anelli * (p.colore === 'b' ? 0.75 : 1);
         u.uPunta.value.set(...PUNTA[p.tipo]); u.uTinta.value.set(s.punta[p.colore]); u.uChiari.value = p.colore === 'w' ? 1 : 0;
-        p.mesh.material.roughness = s.lucido + (livello >= 1 ? 0.08 : 0);
+        p.mesh.material.roughness = s.ruvido[p.colore] + (livello >= 1 ? 0.08 : 0);
+        p.mesh.material.clearcoat = s.vernice[p.colore];
+        p.mesh.material.clearcoatRoughness = p.colore === 'w' ? 0.40 : 0.16;
     }
 
     function nasci(chiave, casa) {

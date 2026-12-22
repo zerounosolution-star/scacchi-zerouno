@@ -6,7 +6,7 @@
  */
 
 import { PIECE_SVGS } from '../data/pieces.js';
-import { TIME_CONTROLS, timeControlById } from '../config/app.config.js';
+import { TIME_CONTROLS, DEFAULT_TIME_CONTROL_ID, timeControlById } from '../config/app.config.js';
 import { chess, state } from '../core/state.js';
 import { canHumanControlCurrentTurn } from '../core/utils.js';
 import { concludiPartita } from './gameover.js';
@@ -15,6 +15,7 @@ import { enterReview } from './review.js';
 import { refreshNamePencils } from './nameedit.js';
 import { refreshBoardControls } from './comandi.js';
 import { seguiLaPartita } from './messaggi.js';
+import { contaDaAdesso, secondiPassati } from '../online/orologi.js';
 
 /**
  * Scrive un testo solo se e' davvero cambiato.
@@ -319,9 +320,13 @@ export function orologioSpento() {
     return Boolean(state.senzaOrologio && controIlComputer);
 }
 
-/** Il tempo di gioco scelto per questa partita. */
+/**
+ * Il tempo di gioco di questa partita. Online e' sempre quello solito: ognuno
+ * portava quello scelto l'ultima volta sul suo telefono, e i due orologi
+ * partivano diversi (22.12.2026).
+ */
 export function activeTimeControl() {
-    return timeControlById(state.timeControlId);
+    return timeControlById(state.gameMode === 'online' ? DEFAULT_TIME_CONTROL_ID : state.timeControlId);
 }
 
 /**
@@ -372,6 +377,12 @@ export function soloIlRe(colore) {
     return !chess.board().some((riga) => riga.some((p) => p && p.color === colore && p.type !== 'k'));
 }
 
+/** Online il tempo scaduto vale per tutti e due gli schermi: lo decide online/firestore.js, che si registra qui. */
+let arbitroDelTempo = null;
+export function setArbitroDelTempo(fn) {
+    arbitroDelTempo = typeof fn === 'function' ? fn : null;
+}
+
 export function startMatchTimers() {
     if (state.timerInterval) clearInterval(state.timerInterval);
     state.timerInterval = null;
@@ -379,6 +390,7 @@ export function startMatchTimers() {
     const control = activeTimeControl();
     state.whiteTimeSeconds = control.seconds;
     state.blackTimeSeconds = control.seconds;
+    contaDaAdesso();
     renderTimersUI();
 
     // Con l'allenatore si impara con calma: niente orologio
@@ -386,20 +398,21 @@ export function startMatchTimers() {
 
     state.timerInterval = setInterval(() => {
         if (state.matchEnded || state.orologioFermo) return;
-        if (chess.history().length === 0) return; // Il timer parte dopo la prima mossa
+        if (chess.history().length === 0) { contaDaAdesso(); return; } // Il timer parte dopo la prima mossa
+
+        const online = state.gameMode === 'online';
+        const tocca = chess.turn();
+        const altro = tocca === 'w' ? 'b' : 'w';
+        const orologio = tocca === 'w' ? 'whiteTimeSeconds' : 'blackTimeSeconds';
+        // Online il tempo passa anche a pagina addormentata: dall'altra parte c'e' una persona
+        state[orologio] -= online ? secondiPassati(!state.spectator && tocca === state.playerColor) : 1;
 
         // Chi finisce il tempo perde; ma se all'altro e' rimasto solo il re,
         // il matto non lo puo' dare, ed e' patta (revisione 4.12.2026)
-        if (chess.turn() === 'w') {
-            state.whiteTimeSeconds--;
-            if (state.whiteTimeSeconds <= 0) {
-                concludiPartita({ vincitore: soloIlRe('b') ? null : 'b', motivo: MOTIVI.tempo });
-            }
-        } else {
-            state.blackTimeSeconds--;
-            if (state.blackTimeSeconds <= 0) {
-                concludiPartita({ vincitore: soloIlRe('w') ? null : 'w', motivo: MOTIVI.tempo });
-            }
+        if (state[orologio] <= 0) {
+            const esito = { vincitore: soloIlRe(altro) ? null : altro, motivo: MOTIVI.tempo };
+            if (online && arbitroDelTempo) arbitroDelTempo(tocca, esito);
+            else concludiPartita(esito);
         }
         renderTimersUI();
     }, 1000);

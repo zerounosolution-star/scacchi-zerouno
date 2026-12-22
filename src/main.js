@@ -155,11 +155,12 @@ function isWatchingOnly() {
 }
 
 /** Abbandona: in due abbandona chi deve muovere, altrimenti chi sta su questo schermo. */
-async function abbandona() {
+function abbandona() {
     if (isWatchingOnly() || state.matchEnded) return;
     const chiLascia = state.gameMode === 'local' ? chess.turn() : state.playerColor;
     const vincitore = chiLascia === 'w' ? 'b' : 'w';
-    await finishOnlineMatch(titoloNeutro(vincitore), MOTIVI.abbandono);
+    // Parte e non si aspetta: con la linea muta il tasto sembrava rotto (22.12.2026)
+    finishOnlineMatch(titoloNeutro(vincitore), MOTIVI.abbandono);
     concludiPartita({ vincitore, motivo: MOTIVI.abbandono });
 }
 
@@ -303,12 +304,12 @@ export function setupEventListeners() {
     });
 
     // Il riquadro d'attesa
-    su('cancelMatchmakingBtn', async () => {
-        await cleanupActiveOnlineMatch();
+    su('cancelMatchmakingBtn', () => {
+        cleanupActiveOnlineMatch();
         vaiAlMenu();
     });
-    su('playAiInsteadBtn', async () => {
-        await cleanupActiveOnlineMatch();
+    su('playAiInsteadBtn', () => {
+        cleanupActiveOnlineMatch();
         giocaControIlComputer(2, 'w');
     });
     su('keepSearchingBtn', continuaRicerca);
@@ -329,11 +330,11 @@ export function setupEventListeners() {
 
     // Uscire da una partita con una persona
     su('leaveCancelBtn', () => chiudiFoglio('leaveSheet'));
-    su('leaveConfirmBtn', async () => {
+    su('leaveConfirmBtn', () => {
         chiudiFoglio('leaveSheet');
-        await abbandona();
+        abbandona();
         closeGameOverModal();
-        await cleanupActiveOnlineMatch();
+        cleanupActiveOnlineMatch();
         vaiAlMenu();
     });
 }

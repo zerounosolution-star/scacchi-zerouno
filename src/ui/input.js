@@ -308,6 +308,14 @@ export function openPromotionModal(fromSq, toSq, color) {
 }
 
 export async function executeMove(fromSq, toSq, promotionPiece = 'q') {
+    // Una partita online senza la sua stanza: la mossa resterebbe solo qui, e l'altro aspetterebbe (22.12.2026)
+    if (state.gameMode === 'online' && !state.currentMatchId) {
+        showToast(state.onlinePrivata
+            ? 'Questa partita si è interrotta. Riapri il link dell\'invito per continuare.'
+            : 'Questa partita si è interrotta. Torna al menu e cercane un\'altra.', 'errore');
+        return;
+    }
+
     const fenPrima = chess.fen();
     const moveObj = chess.move({
         from: fromSq,
@@ -334,9 +342,9 @@ export async function executeMove(fromSq, toSq, promotionPiece = 'q') {
 
     renderBoard();
 
-    // Se siamo in modalità Online Firebase, sincronizziamo la mossa
+    // Online la mossa parte da sola: con la linea lenta lo scacco matto non deve aspettare la rete (22.12.2026)
     if (state.gameMode === 'online' && state.currentMatchId && state.currentUser && state.db) {
-        await syncOnlineMove(moveObj);
+        syncOnlineMove(moveObj, fenPrima);
     }
 
     // Controllo fine partita (Scacco Matto, Stallo, Patta)

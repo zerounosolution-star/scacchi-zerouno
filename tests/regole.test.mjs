@@ -41,11 +41,13 @@ test('regole: ogni campo che il gioco scrive e\' fra quelli ammessi', () => {
     const ammessi = new Set(regole.match(/hasOnly\(\[([^\]]+)\]\)/)[1].match(/'([^']+)'/g).map((s) => s.slice(1, -1)));
     assert.ok(ammessi.size >= 10, 'elenco dei campi ammessi non trovato nelle regole');
 
-    // I campi scritti dal gioco: l'oggetto della stanza nuova e ogni updateDoc
+    // I campi scritti dal gioco: l'oggetto della stanza nuova, ogni updateDoc, la mossa e la fine (scriviSe)
     const scritti = new Set();
     const blocchi = [gioco.match(/const initialData = \{([\s\S]*?)\n    \};/)[1]];
     for (const [, corpo] of gioco.matchAll(/updateDoc\((?:matchDocRef|stanzaRef\([^)]*\)), \{([\s\S]*?)\}\);/g)) blocchi.push(corpo);
-    assert.ok(blocchi.length >= 4, 'non trovo le scritture del gioco: il test non sta guardando niente');
+    blocchi.push(gioco.match(/\n        campi: \{\n([\s\S]*?)\n        \}/)[1]);
+    blocchi.push(gioco.match(/const finita = \(titolo, motivo\) => \(\{([^}]*)\}\)/)[1].replace(/,/g, '\n'));
+    assert.ok(blocchi.length >= 5, 'non trovo le scritture del gioco: il test non sta guardando niente');
     for (const blocco of blocchi) {
         for (const [, campo] of blocco.matchAll(/^\s*([a-zA-Z]+)\s*:/gm)) scritti.add(campo);
     }
@@ -53,6 +55,17 @@ test('regole: ogni campo che il gioco scrive e\' fra quelli ammessi', () => {
 
     const fuori = [...scritti].filter((c) => !ammessi.has(c));
     assert.deepEqual(fuori, [], `il gioco scrive campi che le regole rifiutano: ${fuori.join(', ')}`);
+});
+
+test('regole: a partita cominciata si scrive solo guardando prima nella stanza', () => {
+    /*
+     * Un updateDoc non confermato Firebase lo rispedisce da solo, anche dopo che l'altro
+     * ha risposto: la sua mossa spariva. Ne restano due, che non fanno danni se partono
+     * due volte: «sono ancora qui» di chi aspetta nella sala, e il sedersi al tavolo.
+     */
+    const usi = [...gioco.matchAll(/updateDoc\(\w+(?:\(\w+\))?, \{\s*(\w+)/g)].map((m) => m[1]);
+    assert.deepEqual(usi, ['updatedAt', 'blackUid'], 'per tutto il resto c\'e\' scriviSe() dentro linea.consegna()');
+    assert.equal(gioco.match(/updateDoc\(/g).length, usi.length, 'c\'e\' un updateDoc che questa prova non riconosce');
 });
 
 test('regole: ogni posizione che il motore puo\' scrivere passa il controllo delle regole', () => {

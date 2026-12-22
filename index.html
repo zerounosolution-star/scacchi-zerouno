@@ -11,10 +11,12 @@
 
     <!--
         Anteprima nelle condivisioni (WhatsApp, Facebook, Telegram, X).
-        Immagine larga 1200 x 630 fatta da Grafica il 20 novembre 2026; titolo e
-        descrizione scritti dal Revisore. WhatsApp mostra circa 80 caratteri di
-        descrizione: non allungarla. Se l'immagine cambia, cambiarle anche il
-        nome: le app tengono in memoria l'anteprima vecchia per indirizzo.
+        Immagine larga 1200 x 630 fatta da Grafica il 22 dicembre 2026, con la
+        scacchiera in 3D; quella del 20 novembre resta accanto, per chi ce l'ha
+        gia' in memoria. Titolo e descrizione scritti dal Revisore. WhatsApp
+        mostra circa 80 caratteri di descrizione: non allungarla. Se l'immagine
+        cambia, cambiarle anche il nome: le app tengono in memoria l'anteprima
+        vecchia per indirizzo.
     -->
     <meta property="og:type" content="website">
     <meta property="og:title" content="Scacchi ZeroUno: gioca contro l'AI, in due o online">
@@ -29,17 +31,17 @@
     -->
     <link rel="canonical" href="https://scacchi.zerounosolution.com/">
     <meta property="og:url" content="https://scacchi.zerounosolution.com/">
-    <meta property="og:image" content="https://scacchi.zerounosolution.com/assets/og-scacchi-zerouno.jpg">
+    <meta property="og:image" content="https://scacchi.zerounosolution.com/assets/og-scacchi-zerouno-3d.jpg">
     <meta property="og:image:type" content="image/jpeg">
     <meta property="og:image:width" content="1200">
     <meta property="og:image:height" content="630">
-    <meta property="og:image:alt" content="Scacchi ZeroUno: gioca subito, senza registrarti. Contro l'AI, in due o online.">
+    <meta property="og:image:alt" content="Scacchi ZeroUno: gioca subito, senza registrarti.">
     <meta property="og:site_name" content="Scacchi ZeroUno">
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="Scacchi ZeroUno: gioca contro l'AI, in due o online">
     <meta name="twitter:description" content="Dal telefono o dal computer, senza registrarti. Un progetto di ZeroUno Solution.">
-    <meta name="twitter:image" content="https://scacchi.zerounosolution.com/assets/og-scacchi-zerouno.jpg">
-    <meta name="twitter:image:alt" content="Scacchi ZeroUno: gioca subito, senza registrarti. Contro l'AI, in due o online.">
+    <meta name="twitter:image" content="https://scacchi.zerounosolution.com/assets/og-scacchi-zerouno-3d.jpg">
+    <meta name="twitter:image:alt" content="Scacchi ZeroUno: gioca subito, senza registrarti.">
 
     <!-- Applicazione installabile (PWA) -->
     <link rel="manifest" href="manifest.webmanifest">
@@ -70,7 +72,7 @@
         inventati: senza voti veri Google non mostra stelle, e va bene cosi'.
     -->
     <script type="application/ld+json">
-    {"@context":"https://schema.org","@type":"WebApplication","@id":"https://scacchi.zerounosolution.com/#app","name":"Scacchi ZeroUno","url":"https://scacchi.zerounosolution.com/","description":"Gioca gratis agli scacchi di ZeroUno Solution, senza registrazione: contro il computer o in due, sullo stesso schermo o online con un amico.","applicationCategory":"GameApplication","operatingSystem":"Any","browserRequirements":"Requires JavaScript","inLanguage":"it","isAccessibleForFree":true,"image":"https://scacchi.zerounosolution.com/assets/og-scacchi-zerouno.jpg","author":{"@type":"Organization","@id":"https://zerounosolution.com/#organization","name":"ZeroUno Solution","url":"https://zerounosolution.com/"},"publisher":{"@type":"Organization","@id":"https://zerounosolution.com/#organization","name":"ZeroUno Solution","url":"https://zerounosolution.com/"}}
+    {"@context":"https://schema.org","@type":"WebApplication","@id":"https://scacchi.zerounosolution.com/#app","name":"Scacchi ZeroUno","url":"https://scacchi.zerounosolution.com/","description":"Gioca gratis agli scacchi di ZeroUno Solution, senza registrazione: contro il computer o in due, sullo stesso schermo o online con un amico.","applicationCategory":"GameApplication","operatingSystem":"Any","browserRequirements":"Requires JavaScript","inLanguage":"it","isAccessibleForFree":true,"image":"https://scacchi.zerounosolution.com/assets/og-scacchi-zerouno-3d.jpg","author":{"@type":"Organization","@id":"https://zerounosolution.com/#organization","name":"ZeroUno Solution","url":"https://zerounosolution.com/"},"publisher":{"@type":"Organization","@id":"https://zerounosolution.com/#organization","name":"ZeroUno Solution","url":"https://zerounosolution.com/"}}
     </script>
 </head>
 <!--
@@ -950,9 +952,11 @@
     <link rel="modulepreload" href="src/ui/messaggi.js">
     <link rel="modulepreload" href="src/online/firestore.js">
     <link rel="modulepreload" href="src/online/invite.js">
+    <link rel="modulepreload" href="src/online/linea.js">
     <link rel="modulepreload" href="src/online/lobby.js">
     <link rel="modulepreload" href="src/online/messaggi.js">
     <link rel="modulepreload" href="src/online/nomi.js">
+    <link rel="modulepreload" href="src/online/orologi.js">
     <link rel="modulepreload" href="src/online/sync.js">
 
     <script type="module" src="src/main.js"></script>

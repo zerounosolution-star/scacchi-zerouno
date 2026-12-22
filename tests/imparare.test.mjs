@@ -411,8 +411,8 @@ test('orologio: senza orologio vale solo contro il computer', () => {
 test('orologio: chi finisce il tempo perde, ma contro il solo re e\' patta (revisione 4.12.2026)', () => {
     const pannelli = leggi('src/ui/panels.js');
     assert.match(pannelli, /export function soloIlRe\(colore\) \{\s*return !chess\.board\(\)\.some\(\(riga\) => riga\.some\(\(p\) => p && p\.color === colore && p\.type !== 'k'\)\);/);
-    assert.match(pannelli, /concludiPartita\(\{ vincitore: soloIlRe\('b'\) \? null : 'b', motivo: MOTIVI\.tempo \}\)/);
-    assert.match(pannelli, /concludiPartita\(\{ vincitore: soloIlRe\('w'\) \? null : 'w', motivo: MOTIVI\.tempo \}\)/);
+    assert.match(pannelli, /const altro = tocca === 'w' \? 'b' : 'w';/);
+    assert.match(pannelli, /if \(state\[orologio\] <= 0\) \{\s*const esito = \{ vincitore: soloIlRe\(altro\) \? null : altro, motivo: MOTIVI\.tempo \};/);
     // E il foglio delle regole lo dice
     assert.match(foglio, /Chi finisce il tempo perde\. Se però all'avversario è rimasto solo il re, è patta: con il re da solo non si può dare matto\./);
 });

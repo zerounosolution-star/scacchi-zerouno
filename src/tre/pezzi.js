@@ -11,11 +11,19 @@ import * as THREE from '../../assets/vendor/three-0.169.0.module.min.js';
 
 const DOVE = new URL('../../assets/tre/', import.meta.url);
 
-/** Le due serie, per ciascun tema della scacchiera: [chiaro, scuro] della venatura. */
+/**
+ * Le due serie, per ciascun tema della scacchiera: [chiaro, scuro] della venatura, quanto
+ * e' ruvido il legno e quanta vernice ha sopra.
+ *
+ * I chiari sono quasi opachi (titolare, 22.12.2026: «riflette un po' la luce, soprattutto
+ * nei bianchi»): col sole in faccia le teste e le basi diventavano macchie bianche, e la
+ * venatura spariva. Avorio e non crema: il giallo e' delle case chiare, e ci si confondevano.
+ */
+const LEGNI = { w: ['#E6D7BA', '#B28A5C'], b: ['#452013', '#140906'], anelli: 0.50, ruvido: { w: 0.52, b: 0.34 }, vernice: { w: 0.12, b: 0.55 }, punta: { w: '#3E2114', b: '#F2CE8A' } };
 export const SERIE = {
-    classic: { w: ['#FFEECB', '#C68E4E'], b: ['#452013', '#140906'], anelli: 0.50, lucido: 0.34, punta: { w: '#3E2114', b: '#F2CE8A' } },
-    onyx: { w: ['#F4F0E6', '#D8D0BF'], b: ['#2A2C2F', '#121417'], anelli: 0.25, lucido: 0.20, punta: { w: '#23262A', b: '#E9DDBF' } },
-    club: { w: ['#FFEECB', '#C68E4E'], b: ['#452013', '#140906'], anelli: 0.50, lucido: 0.34, punta: { w: '#3E2114', b: '#F2CE8A' } }
+    classic: LEGNI,
+    onyx: { w: ['#D3CCBC', '#B3AA96'], b: ['#2A2C2F', '#121417'], anelli: 0.25, ruvido: { w: 0.54, b: 0.20 }, vernice: { w: 0.05, b: 0.55 }, punta: { w: '#23262A', b: '#E9DDBF' } },
+    club: LEGNI
 };
 
 /**

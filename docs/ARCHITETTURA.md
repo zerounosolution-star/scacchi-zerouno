@@ -150,7 +150,8 @@ core/state.js ──────────────┘ (crea l'istanza del 
         │                         sta in online/messaggi.js, che non conosce
         │                         ne' la pagina ne' Firebase)
         └── online/firestore.js  (usa online/lobby.js, online/sync.js,
-                ▲                 online/invite.js e online/nomi.js, che
+                ▲                 online/linea.js, online/orologi.js,
+                │                 online/invite.js e online/nomi.js, che
                 │                 non toccano ne' pagina ne' rete)
             main.js  (punto di ingresso unico)
 ```
@@ -435,9 +436,50 @@ artifacts/{APP_ID}/public/data/chess_matches/{codiceStanza}
 | `whiteName` / `blackName` | stringa | Nomi scelti nella lobby |
 | `createdAt` | numero | Millisecondi, usato per ordinare la lobby |
 | `isPrivate` | booleano | Le stanze private non compaiono nella lobby: il gioco non le chiede e le regole non le danno |
+| `pgn` | stringa | L'elenco delle mosse, con in coda i due orologi: `1. e4 e5 {orologi 598 600}` |
+| `lastFrom` / `lastTo` | stringa | Le due case dell'ultima mossa |
+| `winnerTitle` / `winnerSubtitle` | stringa | Chi ha vinto e perche', scritti con `status: 'finished'` |
+| `updatedAt` | numero | L'ora dell'ultima scrittura |
 
 Il codice stanza (`ZU` + 4 caratteri) e' anche l'identificativo del documento:
 entrare in una stanza e' una lettura diretta, non una ricerca.
+
+### Una mossa deve arrivare
+
+Dal 22.12.2026. Il titolare giocava con un amico e tutti e due leggevano «Tocca
+all'avversario». I motivi erano due: chi lasciava la pagina un momento (per aprire
+WhatsApp) usciva dalla stanza senza saperlo; e un telefono che ha dormito tiene
+collegamenti che sembrano aperti e non portano piu' niente. Firebase se ne accorge
+da solo, ma dopo 54 secondi. Se ne occupa `online/linea.js`:
+
+- **chi torna e' ancora al suo tavolo.** Anche se il telefono ha buttato via la
+  pagina: il codice della stanza sta nella memoria della scheda, e si rientra da soli;
+- **una mossa senza risposta per quattro secondi si riprova**, e si rifa' il
+  collegamento. Finche' non risponde nessuno si rifa' sempre piu' di rado (4, 8, 16,
+  30 secondi): una linea lenta non e' una linea muta, e a rifarla di continuo non
+  arriverebbe mai niente;
+- **mentre si aspetta l'altro si guarda nella stanza ogni dieci secondi.** Costa una
+  lettura del database per volta, percio' dopo dieci minuti senza novita' si smette. Se
+  c'e' qualcosa che l'ascolto non ha detto, o se non risponde nessuno, si rifa' il
+  collegamento.
+
+**Nella stanza si scrive solo con `scriviSe()`: guarda e scrive in un colpo solo.** Una
+transazione, e una prova sola per volta: a insistere pensa `linea.consegna()`. Con un
+`updateDoc` una mossa rispedita in ritardo cancellava la risposta gia' arrivata, e il
+pezzo dell'altro tornava indietro. Firebase rispedisce da solo quello che non e' stato
+confermato, ogni volta che si rifa' il collegamento: visto con due browser. Costa un
+giro in piu' fino al server: da uno a tre decimi di secondo per mossa, misurati
+giocando le due versioni nello stesso momento. Fanno eccezione l'apertura della stanza
+e l'ingresso, che non si rispediscono.
+
+Chi ha ancora il gioco di prima puo' cancellare la mia mossa lo stesso. Allora qui non
+si torna indietro: si riconsegna (`mancaLaMia()`), al massimo venti volte per mossa.
+
+**I due orologi vanno pari** (`online/orologi.js`). Ogni schermo li conta tutti e due,
+ma quello buono e' il proprio: viaggia in coda alle mosse, e l'altro lo prende per
+buono. Il tempo passato a dormire si conta al ritorno. Quando un orologio arriva a zero
+la fine si scrive nella stanza e vale per tutti e due; per l'orologio dell'altro si
+aspettano trenta secondi, perche' il suo schermo puo' averne ancora.
 
 ### I messaggi fra i due giocatori
 
@@ -631,6 +673,8 @@ andare vale piu' di un pezzo, un pezzo che si puo' muovere piu' di uno bloccato.
 | Cambiare i permessi del database | `firebase/firestore.rules`, poi `npm run regole` prima di pubblicarle |
 | Far scrivere al gioco un campo nuovo su Firestore | il codice **e** l'elenco dei campi nelle regole (`npm test` lo ricorda) |
 | Cambiare cosa compare nella sala online | `src/online/lobby.js` |
+| Cambiare dopo quanto si riprova una mossa, o ogni quanto si guarda la stanza | le costanti in cima a `src/online/linea.js` (ogni sguardo e' una lettura del database), poi si riprova con due browser e la linea tagliata |
+| Scrivere qualcosa di nuovo in una partita cominciata | `scriviSe()` dentro `linea.consegna()`, in `src/online/firestore.js`: mai `updateDoc` |
 | Cambiare i nomi che il filtro ferma | `src/online/nomi.js` (`RADICI` si cercano anche dentro una parola, `PAROLE` solo intere), poi le prove in `tests/nomi.test.mjs` con i nomi veri che devono passare |
 | Cambiare la frase o il link dell'invito a un amico | `src/online/invite.js` |
 | Aggiungere o cambiare una frase pronta dei messaggi | `src/online/messaggi.js`, `FRASI` e `FRASI_DEL_MOMENTO` (passa dal Revisore: e' testo pubblico). Un codice gia' usato non si toglie: chi ha il gioco di prima puo' ancora mandarlo |

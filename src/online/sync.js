@@ -14,6 +14,7 @@
  */
 
 import { ZeroUnoChessEngine } from '../engine/chess-engine.js';
+import { findMoveFromNotation } from '../engine/notation.js';
 
 const PROMOTION_PIECES = ['q', 'r', 'b', 'n'];
 
@@ -51,4 +52,36 @@ export function findMoveToFen(currentFen, targetFen) {
     }
 
     return null;
+}
+
+/** Piu' lunga di cosi' non e' una partita: l'elenco l'ha scritto qualcun altro. */
+const MOSSE_MASSIME = 600;
+
+/**
+ * Le mosse di una partita gia' cominciata, per chi rientra al tavolo (22.12.2026).
+ *
+ * Con la sola posizione chi ricaricava la pagina perdeva l'elenco delle mosse e i
+ * pezzi presi. Nella stanza c'e' anche l'elenco: si rigioca, e vale solo se porta
+ * davvero alla posizione scritta accanto.
+ *
+ * @param {string} pgn  L'elenco delle mosse, com'e' nella stanza.
+ * @param {string} fen  La posizione, com'e' nella stanza.
+ * @returns {Array<{from: string, to: string, promotion?: string}>|null}
+ */
+export function mosseFinoA(pgn, fen) {
+    // Fra graffe ci sono le annotazioni: l'orologio di chi ha mosso (orologi.js)
+    const scritte = String(pgn || '').replace(/\{[^}]*\}/g, ' ').split(/\s+/).filter((parola) => parola && !/^\d+\.$/.test(parola));
+    if (!scritte.length || scritte.length > MOSSE_MASSIME) return null;
+
+    const probe = new ZeroUnoChessEngine();
+    const mosse = [];
+    for (const scritta of scritte) {
+        const trovata = findMoveFromNotation(probe, scritta);
+        if (!trovata.move) return null;
+        const mossa = { from: trovata.move.from, to: trovata.move.to };
+        if (trovata.promotion) mossa.promotion = trovata.promotion;
+        if (!probe.move(mossa)) return null;
+        mosse.push(mossa);
+    }
+    return probe.fen() === fen ? mosse : null;
 }
