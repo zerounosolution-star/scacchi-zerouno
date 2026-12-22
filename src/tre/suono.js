@@ -14,7 +14,7 @@
 const PESO = { P: 0, N: 0.42, B: 0.38, R: 0.62, Q: 0.86, K: 1 };
 
 export function costruisci(ctx) {
-    const uscita = ctx.createGain(); uscita.gain.value = 0.9;
+    const uscita = ctx.createGain(); uscita.gain.value = 0.82;
     const freno = ctx.createDynamicsCompressor();
     freno.threshold.value = -10; freno.ratio.value = 6; freno.attack.value = 0.002; freno.release.value = 0.12;
     uscita.connect(freno).connect(ctx.destination);
