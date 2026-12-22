@@ -65,6 +65,15 @@ let ultimo = null;
 /** L'ultimo mandato dal telefono: il pannello e' chiuso, e com'e' andata lo dice il bottone. */
 let seguito = null;
 
+/**
+ * L'ultima frase mandata, { codice, posizione, messaggio }: finche' nessuno muove, la stessa
+ * non riparte. Dieci «Bella mossa!» di fila sono una presa in giro (Revisore, 22.12.2026).
+ */
+let detta = null;
+
+/** Queste valgono mentre si gioca: nel foglio dell'esito, sotto «Hai vinto!», non hanno senso. */
+const DI_PASSAGGIO = ['cipenso', 'tornosubito'].map(frasePronta);
+
 /** Vero se il pannello l'ha aperto un dito (o il mouse), falso se un tasto. */
 let colDito = false;
 
@@ -156,11 +165,30 @@ function bottoneFrase(codice) {
     const bottone = document.createElement('button');
     bottone.type = 'button';
     bottone.className = 'zu-frase';
+    bottone.dataset.frase = codice;
     bottone.textContent = frasePronta(codice);
     bottone.addEventListener('click', () => {
-        if (conversazione && conversazione.manda(codice)) mandato();
+        if (!conversazione || giaDetta(codice) || !conversazione.manda(codice)) return;
+        detta = { codice, posizione: chess.fen(), messaggio: conversazione.messaggi[conversazione.messaggi.length - 1] };
+        mandato();
+        accendiFrasi();
     });
     return bottone;
+}
+
+const giaDetta = (codice) => Boolean(detta) && detta.codice === codice && detta.posizione === chess.fen()
+    && !['perso', 'chissa'].includes(detta.messaggio.stato);
+
+/** Quali si possono toccare adesso. */
+function accendiFrasi() {
+    // Quando non riceve piu', o ne ha gia' troppi da prendere, non si manda
+    const fermo = !conversazione || !conversazione.pronta() || conversazione.piena();
+    for (const bottone of el('messaggiFrasi').children) {
+        const spento = fermo || giaDetta(bottone.dataset.frase);
+        // Un bottone che si spegne perde il fuoco: chi usa i tasti ripartirebbe da capo pagina
+        if (spento && bottone === document.activeElement) el('messaggi').focus({ preventScroll: true });
+        bottone.disabled = spento;
+    }
 }
 
 /** Le frasi di questo momento della partita. Vero se sono cambiate. */
@@ -180,7 +208,9 @@ function mettiFrasi() {
 
 /** La partita e' andata avanti (ui/panels.js): forse le frasi sono altre. */
 export function seguiLaPartita() {
-    if (conversazione && mettiFrasi()) disegna();
+    if (!conversazione) return;
+    if (mettiFrasi()) disegna();
+    else accendiFrasi();
 }
 
 const STATI = { fermo: 'Non ancora arrivato', perso: 'Non inviato', chissa: 'Forse non arrivato' };
@@ -190,7 +220,7 @@ function nuovaRiga({ mio, testo }) {
     riga.className = 'zu-messaggio';
     riga.dataset.mio = mio ? '1' : '';
     const chi = document.createElement('span');
-    chi.className = 'zu-sr';
+    chi.className = 'zu-messaggio__chi';
     chi.textContent = `${mio ? 'Tu' : chiScrive()}: `;
     const parole = document.createElement('span');
     parole.className = 'zu-messaggio__testo';
@@ -247,17 +277,15 @@ function disegna() {
 
     let nota = '';
     if (smesso) nota = `${chiScrive()} non riceve più messaggi.`;
-    else if (!messaggi.length && tavolo) nota = 'Tocca una frase: parte subito.';
+    else if (!messaggi.length && tavolo) nota = 'Scegli una frase: parte subito.';
     el('messaggiNota').textContent = nota;
     if (nota && sulComputer() && el('messaggiNota').classList.contains('hidden')) spinge = true;
     mostra('messaggiNota', Boolean(nota));
     // Un messaggio nuovo, «Non ancora arrivato» e la nota spingono giu' l'elenco: l'ultimo resta in vista
     if (spinge) scorriAgliUltimi();
 
-    // Quando non riceve piu', o ne ha gia' troppi da prendere, non si manda
     mettiFrasi();
-    const fermo = !pronta || conversazione.piena();
-    for (const bottone of el('messaggiFrasi').children) bottone.disabled = fermo;
+    accendiFrasi();
 
     const numero = el('messaggiNuovi');
     numero.textContent = daLeggere > 9 ? '9+' : String(daLeggere || '');
@@ -413,6 +441,7 @@ function ferma() {
     conversazione = null;
     seguito = null;
     ultimo = null;
+    detta = null;
     daLeggere = 0;
     clearTimeout(svegliaConferma);
     el('messaggiBtnTesto').textContent = 'Messaggi';
@@ -494,7 +523,7 @@ export function setupMessaggi() {
         const sceglieva = aperto() || el('messaggi').contains(document.activeElement);
         // Un saluto mandato un attimo prima di abbandonare passa nel foglio, o non lo legge nessuno
         const inVista = !el('messaggioArrivato').classList.contains('hidden');
-        if (ultimo && (inVista || performance.now() - ultimo.quando < FUMETTO_MS)) scriviNelFoglio(ultimo.testo);
+        if (ultimo && !DI_PASSAGGIO.includes(ultimo.testo) && (inVista || performance.now() - ultimo.quando < FUMETTO_MS)) scriviNelFoglio(ultimo.testo);
         else mostra('modalMessaggio', false);
         nascondiFumetto();
         chiudiPannello();

@@ -2001,27 +2001,17 @@ body[data-allenatore="1"] .zu-allenatore { display: block; }
 
 .zu-messaggi__nota { font-size: 14px; line-height: 1.4; text-wrap: balance; color: var(--text-2); }
 .zu-messaggi__elenco { position: relative; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; }
-.zu-messaggio { position: relative; display: flex; flex-direction: column; align-items: flex-start; }
-.zu-messaggio + .zu-messaggio { margin-top: 6px; }
-.zu-messaggio[data-mio="1"] { align-items: flex-end; }
-.zu-messaggio .zu-sr { left: 0; } /* a destra allargherebbe l'elenco di un punto */
-.zu-messaggio__testo {
-    max-width: 88%;
-    padding: 6px 11px;
-    border-radius: 12px 12px 12px 4px;
-    background: var(--surface-3);
-    font-size: 15px;
-    line-height: 1.35;
-    overflow-wrap: anywhere;
-}
-.zu-messaggio[data-mio="1"] .zu-messaggio__testo { border-radius: 12px 12px 4px 12px; background: var(--accent-soft); color: var(--accent-2); }
-.zu-messaggio__stato { margin-top: 2px; font-size: 13px; color: var(--text-2); }
+/* «Luca: Ciao!», una riga sola e niente fondo: con le frasi pronte sotto, un fumetto sembrava un altro bottone */
+.zu-messaggio { font-size: 15px; line-height: 24px; overflow-wrap: anywhere; }
+.zu-messaggio__chi { color: var(--text-2); }
+.zu-messaggio[data-mio="1"] .zu-messaggio__testo { color: var(--accent-2); }
+.zu-messaggio__stato { margin-left: 8px; font-size: 13px; color: var(--text-2); }
 .zu-messaggio__stato:empty { display: none; }
 
-/* Tre su una riga, quattro in due file. Col testo ingrandito una frase va a capo intera: non esce dal suo bottone */
+/* Tre su una riga, larghe quanto quello che dicono; quattro in due file. Col testo ingrandito una frase va a capo intera: non esce dal suo bottone */
 .zu-messaggi__frasi { display: flex; flex-wrap: wrap; gap: 6px; }
 .zu-frase {
-    flex: 1 1 30%;
+    flex: 1 1 auto;
     min-height: var(--tap);
     padding: 4px 6px;
     white-space: nowrap;
@@ -2125,10 +2115,9 @@ body[data-allenatore="1"] .zu-allenatore { display: block; }
         clip-path: inset(50%);
         white-space: nowrap;
     }
-    .zu-messaggi__letti { padding: 4px 0 6px 4px; }
-    /* 114 = tre messaggi: si leggono senza scorrere */
-    .zu-messaggi__elenco { max-height: clamp(34px, var(--da-leggere, 34px), 114px); }
-    .zu-messaggio__testo { max-width: 100%; }
+    .zu-messaggi__letti { padding: 6px 0 12px 4px; }
+    /* 96 = quattro messaggi: si leggono senza scorrere */
+    .zu-messaggi__elenco { max-height: clamp(24px, var(--da-leggere, 24px), 96px); scrollbar-width: none; }
     .zu-messaggi__chiudi {
         display: inline-flex;
         align-items: center;
@@ -2200,7 +2189,7 @@ body[data-allenatore="1"] .zu-allenatore { display: block; }
     }
     .zu-messaggi__titolo { font-size: 14px; font-weight: 600; color: var(--text); }
     /* Alto sempre uguale: quando arriva un messaggio le frasi non scappano sotto il mouse */
-    .zu-messaggi__letti { display: flex; flex-direction: column; justify-content: flex-end; height: 136px; margin: 8px 0 10px; }
+    .zu-messaggi__letti { display: flex; flex-direction: column; justify-content: flex-end; height: 72px; margin: 4px 0 12px; }
     .zu-messaggi__nota { margin-top: 6px; }
     .zu-messaggi__chiudi { display: none; }
     /* Con «Mosse» aperto ci stanno tutti e due */
@@ -2229,7 +2218,8 @@ body[data-allenatore="1"] .zu-allenatore { display: block; }
 
 [data-tre="1"] .zu-tavolo { position: relative; background: #0A0705; }
 [data-tre="1"] .zu-posto { position: relative; z-index: 2; }
-[data-tre="1"] .zu-posto__nomi { text-shadow: 0 1px 8px rgba(8, 6, 4, 0.9); }
+/* Quando ci si avvicina i pezzi passano sotto i nomi: un velo scuro li tiene leggibili */
+[data-tre="1"] .zu-posto__nomi { margin-left: -4px; padding: 2px 8px; border-radius: var(--r-md); background: rgba(16, 13, 10, 0.78); }
 [data-tre="1"] .chess-board-container {
     z-index: 1;
     padding: 0;

@@ -72,7 +72,7 @@ export async function creaScena({ tela, suoniAccesi, calmo, livello: voluto, cam
     function vesti(p) {
         const s = SERIE[temaOra], u = p.mesh.material.userData.u, [a, b] = s[p.colore];
         u.uChiaro.value.set(a); u.uScuro.value.set(b); u.uAnelli.value = s.anelli * (p.colore === 'b' ? 0.75 : 1);
-        u.uPunta.value.set(...PUNTA[p.tipo]); u.uTinta.value.set(s.punta[p.colore]); u.uOrlo.value.set(p.colore === 'w' ? 0.62 : 0, p.colore === 'w' ? 0 : 0.30);
+        u.uPunta.value.set(...PUNTA[p.tipo]); u.uTinta.value.set(s.punta[p.colore]); u.uChiari.value = p.colore === 'w' ? 1 : 0;
         p.mesh.material.roughness = s.lucido + (fine ? 0.08 : 0);
     }
 
@@ -94,20 +94,28 @@ export async function creaScena({ tela, suoniAccesi, calmo, livello: voluto, cam
     function appoggia(p, casa) { const d = dove(p, casa); p.mesh.position.set(d.x, 0, d.z); p.mesh.rotation.set(0, p.giro, 0); p.suolo = 0; p.inPiedi = true; p.mesh.scale.setScalar(1); p.mesh.visible = true; }
     /**
      * Il filo d'oro intorno al pezzo che si sta muovendo, chiunque lo muova: e' lo stesso pezzo
-     * disegnato un poco piu' grande, da dietro. Largo uguale a ogni distanza.
+     * disegnato un poco piu' grande, da dietro. Largo uguale a ogni distanza. Prima passa una
+     * sagoma che non si vede e chiude tutto l'interno: resta solo il bordo di fuori, e il filo
+     * non entra nella criniera del cavallo o fra gli anelli della base.
      */
+    const sagoma = new THREE.Mesh(forme.P, new THREE.ShaderMaterial({
+        transparent: true, colorWrite: false, depthFunc: THREE.AlwaysDepth,
+        vertexShader: 'void main() { gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_Position.z = -0.9999 * gl_Position.w; }',
+        fragmentShader: 'void main() { gl_FragColor = vec4(0.0); }'
+    }));
+    sagoma.frustumCulled = false; sagoma.renderOrder = 90;
     const filoOro = new THREE.Mesh(forme.P, new THREE.ShaderMaterial({
-        side: THREE.BackSide, uniforms: { uLargo: { value: 0 }, uSchermo: { value: new THREE.Vector2(1, 1) } },
+        side: THREE.BackSide, transparent: true, depthWrite: false, uniforms: { uLargo: { value: 0 }, uSchermo: { value: new THREE.Vector2(1, 1) } },
         vertexShader: `uniform float uLargo; uniform vec2 uSchermo; void main() {
             vec4 p = projectionMatrix * modelViewMatrix * vec4(position, 1.0); vec3 n = normalize(normalMatrix * normal);
             p.xy += normalize(n.xy + 1e-5) * uLargo * 2.0 / uSchermo * p.w; gl_Position = p; }`,
         fragmentShader: 'void main() { gl_FragColor = vec4(1.9, 0.62, 0.03, 1.0); }'
     }));
-    filoOro.frustumCulled = false; filoOro.visible = false;
+    filoOro.frustumCulled = false; filoOro.renderOrder = 91; sagoma.add(filoOro); sagoma.visible = false;
     let cerchiato = null, cerchiatoFino = 0, larghezzaFilo = 0;
     /** @param {number} [secondi]  per quanto resta; senza, finche' non lo si toglie */
     function cerchia(p, secondi = Infinity) {
-        if (p && p !== cerchiato) { cerchiato = p; filoOro.geometry = p.mesh.geometry; p.mesh.add(filoOro); larghezzaFilo = 0; }
+        if (p && p !== cerchiato) { cerchiato = p; sagoma.geometry = filoOro.geometry = p.mesh.geometry; p.mesh.add(sagoma); larghezzaFilo = 0; }
         cerchiatoFino = p ? tempo + secondi : 0;
     }
 
@@ -285,7 +293,7 @@ export async function creaScena({ tela, suoniAccesi, calmo, livello: voluto, cam
         }
     }
 
-    function togli(p) { if (p === cerchiato) { p.mesh.remove(filoOro); cerchiato = null; }
+    function togli(p) { if (p === cerchiato) { p.mesh.remove(sagoma); cerchiato = null; }
         scena.remove(p.mesh); p.mesh.material.dispose(); pezzi.splice(pezzi.indexOf(p), 1); }
 
     /** Il pezzo e' arrivato: se da' scacco, la stanza lo dice. */
@@ -439,8 +447,8 @@ export async function creaScena({ tela, suoniAccesi, calmo, livello: voluto, cam
             const resta = tempo < cerchiatoFino && !finita && cerchiato.casa !== null;
             const largo = larghezzaFilo + ((resta ? 1 : 0) - larghezzaFilo) * (1 - Math.exp(-d * (resta ? 18 : 7)));
             filoMosso = Math.abs(largo - larghezzaFilo) > 0.002; larghezzaFilo = largo;
-            filoOro.visible = larghezzaFilo > 0.03;
-            if (!filoOro.visible && !resta) { cerchiato.mesh.remove(filoOro); cerchiato = null; }
+            sagoma.visible = larghezzaFilo > 0.03;
+            if (!sagoma.visible && !resta) { cerchiato.mesh.remove(sagoma); cerchiato = null; }
         }
         gioco += ((regia.modo === 'partita' ? 1 : 0) - gioco) * (1 - Math.exp(-dt * 3));
         regia.passo(d, tempo);
@@ -495,7 +503,7 @@ export async function creaScena({ tela, suoniAccesi, calmo, livello: voluto, cam
         somma += ms; conto++;
         if (conto < 40) return;
         const media = somma / conto; somma = 0; conto = 0; ultimaMisura = 1000 / media;
-        if (media > 27 && scala > 0.56) { tetto = scala; provaDopo = tempo + 45; scala = Math.max(0.55, scala * (media > 45 ? 0.72 : 0.85)); cambiaScala(); lenti = veloci = 0; }
+        if (media > 27 && scala > minima + 0.01) { tetto = scala; provaDopo = tempo + 45; scala = Math.max(minima, scala * (media > 45 ? 0.72 : 0.85)); cambiaScala(); lenti = veloci = 0; }
         else if (media > 62) { if (++lenti >= 3) troppoLento(); }
         else {
             lenti = 0;
@@ -506,19 +514,24 @@ export async function creaScena({ tela, suoniAccesi, calmo, livello: voluto, cam
         }
     }
 
-    let largo = 0, altoTela = 0, stretto = false, disegnoLargo = 1, disegnoAlto = 1, nitida = false, fermoDa = 0, chiamata = false;
+    let largo = 0, altoTela = 0, stretto = false, fitto = 1, minima = 0.55, disegnoLargo = 1, disegnoAlto = 1, nitida = false, fermoDa = 0, chiamata = false, svuotata = false;
     function applicaMisura() {
         // Il conto e' in punti da disegnare, non in densita': sul telefono la tela e' piccola e puo' essere nitida
         const punti = [0.7, 1.25, 2.9][livello] * 1e6;
         const pieno = Math.min(window.devicePixelRatio || 1, 2.5, Math.max(0.75, Math.sqrt(punti / (largo * altoTela))));
+        // Dove lo schermo ha un punto solo si disegna piu' fitto e si riduce: i bordi non fanno gli scalini.
+        // E sotto 0,85 punti non si scende: meglio qualche quadro in meno che pezzi a quadretti
+        fitto = lente ? Math.max(1, Math.min(1.5, Math.sqrt(punti / (largo * altoTela))) / pieno) : 1;
+        minima = Math.min(1, Math.max(0.55, 0.85 / (pieno * fitto)));
+        scala = Math.max(scala, minima);
         // Con la lente la tela resta alla misura piena, e si rimpicciolisce solo il disegno che ci passa dentro
         renderer.setPixelRatio(lente ? pieno : pieno * scala); renderer.setSize(largo, altoTela, false);
         cambiaScala(false);
     }
     /** La tela non si tocca, se c'e' la lente: rimisurarla la svuota, e per un attimo si vedrebbe nero. */
-    function cambiaScala(tela = !lente) { if (tela) { applicaMisura(); return; } regia.tieniFerma(scala < 1); misuraDisegno(); }
+    function cambiaScala(tela = !lente) { if (tela) { applicaMisura(); return; } regia.tieniFerma(scala * fitto < 1); misuraDisegno(); }
     function misuraDisegno() {
-        const tw = renderer.domElement.width, th = renderer.domElement.height, k = lente && !nitida ? scala : 1;
+        const tw = renderer.domElement.width, th = renderer.domElement.height, k = (lente && !nitida ? scala : 1) * fitto;
         const w = disegnoLargo = Math.max(2, Math.floor(tw * k)), h = disegnoAlto = Math.max(2, Math.floor(th * k));
         if (lente) lente.misura(w, h, tw, th);
         tavolo.stanza.materiale.uniforms.uAlto.value = h; tavolo.polvere.materiale.uniforms.uAlto.value = h;
@@ -532,8 +545,10 @@ export async function creaScena({ tela, suoniAccesi, calmo, livello: voluto, cam
             for (const p of pezzi) if (p.lato !== undefined && !p.anima) { const d = postoPreso(p.colore, p.lato, stretto); p.mesh.position.x = d.x; p.mesh.position.z = d.z; }
             tavolo.contatti.aggiorna(pezzi); renderer.shadowMap.needsUpdate = true;
         }
-        if (Math.abs(r.width - largo) > 0.5 || Math.abs(r.height - altoTela) > 0.5) { largo = r.width; altoTela = r.height; applicaMisura(); }
+        if (Math.abs(r.width - largo) > 0.5 || Math.abs(r.height - altoTela) > 0.5) { largo = r.width; altoTela = r.height; applicaMisura(); svuotata = quadri > 0; }
         regia.misura({ x0: (s.left - r.left) / r.width * 2 - 1, x1: (s.right - r.left) / r.width * 2 - 1, y0: 1 - (s.bottom - r.top) / r.height * 2, y1: 1 - (s.top - r.top) / r.height * 2 }, r.width / r.height);
+        // Cambiare misura svuota la tela, e chi ci guarda vedrebbe un lampo nero: si ridisegna prima che lo schermo si aggiorni
+        if (svuotata && !spenta) { svuotata = false; passo(0); disegna(); }
         sveglia();
     }
 

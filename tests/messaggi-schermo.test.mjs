@@ -187,7 +187,7 @@ test('schermo messaggi: solo frasi pronte, quelle del momento', async () => {
     await apri();
     const lui = await siede();
     assert.deepEqual(scritte(), attese('inizio'));
-    assert.equal(el('messaggiNota').textContent, 'Tocca una frase: parte subito.');
+    assert.equal(el('messaggiNota').textContent, 'Scegli una frase: parte subito.');
     await manda('ciao');
     assert.deepEqual([lui.miei, righe()], [[{ frase: 'ciao' }], ['Tu: |Ciao!|']], 'viaggia il codice, non le parole');
     // Va avanti la partita, e le frasi con lei
@@ -412,7 +412,7 @@ test('telefono: mandato col dito il bottone non resta col bordo acceso, con la t
     for (const [detail, bordo] of [[1, false], [0, undefined]]) {
         el('messaggiBtn').succede('click', { detail });
         frase(0).focus();
-        await manda('ciao');
+        await manda(detail ? 'ciao' : 'grazie');
         assert.equal(pagina.documento.activeElement.id, 'messaggiBtn');
         assert.deepEqual(el('messaggiBtn').comeIlFuoco, { preventScroll: true, ...(bordo === false && { focusVisible: false }) });
     }
@@ -686,10 +686,36 @@ test('fine partita: un saluto arrivato un attimo prima si legge nel foglio, che 
     await apri();
     const altro = await siede();
     pagina.documento.hidden = true;
-    await altro.scrive('tornosubito');
+    await altro.scrive('allaprossima');
     await passano(60_000);
     finita();
     assert.equal(visibile('modalMessaggio'), true);
+    // «Hai vinto!» e sotto «Torno subito» non vuol dire niente
+    for (const frase of ['tornosubito', 'cipenso']) {
+        await apri();
+        await (await siede()).scrive(frase);
+        finita();
+        assert.equal(visibile('modalMessaggio'), false, frase);
+    }
+});
+
+test('la stessa frase non parte due volte di fila: torna quando qualcuno muove', async () => {
+    for (const largo of [390, 1280]) {
+        chess.reset();
+        await apri({ largo });
+        const lui = await siede();
+        const spente = () => el('messaggiFrasi').children.filter((b) => b.disabled).map((b) => b.dataset.frase);
+        if (largo < 900) tocca('messaggiBtn');
+        await passano(1000);
+        await manda('ciao');
+        assert.deepEqual([lui.miei.length, spente()], [1, ['ciao']], `largo ${largo}`);
+        await manda('ciao');
+        assert.equal(lui.miei.length, 1, 'nemmeno se il bottone si lasciasse toccare');
+        chess.move({ from: 'e2', to: 'e4' });
+        schermo.seguiLaPartita();
+        assert.deepEqual(spente(), [], 'mossa fatta: si puo\' ridire');
+        chess.reset();
+    }
 });
 
 test('fine partita: i messaggi continuano, e il foglio dell\'esito li mostra', async () => {
@@ -748,7 +774,7 @@ test('la partita dopo comincia pulita: niente della conversazione di prima', asy
 });
 
 test('i caratteri di comando nel nome restano testo', async () => {
-    assert.match(leggi('src/css/styles.css'), /\.zu-messaggio__testo \{[^}]*overflow-wrap: anywhere;/);
+    assert.match(leggi('src/css/styles.css'), /\.zu-messaggio \{[^}]*overflow-wrap: anywhere;/);
     // La pagina finta si ferma da sola se qualcuno usa innerHTML
     await apri();
     const lui = await siede({ nome: '<img src=x onerror=alert(1)>' });
@@ -770,7 +796,7 @@ test('messaggi: la pagina li accende, e il foglio di stile li mostra quando lo d
         `@media (min-width: 900px) { ${ONLINE} .zu-messaggi { display: block;`
     ]) assert.ok(stile.includes(pezzo), `i messaggi non si vedono piu\' come devono: ${pezzo}`);
     // Col testo ingrandito le frasi vanno a capo, e il bottone va sotto «Tocca a te»: prima uscivano dai bordi
-    for (const pezzo of ['.zu-messaggi__frasi { display: flex; flex-wrap: wrap;', '.zu-frase { flex: 1 1 30%;', '.zu-messaggi__frasi[data-momento="partita"] .zu-frase { flex-basis: 45%; }', 'body[data-online="1"] .zu-stato__testi { min-width: min-content; }']) assert.ok(stile.includes(pezzo), `testo ingrandito: ${pezzo}`);
+    for (const pezzo of ['.zu-messaggi__frasi { display: flex; flex-wrap: wrap;', '.zu-frase { flex: 1 1 auto;', '.zu-messaggi__frasi[data-momento="partita"] .zu-frase { flex-basis: 45%; }', 'body[data-online="1"] .zu-stato__testi { min-width: min-content; }']) assert.ok(stile.includes(pezzo), `testo ingrandito: ${pezzo}`);
     assert.match(stile, /\.zu-frase \{[^}]*white-space: nowrap;/);
     // I bottoni del foglio li tiene fermi il modulo: se lo fa anche il browser si muovono due volte
     assert.match(stile, /\.zu-esito \{[^}]*overflow-anchor: none;/);

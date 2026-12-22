@@ -504,7 +504,8 @@ solo le regole, nessuno puo' piu' scrivere a nessuno, e il gioco va avanti.
 
 Le frasi cambiano col momento (`momento()` in `online/messaggi.js`): fino alla terza
 mossa, durante, a partita finita. Il numero della mossa si legge dalla posizione,
-cosi' vale anche per chi rientra a meta'.
+cosi' vale anche per chi rientra a meta'. La stessa frase non parte due volte di
+fila finche' nessuno muove: dieci «Bella mossa!» sono una presa in giro.
 
 Sullo schermo (`ui/messaggi.js`) tre cose che a leggere di corsa sembrano di troppo:
 
@@ -559,14 +560,18 @@ video, se un file non arriva o se il dispositivo e' lento, si vede quella piatta
 
 **Cinema nel menu e sul matto, chiarezza mentre si gioca.** In partita non c'e'
 niente di sfocato, le ombre sono corte, le case pulite (`uGioco`, `luci.gioco`). Re,
-donna, alfiere e torre hanno la punta di legno opposto (`PUNTA`): dall'alto e' la
-prima cosa che si vede. Le quote stanno anche in `pezzi.py`: `npm test` le confronta.
+donna, alfiere e torre hanno un segno ciascuno, di legno opposto (`PUNTA`): la croce,
+la corona, la pallina, il fondo. Dall'alto e' la prima cosa che si vede. Le quote
+stanno anche in `pezzi.py`: `npm test` le confronta.
 
 **Chi si muove ha il filo d'oro**, dalla scelta fino a quando e' posato, anche se
-muove l'altro (`cerchia()` in `scena.js`).
+muove l'altro (`cerchia()` in `scena.js`). L'oro e' solo suo: l'ultima mossa sono
+quattro angoli, le case possibili un punto, le prese un anello.
 
 **Dove si fatica si disegna piu' in piccolo**, ma solo mentre qualcosa si muove:
-appena la scacchiera e' ferma il disegno torna alla misura piena (`nitida`).
+appena la scacchiera e' ferma il disegno torna alla misura piena (`nitida`). Sotto
+0,85 punti per punto di schermo non si scende. Sugli schermi con un punto solo si
+disegna piu' fitto e si riduce (`fitto`), o i bordi farebbero gli scalini.
 
 **La testa di un pezzo alto copre la casa dietro.** Se si tocca un pezzo vale lui,
 a meno che la casa coperta abbia piu' senso (`quantoSenso`): una casa dove si puo'

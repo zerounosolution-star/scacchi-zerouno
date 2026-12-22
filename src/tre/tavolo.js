@@ -86,14 +86,14 @@ function segni() {
                 float r = length(p), q = max(abs(p.x), abs(p.y));
                 vec4 o = vec4(0.0);
                 #define SOPRA(c, k) o = vec4(mix(o.rgb * o.a, (c), (k)) , 1.0) * vec4(1.0, 1.0, 1.0, 0.0) + vec4(0.0, 0.0, 0.0, o.a + (k) * (1.0 - o.a)); o.rgb = o.a > 0.0 ? o.rgb / max(o.a, 1e-4) : o.rgb;
-                float angoli = bordo(q - 0.470, w) * (1.0 - bordo(q - 0.418, w)) * bordo(0.250 - min(abs(p.x), abs(p.y)), w);
+                float angoli = bordo(q - 0.472, w) * (1.0 - bordo(q - 0.408, w)) * bordo(0.220 - min(abs(p.x), abs(p.y)), w);
                 float cornice = bordo(q - 0.482, w) * (1.0 - bordo(q - 0.436, w));
                 float disco = bordo(r - 0.135, w);
                 float anello = bordo(r - 0.468, w) * (1.0 - bordo(r - 0.405, w));
                 float alone = exp(-r * r * 7.0);
                 float k;
-                k = a.g * 0.42 * bordo(q - 0.5, w); SOPRA(oro, k)
-                k = a.g * angoli * 0.88; SOPRA(inchiostro, k)
+                // L'ultima mossa sono solo gli angoli: l'oro pieno e' di chi si sta muovendo adesso
+                k = a.g * angoli * 0.92; SOPRA(inchiostro, k)
                 k = b.r * clamp(alone * (0.86 + 0.14 * sin(uTempo * 3.4)), 0.0, 1.0); SOPRA(rosso, k)
                 k = a.r * 0.80; SOPRA(oro, k)
                 k = a.r * cornice; SOPRA(vec3(1.35, 0.62, 0.08), k)

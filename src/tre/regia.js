@@ -80,7 +80,7 @@ export function creaRegia({ camera, calmo }) {
     /** Il posto di chi gioca: alto quanto basta per leggere tutte le case. */
     function posto() {
         const larga = (riquadro.x1 - riquadro.x0) * aspetto / (riquadro.y1 - riquadro.y0);
-        const el = THREE.MathUtils.clamp(THREE.MathUtils.mapLinear(larga, 0.85, 1.6, 57, 48), 48, 57) * GRADI;
+        const el = THREE.MathUtils.clamp(THREE.MathUtils.mapLinear(larga, 0.85, 1.6, 67, 48), 48, 67) * GRADI;
         const k = inquadra(lato * Math.PI, el, 30, aspetto, riquadro);
         return { az: lato * Math.PI, el, dist: k.dist, tx: 0, ty: 0.2, tz: 0, fov: 30, sx: k.sx, sy: k.sy, fuoco: 0, apertura: 0 };   // tutto a fuoco: si deve leggere
     }

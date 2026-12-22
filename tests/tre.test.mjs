@@ -179,11 +179,12 @@ test('3D: la punta di legno opposto cade dove finisce il pezzo, e solo sui pezzi
     const forme = JSON.parse(testo('assets/tre/pezzi.json')), righe = testo('src/tre/pezzi.js').match(/export const PUNTA = \{([^;]*)\};/)[1];
     const punta = Object.fromEntries([...righe.matchAll(/([KQBRNP]): \[([^\]]*)\]/g)].map((m) => [m[1], m[2].split(',').map(Number)]));
     const alto = (t) => forme[t.toLowerCase()].max[1];
-    for (const [t, quanta] of [['K', 0.30], ['Q', 0.10], ['B', 0.08]]) {
+    for (const [t, quanta] of [['K', 0.30], ['B', 0.08]]) {
         const spunta = alto(t) - punta[t][0];
         assert.ok(spunta > quanta && spunta < quanta + 0.09, `${t}: la punta e' alta ${spunta.toFixed(3)}`);
     }
-    assert.ok(punta.Q[3] < punta.Q[0] && punta.Q[3] > alto('Q') - 0.30, 'la corona della donna');
+    // Un segno per pezzo: la pallina e' dell'alfiere, la donna ha solo la corona. Dall'alto si confondevano
+    assert.ok(punta.Q[0] > alto('Q') && punta.Q[3] < alto('Q') - 0.20 && punta.Q[3] > alto('Q') - 0.30, 'la corona della donna');
     assert.ok(punta.R[0] < punta.R[1] && punta.R[1] < alto('R'), 'il fondo della torre sta sotto i merli');
     for (const t of 'NP') assert.ok(punta[t][0] > alto(t), `${t} non ha la punta`);
 });
@@ -197,6 +198,15 @@ test('3D: mentre si gioca e\' tutto a fuoco, e chi si muove ha il filo d\'oro', 
     assert.match(scena, /const inMano = trascinato \|\| /);
     assert.match(scena, /if \(pMossa && una && !l\.rivedi\) cerchia\(pMossa, 1\.5\);/, 'anche la mossa dell\'altro si deve vedere');
     assert.match(testo('src/tre/avvio.js'), /chess\.moves\(\{ square: casa \}\)\.length \? 1 : 0\.5;/, 'il re che non si puo\' muovere copre il pedone davanti');
+});
+
+test('3D: cambiare misura non fa un lampo nero, e il filo d\'oro resta sul bordo di fuori', () => {
+    const scena = testo('src/tre/scena.js');
+    // Rimisurare la tela la svuota: senza ridisegnare subito, chi guarda vede nero per un quadro
+    assert.match(scena, /applicaMisura\(\); svuotata = quadri > 0; \}/);
+    assert.match(scena, /if \(svuotata && !spenta\) \{ svuotata = false; passo\(0\); disegna\(\); \}/);
+    const prima = Number(scena.match(/sagoma\.renderOrder = (\d+)/)[1]), dopo = Number(scena.match(/filoOro\.renderOrder = (\d+)/)[1]);
+    assert.ok(prima < dopo, 'la sagoma chiude l\'interno prima che passi il filo');
 });
 
 test('3D: three.js e la copia ufficiale, con la sua licenza', () => {
