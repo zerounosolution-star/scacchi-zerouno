@@ -23,7 +23,8 @@
      Inter per tutto il resto (13 / 15 / 17 px), JetBrains Mono solo per
      orologi e notazione (sono misure, non decorazione).
    GRIGLIA: base 4. Raggi: 8 / 12 / 20. Bersaglio minimo 44 px.
-   MOVIMENTO: uno solo, il foglio che sale. Niente altro si muove da solo.
+   MOVIMENTO: il foglio che sale, e la luce della barra che va sul tasto scelto.
+   Niente altro si muove da solo.
    ========================================================================= */
 
 /* ============================================================================
@@ -126,6 +127,12 @@
     --tap: 44px;
     --frame: 18px;
     --testata: 60px;
+    /* La barra del menu: quant'e' alta, quanto sta staccata dal bordo, e dove arriva la sua cima */
+    --barra: 64px;
+    --barra-stacco: 12px;
+    --barra-cima: calc(var(--barra) + var(--barra-stacco) + env(safe-area-inset-bottom));
+    /* Il nero dietro alla scacchiera, senza la parentesi: serve anche sfumato */
+    --fondo: 17, 16, 14;
 
     --ombra-1: 0 1px 2px rgba(0, 0, 0, 0.4), 0 10px 28px -12px rgba(0, 0, 0, 0.55);
     --ombra-2: 0 2px 8px rgba(0, 0, 0, 0.45), 0 30px 80px -20px rgba(0, 0, 0, 0.7);
@@ -141,7 +148,7 @@
 }
 
 @media (min-width: 900px) {
-    :root { --testata: 68px; --frame: 22px; }
+    :root { --testata: 68px; --frame: 22px; --barra: 68px; --barra-stacco: 20px; }
 }
 
 /* ============================================================================
@@ -610,17 +617,23 @@ body[data-vista="menu"] .zu-partita { display: none; }
 body[data-vista="partita"] .zu-menu { display: none; }
 
 /* ============================================================================
-   5. IL MENU: tre strade, scritte grandi
+   5. IL MENU: quattro pagine e una barra (22.12.2026)
+
+   Il titolare, delle cinque righe uguali di prima: «e' troppo noioso e ti
+   stanca». Adesso la home ha una cosa sola da fare, e il resto sta dietro
+   la barra in basso: Gioca, Impara, Info.
    ========================================================================= */
 
 .zu-menu {
     background: var(--surface);
     border: 1px solid var(--line);
-    border-radius: var(--r-lg);
+    border-radius: 22px;
     box-shadow: var(--ombra-1);
 }
-.zu-menu__pagina { padding: 20px 16px 16px; }
+.zu-menu__pagina { padding: 20px 16px 16px; animation: zu-pagina-entra 0.36s var(--esce) both; }
 .zu-menu__pagina[hidden] { display: none; }
+/* Da che parte entra: --verso e' 1 andando avanti nella barra, -1 tornando indietro (ui/schermi.js) */
+@keyframes zu-pagina-entra { from { opacity: 0; transform: translateX(calc(var(--verso, 1) * 16px)); } }
 
 .zu-titolo {
     font-family: 'Cormorant Garamond', Georgia, serif;
@@ -630,7 +643,7 @@ body[data-vista="partita"] .zu-menu { display: none; }
     letter-spacing: -0.01em;
     color: var(--text);
 }
-.zu-titolo:focus-visible { outline: none; }
+.zu-titolo:focus-visible, .zu-home__titolo:focus-visible { outline: none; }
 .zu-sottotitolo { margin-top: 4px; font-size: 14px; color: var(--text-2); }
 
 .zu-menu__testa { display: flex; align-items: center; gap: 4px; margin: -6px 0 16px -8px; }
@@ -648,47 +661,94 @@ body[data-vista="partita"] .zu-menu { display: none; }
 }
 .zu-indietro:hover { color: var(--text); background: var(--surface-2); }
 
-.zu-scelte { display: flex; flex-direction: column; gap: 8px; margin-top: 16px; }
-
-/* Una scelta del menu: icona, cosa si fa, perche', freccia. */
-.zu-scelta {
-    display: grid;
-    grid-template-columns: 44px minmax(0, 1fr) 20px;
+/* L'azione principale di una pagina: una sola, in oro pieno. Le parole a sinistra, il segno a destra */
+.zu-via {
+    display: flex;
     align-items: center;
-    gap: 14px;
+    justify-content: space-between;
+    gap: 16px;
     width: 100%;
     min-height: 72px;
-    padding: 12px 14px;
-    border: 1px solid var(--line);
-    border-radius: var(--r-md);
-    background: var(--bg-2);
-    color: var(--text);
+    padding: 12px 12px 12px 20px;
+    border: 0;
+    border-radius: 18px;
+    background: var(--accent);
+    color: var(--accent-ink);
     text-align: left;
-    transition: background-color 0.16s ease, border-color 0.16s ease, transform 0.12s ease;
+    /* Un'ombra, non un alone dorato: sotto c'e' la barra, e la luce deve venire solo dalla lampada */
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.26), 0 12px 24px -14px rgba(0, 0, 0, 0.7);
+    transition: background-color 0.16s ease, transform 0.12s ease;
 }
-.zu-scelta:hover { background: var(--surface-2); border-color: var(--line-2); }
-.zu-scelta:active { transform: scale(0.99); }
-.zu-scelta__icona {
+.zu-via:hover { background: var(--accent-2); }
+.zu-via:active { transform: scale(0.985); }
+.zu-via__testo { min-width: 0; }
+.zu-via__nome { display: block; font-size: 19px; font-weight: 600; line-height: 1.2; }
+.zu-via__perche { display: block; margin-top: 2px; font-size: 14px; line-height: 1.3; color: rgba(23, 20, 15, 0.8); }
+.zu-via__segno {
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 44px;
-    height: 44px;
-    border-radius: 12px;
-    background: var(--accent-soft);
-    color: var(--accent);
+    width: 48px;
+    height: 48px;
+    flex: none;
+    border-radius: 50%;
+    background: var(--accent-ink);
+    color: var(--accent-2);
 }
-.zu-scelta__icona .zu-ico { width: 22px; height: 22px; }
+.zu-via--dopo { margin-top: 16px; }
+.zu-largo { width: 100%; }
+
+/* La home: le parole stanno sulla scena, senza un riquadro */
+.zu-home__titolo {
+    font-family: 'Cormorant Garamond', Georgia, serif;
+    font-size: 60px;
+    font-weight: 600;
+    line-height: 0.95;
+    letter-spacing: -0.02em;
+    color: var(--text);
+}
+.zu-home__sotto { margin: 10px 0 20px; font-size: 15px; color: var(--text-2); }
+
+/* Una strada da scegliere: segno, cosa si fa, perche', freccia. Un filo fra l'una e l'altra, niente scatole.
+   Le strade escono di 8 punti per parte: cosi' il segno comincia dove comincia il titolo */
+.zu-scelte { display: flex; flex-direction: column; margin: 8px -8px 0; }
+.zu-scelta {
+    position: relative;
+    display: grid;
+    grid-template-columns: 28px minmax(0, 1fr) 20px;
+    align-items: center;
+    gap: 16px;
+    width: 100%;
+    min-height: 82px;
+    padding: 12px 8px;
+    border: 0;
+    border-radius: var(--r-md);
+    background: transparent;
+    color: var(--text);
+    text-align: left;
+    transition: background-color 0.16s ease, transform 0.12s ease;
+}
+.zu-scelta + .zu-scelta::before { content: ''; position: absolute; top: 0; left: 8px; right: 8px; height: 1px; background: var(--line); }
+.zu-scelta:hover { background: rgba(201, 168, 107, 0.09); }
+.zu-scelta:active { transform: scale(0.99); }
+.zu-scelta__icona { display: flex; color: var(--accent); }
+.zu-scelta__icona .zu-ico { width: 28px; height: 28px; stroke-width: 1.5; }
 .zu-scelta__testo { min-width: 0; }
-.zu-scelta__nome { display: block; font-size: 17px; font-weight: 600; line-height: 1.25; }
-.zu-scelta__perche { display: block; margin-top: 2px; font-size: 14px; line-height: 1.35; color: var(--text-2); }
-.zu-scelta__freccia { color: var(--text-3); }
-.zu-scelta--riprendi { border-color: var(--accent-line); background: var(--accent-soft); }
-.zu-scelta--riprendi .zu-scelta__icona { background: var(--accent); color: var(--accent-ink); }
+.zu-scelta__nome {
+    display: block;
+    font-family: 'Cormorant Garamond', Georgia, serif;
+    font-size: 25px;
+    font-weight: 600;
+    line-height: 1.08;
+    letter-spacing: -0.005em;
+}
+.zu-scelta__perche { display: block; margin-top: 3px; font-size: 14px; line-height: 1.35; color: var(--text-2); }
+.zu-scelta__freccia { color: var(--text-3); transition: transform 0.2s var(--esce), color 0.16s ease; }
+.zu-scelta:hover .zu-scelta__freccia { transform: translateX(3px); color: var(--accent); }
 
 /* Lo stato della rete vive dentro la scelta «Online»: un pallino sull'icona del mondo */
 .zu-scelta__icona--rete { position: relative; }
-.zu-scelta__icona--rete .zu-net-dot { position: absolute; top: 6px; right: 6px; width: 9px; height: 9px; box-shadow: 0 0 0 2px var(--bg-2); }
+.zu-scelta__icona--rete .zu-net-dot { position: absolute; top: -2px; right: -3px; width: 9px; height: 9px; box-shadow: 0 0 0 2px var(--surface); }
 .zu-net-dot {
     display: inline-block;
     width: 7px;
@@ -704,6 +764,9 @@ body[data-vista="partita"] .zu-menu { display: none; }
 .zu-gruppo { margin-top: 18px; }
 .zu-gruppo:first-of-type { margin-top: 0; }
 .zu-gruppo__titolo { margin: 22px 0 10px; font-size: 13px; font-weight: 500; color: var(--text-2); }
+/* «Sullo stesso telefono»: comincia un'altra cosa, e il tempo vale solo da qui in giu' */
+#stessoTelefonoTitolo { font-size: 15px; font-weight: 600; color: var(--text); }
+#stessoTelefonoTitolo + .zu-gruppo { margin: 0 0 6px; }
 
 /* I tre livelli: ognuno avvia la partita */
 .zu-livelli { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
@@ -734,6 +797,152 @@ body[data-vista="partita"] .zu-menu { display: none; }
 
 .zu-codice { display: flex; gap: 8px; margin-top: 8px; }
 .zu-codice .zu-campo { font-family: 'JetBrains Mono', ui-monospace, monospace; text-transform: uppercase; letter-spacing: 0.08em; }
+
+/* --- Impara: sei pezzi, uno acceso, e sotto come si muove ----------------- */
+
+.zu-pezzi { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; }
+.zu-pezzo {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 0;
+    min-height: 52px;
+    padding: 4px;
+    border: 1px solid transparent;
+    border-radius: var(--r-md);
+    background: transparent;
+    opacity: 0.62;
+    transition: background-color 0.16s ease, border-color 0.16s ease, opacity 0.16s ease;
+}
+.zu-pezzo svg { width: 40px; height: 40px; max-width: 100%; filter: none; }
+.zu-pezzo:hover { opacity: 1; background: var(--surface-2); }
+.zu-pezzo[aria-pressed="true"] { opacity: 1; border-color: var(--accent-line); background: var(--accent-soft); }
+/* Alta sempre uguale: cambiando pezzo quello che sta sotto non si muove */
+.zu-pezzo-scheda { min-height: 124px; margin: 12px 0 14px; }
+.zu-pezzo-scheda .zu-pezzo-regola { margin-top: 0; }
+.zu-pezzo-scheda p { font-size: 15px; line-height: 1.5; color: var(--text-2); }
+
+/* --- Info: 0–1, e chi l'ha fatto ------------------------------------------ */
+
+.zu-info__testa { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 20px; }
+/* Le cifre alte come le maiuscole: quelle di questo carattere, di solito, sono basse, e lo zero sembra una o */
+.zu-info__esito {
+    font-family: 'Cormorant Garamond', Georgia, serif;
+    font-variant-numeric: lining-nums;
+    font-size: 88px;
+    font-weight: 600;
+    line-height: 0.8;
+    letter-spacing: -0.04em;
+    white-space: nowrap;
+    color: var(--accent-2);
+}
+.zu-info__titolo { font-size: 21px; line-height: 1.16; font-variant-numeric: lining-nums; }
+.zu-info__partita { display: none; margin-top: 12px; font-size: 14px; line-height: 1.45; color: var(--text-2); }
+[data-tre="1"] .zu-info__partita { display: block; }
+.zu-info__fatti { margin: 14px 0; }
+.zu-info__fatti > div { display: grid; grid-template-columns: 62px minmax(0, 1fr); gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); }
+.zu-info__fatti > div:last-child { border-bottom: 1px solid var(--line); }
+.zu-info__fatti dt { font-size: 13px; line-height: 23px; color: var(--text-3); }
+.zu-info__fatti dd { margin: 0; font-size: 15px; line-height: 23px; color: var(--text); }
+.zu-info__fatti strong { font-weight: 600; }
+.zu-info__social { gap: 2px; margin: 0 0 12px; }
+.zu-info__sito.zu-btn { flex: 1; width: auto; height: auto; margin-right: 8px; color: var(--accent-ink); }
+.zu-info__sito.zu-btn:hover { background: var(--accent-2); color: var(--accent-ink); }
+
+/* --- La barra ------------------------------------------------------------
+   L'idea viene da un esempio scelto dal titolare: vetro scuro, un filo di luce
+   sul bordo e il cono che cade sul tasto scelto. Il codice e il disegno sono
+   nostri; la luce e' quella calda della lampada sulla scacchiera. */
+
+.zu-barra {
+    position: fixed;
+    left: 50%;
+    bottom: calc(var(--barra-stacco) + env(safe-area-inset-bottom));
+    z-index: 26;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    width: min(440px, calc(100% - 24px));
+    height: var(--barra);
+    padding: 0 6px;
+    transform: translateX(-50%);
+    overflow: hidden;
+    border: 1px solid rgba(242, 236, 225, 0.2);
+    border-radius: 22px;
+    background: rgba(36, 32, 27, 0.84);
+    -webkit-backdrop-filter: blur(18px) saturate(1.4);
+    backdrop-filter: blur(18px) saturate(1.4);
+    box-shadow: inset 0 1px 0 rgba(255, 244, 222, 0.06), 0 20px 44px -18px rgba(0, 0, 0, 0.85);
+}
+body[data-vista="partita"] .zu-barra { display: none; }
+
+.zu-barra__tasto {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    min-width: 0;
+    padding: 4px 0 0;
+    border: 0;
+    border-radius: 16px;
+    background: transparent;
+    color: #C6BDAF;
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 1.2;
+    transition: color 0.24s ease;
+}
+.zu-barra__tasto .zu-ico { width: 24px; height: 24px; stroke-width: 1.6; transition: filter 0.24s ease; }
+.zu-barra__tasto:hover { color: var(--text); }
+.zu-barra__tasto[aria-current="page"] { color: #FFF4DC; }
+.zu-barra__tasto[aria-current="page"] .zu-ico { filter: drop-shadow(0 0 7px rgba(255, 214, 140, 0.55)); }
+.zu-barra__tasto:focus-visible { outline-offset: -4px; }
+
+/* La luce: larga quanto un tasto, si sposta di uno, due o tre posti */
+.zu-barra__luce {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 6px;
+    width: calc((100% - 12px) / 4);
+    transform: translateX(calc(var(--posto, 0) * 100%));
+    transition: transform 0.44s var(--esce);
+    pointer-events: none;
+}
+/* Il filo acceso sul bordo */
+.zu-barra__luce::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: calc(50% - 16px);
+    width: 32px;
+    height: 3px;
+    border-radius: 0 0 4px 4px;
+    background: #FFE7B8;
+    box-shadow: 0 0 12px 1px rgba(255, 210, 130, 0.85), 0 1px 26px 4px rgba(255, 196, 110, 0.35);
+}
+/* Il cono: stretto sotto il filo, largo in fondo */
+.zu-barra__luce::after {
+    content: '';
+    position: absolute;
+    top: 2px;
+    bottom: 0;
+    left: calc(50% - 44px);
+    width: 88px;
+    clip-path: polygon(33% 0, 67% 0, 100% 100%, 0 100%);
+    background: linear-gradient(to bottom, rgba(255, 210, 130, 0.56), rgba(255, 200, 118, 0.2) 58%, rgba(255, 200, 118, 0.02));
+    transform-origin: 50% 0;
+}
+/* Mentre si sposta il cono si chiude e si riapre: la lampada che si gira. Due nomi per la stessa mossa,
+   perche' riparta a ogni tocco (ui/schermi.js) */
+.zu-barra[data-mossa="a"] .zu-barra__luce::after { animation: zu-cono-a 0.52s var(--esce); }
+.zu-barra[data-mossa="b"] .zu-barra__luce::after { animation: zu-cono-b 0.52s var(--esce); }
+@keyframes zu-cono-a { from { opacity: 0.2; transform: scaleX(0.42); } }
+@keyframes zu-cono-b { from { opacity: 0.2; transform: scaleX(0.42); } }
+@media (prefers-reduced-transparency: reduce) {
+    .zu-barra { background: var(--surface-2); -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
 
 /* ============================================================================
    6. LA PARTITA: stato, comandi, mosse
@@ -1180,6 +1389,25 @@ body[data-attesa] #turnIndicatorDot { display: none; }
 .zu-installa__icona { width: 40px; height: 40px; flex: none; border-radius: 10px; }
 #installText { flex: 1; min-width: 0; max-width: 60ch; font-size: 14px; color: var(--text); }
 .zu-installa__azioni { display: flex; gap: 6px; flex: none; }
+/* Su una riga sola, a 360 px la fascia era piu' larga dello schermo: li' i bottoni vanno sotto le parole */
+@media (max-width: 559.98px) {
+    .zu-installa__riga { flex-wrap: wrap; gap: 8px 12px; }
+    #installText { flex: 1 1 calc(100% - 52px); }
+    .zu-installa__azioni { padding-left: 52px; }
+}
+/* Nel menu sta sopra la scacchiera e non sposta niente. Solo nella home: le altre pagine hanno il pannello */
+body[data-vista="menu"]:not([data-pagina="home"]) .zu-installa { display: none; }
+body[data-vista="menu"] .zu-installa {
+    position: fixed;
+    top: calc(var(--testata) + 8px);
+    left: 12px;
+    right: 12px;
+    z-index: 26;
+    max-width: 560px;
+    margin: 0 auto;
+    padding: 0;
+}
+body[data-vista="menu"] .zu-installa__riga { background: var(--surface); box-shadow: var(--ombra-2); }
 
 #toastContainer {
     position: fixed;
@@ -1232,7 +1460,8 @@ body[data-attesa] #turnIndicatorDot { display: none; }
     font-size: 14px;
     box-shadow: var(--ombra-2);
 }
-.zu-update-banner .zu-btn { min-height: 40px; padding: 0 14px; }
+.zu-update-banner span { flex: 1; }
+.zu-update-banner .zu-btn { padding: 0 14px; }
 
 .zu-piede {
     border-top: 1px solid var(--line);
@@ -1263,6 +1492,16 @@ body[data-attesa] #turnIndicatorDot { display: none; }
 .zu-piede__crediti { max-width: 70ch; font-size: 12px; line-height: 1.6; color: var(--text-3); }
 .zu-piede__crediti a { color: var(--text-2); }
 
+/* Nel menu il piede non c'e': social, autore dei disegni e licenza stanno nella pagina Info */
+body[data-vista="menu"] .zu-piede { display: none; }
+/* Gli avvisi stanno sopra la barra. «Ricarica» no: in basso coprirebbe «Gioca subito», e resta finche' non si sceglie */
+body[data-vista="menu"] #toastContainer { bottom: calc(var(--barra-cima) + 12px); }
+body[data-vista="menu"] .zu-update-banner { top: calc(var(--testata) + 8px); bottom: auto; }
+/* Sul telefono le due fasce hanno lo stesso posto: se ne vede una, e «Ricarica» viene prima */
+@media (max-width: 899.98px) {
+    body[data-vista="menu"]:has(.zu-update-banner) .zu-installa { display: none; }
+}
+
 /* Barre di scorrimento nei colori del tavolo */
 * { scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; }
 ::-webkit-scrollbar { width: 8px; height: 8px; }
@@ -1271,7 +1510,7 @@ body[data-attesa] #turnIndicatorDot { display: none; }
 ::-webkit-scrollbar-thumb:hover { background: var(--accent-line); }
 
 /* ============================================================================
-   10. TELEFONO: il menu e' un foglio che sale sopra la scacchiera
+   10. TELEFONO: il pannello sta sopra la barra, la scacchiera sopra il pannello
    ========================================================================= */
 
 @media (max-width: 899.98px) {
@@ -1279,31 +1518,102 @@ body[data-attesa] #turnIndicatorDot { display: none; }
 
     body[data-vista="menu"] .zu-menu {
         position: fixed;
+        left: 12px;
+        right: 12px;
+        bottom: calc(var(--barra-cima) + 10px);
+        z-index: 25;
+        max-width: 560px;
+        margin: 0 auto;
+        /* Un pezzo di scacchiera resta sempre in vista */
+        max-height: calc(100dvh - var(--testata) - var(--barra-cima) - 120px);
+        overflow: hidden auto;
+        overscroll-behavior: contain;
+        background: #1A1815;
+        box-shadow: var(--ombra-2);
+    }
+    /* La home non ha un pannello: un velo che sale dal fondo, quanto basta per leggere */
+    body[data-vista="menu"][data-pagina="home"] .zu-menu {
         left: 0;
         right: 0;
         bottom: 0;
-        z-index: 25;
-        max-height: calc(100dvh - var(--testata) - 96px);
-        overflow-y: auto;
-        overscroll-behavior: contain;
-        border-radius: 22px 22px 0 0;
-        border-bottom: 0;
-        padding-bottom: env(safe-area-inset-bottom);
-        box-shadow: 0 -24px 48px -12px rgba(0, 0, 0, 0.75);
-        animation: zu-foglio-sale 0.36s var(--esce) both;
+        max-width: none;
+        max-height: none;
+        padding: 72px 20px calc(var(--barra-cima) + 16px);
+        overflow: visible;
+        border: 0;
+        border-radius: 0;
+        box-shadow: none;
+        background: linear-gradient(to top, rgb(var(--fondo)) 28%, rgba(var(--fondo), 0.86) 62%, rgba(var(--fondo), 0));
+        pointer-events: none;
     }
-    /* La maniglia: dice «questo e' un foglio», senza parole */
-    body[data-vista="menu"] .zu-menu::before {
+    .zu-home { max-width: 520px; margin: 0 auto; padding: 0; pointer-events: auto; }
+
+    /* Il pannello continua sotto? Sul telefono la barra di scorrimento non si vede finche' non si scorre: lo dice
+       il fondo, che sfuma. Lo sa ui/schermi.js (data-sotto) */
+    .zu-menu::after {
         content: '';
+        position: sticky;
+        bottom: 0;
         display: block;
-        width: 40px;
-        height: 4px;
-        margin: 10px auto 0;
-        border-radius: 999px;
-        background: var(--line-2);
+        height: 44px;
+        margin-top: -44px;
+        opacity: 0;
+        background: linear-gradient(to top, #1A1815 10%, rgba(26, 24, 21, 0));
+        transition: opacity 0.16s ease;
+        pointer-events: none;
     }
-    body[data-vista="menu"] .zu-menu__pagina { padding-top: 14px; }
-    body[data-vista="menu"] .zu-piede { display: none; }
+    .zu-menu[data-sotto="1"]::after { opacity: 1; }
+    body[data-pagina="home"] .zu-menu::after { display: none; }
+}
+/* Sugli schermi bassi il pannello sale: «Tutte le regole» e i tre livelli si devono vedere */
+@media (max-width: 899.98px) and (orientation: portrait) and (max-height: 700px) {
+    body[data-vista="menu"]:not([data-pagina="home"]) .zu-menu { max-height: calc(100dvh - var(--testata) - var(--barra-cima) - 64px); }
+}
+@media (max-width: 899.98px) and (orientation: portrait) {
+    /* Senza 3D (spento, telefono lento, o finche' la scena non e' pronta) la scacchiera piatta finisce prima di «Tocca a te.» */
+    html:not([data-tre="1"]) body[data-vista="menu"] .zu-tavolo { max-width: calc(100dvh - var(--testata) - var(--barra-cima) - 220px); }
+}
+/* La domanda piu' grande delle risposte, come gia' sul computer: se no sembrano quattro righe uguali */
+@media (min-width: 360px) and (max-width: 899.98px) and (orientation: portrait) {
+    .zu-menu .zu-titolo:not(.zu-info__testa) { font-size: 32px; }
+}
+
+/* Il telefono di lato: il pannello a destra per tutta l'altezza, la barra a sinistra sotto la scacchiera */
+@media (max-width: 899.98px) and (orientation: landscape) and (max-height: 520px) {
+    :root { --barra: 52px; --barra-stacco: 8px; }
+    /* La scacchiera piatta, intera, nella meta' di sinistra e sopra la barra */
+    html:not([data-tre="1"]) body[data-vista="menu"] .zu-tavolo {
+        --lato: calc(100dvh - var(--testata) - var(--barra-cima) - 16px);
+        max-width: var(--lato);
+        margin-left: calc(25% - var(--lato) / 2);
+    }
+    body[data-vista="menu"] .zu-menu,
+    body[data-vista="menu"][data-pagina="home"] .zu-menu {
+        left: auto;
+        right: 8px;
+        top: calc(var(--testata) + 8px);
+        bottom: 8px;
+        width: calc(50% - 12px);
+        max-width: none;
+        max-height: none;
+        margin: 0;
+    }
+    body[data-vista="menu"][data-pagina="home"] .zu-menu { display: flex; align-items: center; padding: 0 12px; background: none; }
+    .zu-home { width: 100%; }
+    .zu-home__titolo { font-size: 48px; }
+    .zu-home__sotto { margin-bottom: 14px; }
+    /* Le tre strade stanno tutte, senza scorrere */
+    .zu-menu__pagina { padding-top: 16px; }
+    .zu-scelta { min-height: 76px; padding-block: 8px; }
+    .zu-barra { left: 8px; width: calc(50% - 12px); transform: none; border-radius: 18px; }
+    .zu-barra__tasto { gap: 1px; font-size: 12px; }
+    .zu-barra__tasto .zu-ico { width: 21px; height: 21px; }
+    /* Le fasce restano dalla parte della scacchiera */
+    body[data-vista="menu"] .zu-installa,
+    body[data-vista="menu"] .zu-update-banner { left: 8px; right: calc(50% + 4px); max-width: none; }
+    body[data-vista="menu"] .zu-installa__riga { flex-wrap: wrap; gap: 8px 12px; }
+    body[data-vista="menu"] #installText { flex: 1 1 calc(100% - 52px); }
+    body[data-vista="menu"] .zu-installa__azioni { padding-left: 52px; }
 }
 
 /* Durante la partita in alto ci sono tre tasti: l'icona del marchio lascia
@@ -1366,11 +1676,20 @@ body[data-attesa] #turnIndicatorDot { display: none; }
         min-width: 420px;
         justify-self: center;
     }
-    body[data-vista="menu"] .zu-tavolo { max-width: min(100%, calc(100dvh - var(--testata) - 64px)); }
+    body[data-vista="menu"] .zu-tavolo { max-width: min(100%, calc(100dvh - var(--testata) - var(--barra-cima) - 44px)); }
 
     .zu-menu, .zu-partita { position: sticky; top: calc(var(--testata) + 24px); }
+    .zu-menu { max-height: calc(100dvh - var(--testata) - 48px); overflow: hidden auto; overscroll-behavior: contain; }
     .zu-menu__pagina { padding: 28px 24px 24px; }
     .zu-titolo { font-size: 32px; }
+
+    /* Le parole della home stanno a destra, a mezza altezza; la barra sotto la scacchiera, in asse con lei */
+    body[data-vista="menu"][data-pagina="home"] .zu-menu { align-self: center; border-color: transparent; background: none; box-shadow: none; }
+    .zu-home { padding: 0 4px; }
+    .zu-home__titolo { font-size: 84px; }
+    .zu-home__sotto { margin: 14px 0 28px; font-size: 17px; }
+    .zu-barra { left: calc(50% - 206px); width: min(440px, calc(100% - 460px)); }
+    .zu-info__titolo { font-size: 23px; }
 
     .zu-partita {
         padding: 20px;
@@ -1395,6 +1714,10 @@ body[data-attesa] #turnIndicatorDot { display: none; }
 
     #toastContainer { left: auto; right: 24px; bottom: 24px; align-items: flex-end; }
     .zu-update-banner { left: auto; right: 24px; bottom: 24px; }
+    /* Qui la barra sta a sinistra: gli avvisi hanno il loro angolo, e «Installa» sta in asse con la scacchiera */
+    body[data-vista="menu"] #toastContainer { bottom: 24px; }
+    body[data-vista="menu"] .zu-update-banner { top: auto; bottom: 24px; }
+    body[data-vista="menu"] .zu-installa { left: calc(50% - 206px); right: auto; width: min(640px, calc(100% - 460px)); max-width: none; transform: translateX(-50%); }
 
     .zu-piede__riga { flex-direction: row; justify-content: space-between; text-align: left; }
 }
@@ -1735,43 +2058,6 @@ body[data-attesa] #turnIndicatorDot { display: none; }
    telefono.
    ========================================================================= */
 
-/* --- Il menu: «Per imparare», due voci leggere sotto le tre scelte ------- */
-
-.zu-voci { display: flex; flex-direction: column; gap: 4px; }
-/* Colonne come le tre scelte sopra: icona a 54, titolo a 90, freccia a 318
-   su 360 (master-designer, 4.12.2026) */
-.zu-voce {
-    display: grid;
-    grid-template-columns: 44px minmax(0, 1fr) 20px;
-    align-items: center;
-    gap: 14px;
-    width: 100%;
-    min-height: 56px;
-    padding: 8px 15px;
-    border: 0;
-    border-radius: var(--r-md);
-    background: transparent;
-    color: var(--text);
-    text-align: left;
-    transition: background-color 0.16s ease;
-}
-.zu-voce:hover { background: var(--surface-2); }
-.zu-voce__icona {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    justify-self: center;
-    width: 36px;
-    height: 36px;
-    border-radius: 10px;
-    background: var(--surface-2);
-    color: var(--accent);
-}
-.zu-voce__icona .zu-ico { width: 20px; height: 20px; }
-.zu-voce__testo { min-width: 0; }
-.zu-voce__nome { display: block; font-size: 15px; font-weight: 600; line-height: 1.3; }
-.zu-voce__perche { display: block; margin-top: 1px; font-size: 13px; line-height: 1.35; color: var(--text-2); text-wrap: pretty; }
-
 /* Dopo il titolo di un gruppo le scelte partono subito */
 .zu-scelte--strette { margin-top: 0; }
 
@@ -2012,8 +2298,10 @@ body[data-allenatore="1"] .zu-allenatore { display: block; }
 .zu-messaggio__stato { margin-left: 8px; font-size: 13px; color: var(--text-2); }
 .zu-messaggio__stato:empty { display: none; }
 
-/* Tre su una riga, larghe quanto quello che dicono; quattro in due file. Col testo ingrandito una frase va a capo intera: non esce dal suo bottone */
-.zu-messaggi__frasi { display: flex; flex-wrap: wrap; gap: 6px; }
+/* Tre file: gli emoji, le frasi del momento, quelle di chi deve muovere. Larghe quanto quello che dicono; col testo ingrandito una frase va a capo intera, non esce dal suo bottone */
+.zu-messaggi__frasi { display: grid; gap: 6px; }
+.zu-messaggi__fila { display: flex; flex-wrap: wrap; gap: 6px; }
+.zu-messaggi__fila:empty { display: none; }
 .zu-frase {
     flex: 1 1 auto;
     min-height: var(--tap);
@@ -2027,13 +2315,31 @@ body[data-allenatore="1"] .zu-allenatore { display: block; }
     color: var(--text);
     transition: background-color 0.16s ease, border-color 0.16s ease, transform 0.12s ease;
 }
-.zu-messaggi__frasi[data-momento="partita"] .zu-frase { flex-basis: 45%; }
+/* Gli emoji senza bordo: dodici riquadri uguali non si leggono piu' */
+.zu-frase[data-emoji="1"] {
+    flex-basis: 0;
+    min-width: var(--tap);
+    padding: 0;
+    border-color: transparent;
+    background: none;
+    font-size: 25px;
+    line-height: 1;
+}
+.zu-messaggio[data-emoji="1"] .zu-messaggio__testo { font-size: 20px; }
 .zu-frase:hover { background: var(--surface-3); border-color: var(--accent-line); }
 .zu-frase:active { transform: scale(0.98); }
 .zu-frase:disabled { opacity: 0.45; pointer-events: none; }
 /* Dove lo spazio e' poco, i telefoni stretti e la colonna del computer: una riga sola */
 @media (max-width: 359.98px), (min-width: 900px) {
     .zu-frase { padding-inline: 4px; font-size: 13px; }
+}
+/* «Cosa aspetti? 😄» e le sue due vicine stanno su una riga anche a 320 px, e nella colonna del computer */
+@media (max-width: 374.98px) {
+    .zu-messaggi__fila[data-fila="turno"] .zu-frase { padding-inline: 4px; }
+}
+@media (max-width: 339.98px), (min-width: 900px) {
+    .zu-messaggi__fila[data-fila="turno"] { gap: 4px; }
+    .zu-messaggi__fila[data-fila="turno"] .zu-frase { padding-inline: 2px; }
 }
 .zu-messaggi:focus { outline: none; }
 
@@ -2095,7 +2401,7 @@ body[data-allenatore="1"] .zu-allenatore { display: block; }
     /* In basso, dove sta il pollice: copre i comandi, non la scacchiera. Fino
        alla v42 stava in alto, perche' in basso c'era la tastiera */
     /* Gli avvisi stanno sopra il pannello: coprivano le frasi */
-    body[data-messaggi="aperti"] #toastContainer { bottom: calc(184px + env(safe-area-inset-bottom)); }
+    body[data-messaggi="aperti"] #toastContainer { bottom: calc(200px + env(safe-area-inset-bottom)); }
     body[data-messaggi="aperti"] .zu-messaggi {
         position: fixed;
         inset: auto 0 0;
@@ -2104,7 +2410,7 @@ body[data-allenatore="1"] .zu-allenatore { display: block; }
         grid-template-columns: minmax(0, 1fr) var(--tap);
         align-items: center;
         column-gap: 4px;
-        padding: 4px 10px calc(12px + env(safe-area-inset-bottom));
+        padding: 2px 10px calc(8px + env(safe-area-inset-bottom));
         border-top: 1px solid var(--line-2);
         border-radius: var(--r-lg) var(--r-lg) 0 0;
         background: var(--surface);
@@ -2119,13 +2425,19 @@ body[data-allenatore="1"] .zu-allenatore { display: block; }
         clip-path: inset(50%);
         white-space: nowrap;
     }
-    .zu-messaggi__letti { padding: 6px 0 12px 4px; }
+    /* Solo quello che non si e' ancora letto: cosi' il pannello e' alto tre file, e la scacchiera resta scoperta */
+    .zu-messaggi__letti { grid-column: 1 / -1; padding: 10px 4px 2px; }
+    .zu-messaggi:not([data-letti="1"]) .zu-messaggi__letti { display: none; }
     /* 96 = quattro messaggi: si leggono senza scorrere */
     .zu-messaggi__elenco { max-height: clamp(24px, var(--da-leggere, 24px), 96px); scrollbar-width: none; }
     .zu-messaggi__chiudi {
         display: inline-flex;
         align-items: center;
         justify-content: center;
+        /* In fondo alla fila degli emoji, che gli lascia il posto */
+        position: relative;
+        z-index: 1;
+        grid-area: 2 / 2;
         align-self: start;
         width: var(--tap);
         height: var(--tap);
@@ -2136,7 +2448,9 @@ body[data-allenatore="1"] .zu-allenatore { display: block; }
     }
     /* Dentro: fuori lo taglia il bordo dello schermo */
     .zu-messaggi__chiudi:focus-visible { outline-offset: -4px; }
-    .zu-messaggi__frasi { grid-column: 1 / -1; }
+    .zu-messaggi__frasi { grid-area: 2 / 1 / auto / -1; }
+    .zu-messaggi__fila[data-fila="emoji"] { flex-wrap: nowrap; gap: 0; margin-right: calc(var(--tap) + 6px); }
+    .zu-messaggi__fila[data-fila="emoji"] .zu-frase { min-width: 0; }
 
     /* Quello che arriva: un fumetto accanto a chi l'ha scritto. Non copre ne'
        l'orologio ne' un pezzo */
@@ -2165,6 +2479,7 @@ body[data-allenatore="1"] .zu-allenatore { display: block; }
         transform: translateY(-50%);
         animation: zu-fumetto-entra 0.24s var(--esce) both;
     }
+    .zu-fumetto[data-emoji="1"] { padding: 2px 14px; font-size: 32px; line-height: 1.2; }
     .zu-fumetto__testo {
         display: -webkit-box;
         overflow: hidden;
@@ -2172,6 +2487,12 @@ body[data-allenatore="1"] .zu-allenatore { display: block; }
         -webkit-line-clamp: 2;
         overflow-wrap: anywhere;
     }
+}
+/* Col telefono di lato lo schermo e' basso e largo: le frasi stanno tutte su una riga */
+@media (max-width: 899.98px) and (max-height: 480px) and (orientation: landscape) {
+    .zu-messaggi__frasi { grid-template-columns: auto auto; }
+    .zu-messaggi__fila[data-fila="emoji"] { grid-column: 1 / -1; }
+    .zu-frase { padding-inline: 4px; font-size: 13px; }
 }
 @media (max-width: 899.98px) and (hover: hover) {
     body .zu-messaggi-btn:hover { border-color: var(--line-2); background: var(--surface-2); color: var(--text); }
@@ -2207,6 +2528,7 @@ body[data-allenatore="1"] .zu-allenatore { display: block; }
    tocchi, la tastiera e i lettori di schermo. Sopra c'e' la tela, dietro ai comandi.
    ========================================================================= */
 
+[data-tre="1"] { --fondo: 10, 7, 5; }
 #tre { display: none; }
 [data-tre="1"] #tre {
     display: block;
@@ -2234,6 +2556,8 @@ body[data-allenatore="1"] .zu-allenatore { display: block; }
     touch-action: pan-y;
 }
 [data-tre="1"] .chess-grid { opacity: 0; }
+/* Lettere e numeri si leggono sul legno. Quelli piatti, invisibili, allungavano la pagina di due punti */
+[data-tre="1"] .coord-file, [data-tre="1"] .coord-rank { display: none; }
 [data-tre="1"] .square { cursor: inherit; }
 /* I pezzi si prendono anche dove la scena esce dal riquadro (ui/input.js): il cursore lo dice */
 [data-tre="1"] body[data-vista="partita"] .zu-app { cursor: var(--tre-cursore, default); }
@@ -2250,6 +2574,11 @@ body[data-allenatore="1"] .zu-allenatore { display: block; }
 @media (max-width: 899.98px) {
     [data-tre="1"] .zu-tavolo { width: calc(100% + 16px); margin: -8px -8px 0; }
     [data-tre="1"] .zu-posto { padding: 6px 12px; }
+    /* Il fumetto comincia dopo la tessera con l'iniziale, che qui sta piu' in dentro */
+    [data-tre="1"] .zu-fumetto:not(.hidden) { left: 52px; }
+    /* Nel menu la scena riempie tutto, e il pannello e la barra ci stanno sopra. Qui non scorre niente */
+    [data-tre="1"] body[data-vista="menu"] .zu-tavolo { position: fixed; inset: var(--testata) 0 0; width: auto; margin: 0; }
+    [data-tre="1"] .zu-installa { position: relative; z-index: 3; }
 }
 
 /* Il telefono di lato: la scacchiera sta tutta nello schermo, i nomi agli angoli */

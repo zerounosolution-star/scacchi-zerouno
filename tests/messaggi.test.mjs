@@ -21,7 +21,7 @@ import { fileURLToPath } from 'node:url';
 import {
     creaConversazione, frasePronta, momento,
     cassetteAperte, segnaAperta, segnaChiusa,
-    FRASI, FRASI_DEL_MOMENTO, ATTESA_MS, PASSO_MS, IN_ATTESA_AL_MASSIMO
+    FRASI, FRASI_DEL_MOMENTO, FRASI_DEL_TURNO, EMOJI, offerte, soloEmoji, ATTESA_MS, PASSO_MS, IN_ATTESA_AL_MASSIMO
 } from '../src/online/messaggi.js';
 
 const radice = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -211,13 +211,34 @@ test('messaggi: ogni momento della partita ha le sue frasi, poche, e nessuna res
     assert.deepEqual([momento(1, false), momento(3, false), momento(4, false), momento(60, false)], ['inizio', 'inizio', 'partita', 'partita']);
     assert.deepEqual([momento(2, true), momento(40, true)], ['fine', 'fine'], 'anche una partita finita in due mosse finisce coi saluti');
     for (const [quando, codici] of Object.entries(FRASI_DEL_MOMENTO)) {
-        assert.ok(codici.length >= 3 && codici.length <= 4, `${quando}: troppi bottoni, o troppo pochi`);
+        assert.equal(codici.length, 3, `${quando}: troppi bottoni, o troppo pochi`);
         for (const codice of codici) assert.ok(frasePronta(codice), codice);
         assert.ok(codici.includes('grazie'), `${quando}: a un «Bella mossa!» non si puo' rispondere`);
     }
-    assert.deepEqual([...new Set(Object.values(FRASI_DEL_MOMENTO).flat())].sort(), Object.keys(FRASI).sort(), 'una frase che non si puo\' mandare');
+    assert.deepEqual([...new Set([FRASI_DEL_MOMENTO, FRASI_DEL_TURNO].flatMap((quali) => Object.values(quali).flat())), ...Object.keys(EMOJI)].sort(), Object.keys(FRASI).sort(), 'una frase che non si puo\' mandare');
     // I codici pubblicati restano: chi ha il gioco di prima li manda ancora
-    for (const codice of ['ciao', 'buonapartita', 'bellamossa', 'cipenso', 'bengiocato', 'grazie']) assert.ok(frasePronta(codice), codice);
+    for (const codice of ['ciao', 'buonapartita', 'bellamossa', 'cipenso', 'tornosubito', 'bengiocato', 'allaprossima', 'grazie']) assert.ok(frasePronta(codice), codice);
+});
+
+test('messaggi: le frasi chieste dal titolare ci sono, e quelle del turno seguono chi deve muovere', () => {
+    // Il titolare, 22.12.2026: «sei ancora li, cosa aspetti, sono fregato», e poi «fai la mossa, anche dei emoji»
+    for (const chiesta of ['Sei ancora lì?', 'Cosa aspetti?', 'Sono fregato!', 'Fai la mossa!']) assert.ok(Object.values(FRASI).some((frase) => frase.startsWith(chiesta)), chiesta);
+    assert.equal(FRASI.cosaaspetti, 'Cosa aspetti? 😄', 'senza la faccina suona come un rimprovero');
+    const emoji = Object.keys(EMOJI);
+    assert.deepEqual(offerte(1, false, true), [emoji, FRASI_DEL_MOMENTO.inizio, FRASI_DEL_TURNO.mio]);
+    assert.deepEqual(offerte(9, false, false), [emoji, FRASI_DEL_MOMENTO.partita, FRASI_DEL_TURNO.suo]);
+    assert.deepEqual([offerte(9, true, true), offerte(9, true, false)], [[emoji, FRASI_DEL_MOMENTO.fine, []], [emoji, FRASI_DEL_MOMENTO.fine, []]], 'finita la partita non tocca piu\' a nessuno');
+    for (const codice of FRASI_DEL_TURNO.suo) assert.ok(!FRASI_DEL_TURNO.mio.includes(codice), codice);
+});
+
+test('messaggi: gli emoji sono emoji, hanno un nome, e nessuno prende in giro chi perde', () => {
+    for (const [codice, nome] of Object.entries(EMOJI)) {
+        assert.match(FRASI[codice], /^\p{Extended_Pictographic}$/u, codice);
+        assert.ok(nome.length > 3, codice);
+        assert.ok(soloEmoji(FRASI[codice]));
+    }
+    assert.deepEqual([soloEmoji('Ciao!'), soloEmoji('')], [false, false]);
+    for (const no of ['😂', '🤣', '😭', '🖕', '💩', '🤡']) assert.ok(!Object.values(FRASI).includes(no), no);
 });
 
 test('messaggi: le regole del database conoscono i nostri codici, e nessun testo', () => {

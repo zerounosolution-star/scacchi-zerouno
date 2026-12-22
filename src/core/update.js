@@ -51,13 +51,13 @@ function showUpdateBanner() {
 
     const bottone = document.createElement('button');
     bottone.type = 'button';
-    bottone.className = 'zu-btn zu-btn--accent zu-btn--sm';
+    bottone.className = 'zu-btn zu-btn--primario';
     bottone.textContent = 'Ricarica';
     bottone.addEventListener('click', () => window.location.reload());
 
     const dopo = document.createElement('button');
     dopo.type = 'button';
-    dopo.className = 'zu-btn zu-btn--onDark zu-btn--sm';
+    dopo.className = 'zu-btn zu-btn--quieto';
     dopo.textContent = 'Dopo';
     dopo.addEventListener('click', () => banner.remove());
 

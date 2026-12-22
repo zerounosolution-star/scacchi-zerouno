@@ -183,11 +183,23 @@ quell'oggetto.
 
 ---
 
-## Modalita' di gioco
+## Il menu
 
-All'apertura la domanda e' una sola, «Come vuoi giocare?», con tre risposte
-grandi. Sul telefono stanno in un foglio che sale sopra la scacchiera, sul
-computer nella colonna di destra ([`src/ui/schermi.js`](src/ui/schermi.js)).
+Quattro pagine e una barra in basso, con la luce che si sposta sul tasto scelto
+([`src/ui/schermi.js`](src/ui/schermi.js)). L'ha chiesta il titolare il
+22.12.2026: il menu di prima, cinque righe uguali, era «troppo noioso e ti stanca».
+
+| Tasto | Cosa c'e' |
+|---|---|
+| Home | «Tocca a te.» e un bottone solo: «Gioca subito» (contro il computer, livello Facile) o, se c'e' una partita lasciata a meta', «Riprendi la partita» |
+| Gioca | «Come vuoi giocare?», con le tre risposte qui sotto |
+| Impara | L'allenatore, i sei pezzi con le loro mosse, le regole intere |
+| Info | Chi l'ha fatto, dove e come; il nostro sito, i social, la versione, l'autore dei disegni |
+
+In 3D ogni pagina ha la sua inquadratura. In Info si vede l'ultima posizione di
+Byrne contro Fischer, New York, 1956: vinse il Nero, che si scrive 0–1, il nostro nome.
+
+## Modalita' di gioco
 
 | Scelta | Avversario | Serve la rete |
 |---|---|---|
@@ -240,8 +252,12 @@ messaggi live quando si gioca». Il 22.12.2026 ha deciso come: **solo frasi
 pronte**, con tutti, anche fra amici. Il campo per scrivere non c'e' piu'. Chi
 guarda la partita non manda e non legge.
 
-Se ne vedono tre o quattro alla volta, quelle del momento: all'inizio «Ciao!»,
-durante la partita «Bella mossa!», alla fine «Ben giocato!». Dall'altra parte puo'
+Se ne vedono poche alla volta. Sei emoji, sempre gli stessi. Tre frasi del
+momento: all'inizio «Ciao!», durante la partita «Bella mossa!», alla fine «Ben
+giocato!». E quelle di chi deve muovere: se tocca a me «Sto pensando» e «Sono
+fregato!», se tocca all'altro «Fai la mossa!», «Cosa aspetti? 😄» e «Sei ancora
+lì?». La stessa non si ripete finche' qualcuno non muove, e di queste ultime tre
+se ne manda una sola: tre di fila sono un assillo. Dall'altra parte puo'
 esserci un bambino, e nessuno controlla: un testo scritto a mano lo rifiutano le
 regole del database, in ogni partita, anche a chi avesse modificato il gioco.
 Resta un solo testo che sceglie il giocatore, il suo nome: si sceglie prima, e a
@@ -287,7 +303,8 @@ quale dei due si stava giocando.
 
 Richiesta del titolare (4.12.2026): «una sezione con le regole e una che ti
 insegna a giocare con trucchi e consigli mentre giochi, tipo allenatore».
-Nel menu, sotto le tre scelte, il gruppo «Per imparare» ha due righe.
+Nel menu sono una pagina: «Impara». In mezzo ci sono i sei pezzi: toccandone
+uno si vede come si muove, con lo stesso disegno del foglio delle regole.
 
 **Gioca con l'allenatore.** Una partita contro il computer al livello
 Facile, col Bianco e senza orologio. Quando tocca a chi impara, il pannello
@@ -316,7 +333,7 @@ schermo in [`src/ui/allenatore.js`](src/ui/allenatore.js).
 **Le regole degli scacchi.** Un foglio con le regole principali, scritte
 semplici: come si vince, come si muovono i pezzi con un disegno per
 ciascuno, arrocco, promozione e presa al varco, scacco, matto e patta, il
-valore dei pezzi, il tempo, come si gioca qui. Si apre dal menu, dal
+valore dei pezzi, il tempo, come si gioca qui. Si apre dalla pagina Impara, dal
 pannello dell'allenatore e dalle impostazioni
 ([`src/ui/regole.js`](src/ui/regole.js)). I disegni nascono la prima volta
 che si apre il foglio, e le prove li confrontano con le mosse vere del
@@ -653,8 +670,8 @@ I disegni dei 12 pezzi sono di **Cburnett**, da
 con i colori e lo spessore del tratto adattati. Licenza
 [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/deed.it): chiede
 di nominare l'autore e la licenza e di dichiarare le modifiche, e lo stesso
-vale per chi riusa i pezzi di questo progetto. La riga nel piede della pagina
-serve a questo e non si toglie: un test la tiene ferma.
+vale per chi riusa i pezzi di questo progetto. La riga nella pagina Info del
+menu serve a questo e non si toglie: un test la tiene ferma.
 
 I caratteri sono **Inter** (The Inter Project Authors), **Cormorant Garamond**
 (the Cormorant Project Authors) e **JetBrains Mono** (The JetBrains Mono

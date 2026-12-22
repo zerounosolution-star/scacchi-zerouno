@@ -91,7 +91,8 @@ export class Elemento {
     }
     getBoundingClientRect() {
         const padre = this.parentNode;
-        return { top: padre && this.siVede ? padre.getBoundingClientRect().top + this.offsetTop - padre.scrollTop : 0 };
+        const top = padre && this.siVede ? padre.getBoundingClientRect().top + this.offsetTop - padre.scrollTop : 0;
+        return { top, bottom: top + (this.siVede ? this.alto : 0) };
     }
 }
 

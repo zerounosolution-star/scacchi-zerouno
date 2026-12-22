@@ -2,7 +2,7 @@
  * I MESSAGGI, SULLO SCHERMO
  *
  * Come viaggiano lo decide online/messaggi.js; qui si vedono e si mandano.
- * Solo frasi pronte, tre o quattro alla volta, quelle del momento (22.12.2026).
+ * Solo frasi pronte, quelle del momento, e sei emoji (22.12.2026).
  * Un pezzo di pagina solo (#messaggi), in due posti:
  *
  * - sul computer sta a destra, sopra «Mosse», sempre aperto;
@@ -26,7 +26,7 @@ import { chess, state } from '../core/state.js';
 import { playChessSound } from '../core/sound.js';
 import { showToast } from '../core/utils.js';
 import { nomeAutomatico, NOME_NASCOSTO } from '../online/nomi.js';
-import { creaConversazione, frasePronta, momento, FRASI_DEL_MOMENTO } from '../online/messaggi.js';
+import { creaConversazione, frasePronta, offerte, soloEmoji, EMOJI, FRASI_DEL_TURNO } from '../online/messaggi.js';
 import { chiudiFoglio, foglioAperto } from './fogli.js';
 
 /** Quanto resta il fumetto: il tempo di alzare gli occhi e leggere due righe. */
@@ -66,13 +66,15 @@ let ultimo = null;
 let seguito = null;
 
 /**
- * L'ultima frase mandata, { codice, posizione, messaggio }: finche' nessuno muove, la stessa
- * non riparte. Dieci «Bella mossa!» di fila sono una presa in giro (Revisore, 22.12.2026).
+ * Quelle mandate da quando nessuno muove, per codice: la stessa non riparte. Dieci «Bella mossa!»
+ * di fila sono una presa in giro, e dieci «Fai la mossa!» un assillo (Revisore, 22.12.2026).
+ * Fino alla v48 si ricordava solo l'ultima: bastava alternarne due.
  */
-let detta = null;
+let dette = new Map();
+let detteQui = '';
 
 /** Queste valgono mentre si gioca: nel foglio dell'esito, sotto «Hai vinto!», non hanno senso. */
-const DI_PASSAGGIO = ['cipenso', 'tornosubito'].map(frasePronta);
+const DI_PASSAGGIO = ['cipenso', 'sonofregato', 'failamossa', 'cosaaspetti', 'seiancorali', 'tornosubito'].map(frasePronta);
 
 /** Vero se il pannello l'ha aperto un dito (o il mouse), falso se un tasto. */
 let colDito = false;
@@ -85,10 +87,17 @@ let colDito = false;
  */
 let spostato = -Infinity;
 
-/** Quando le frasi sono diventate altre, o si sono mosse: vale solo per loro. */
-let cambiate = -Infinity;
+/** Quando le frasi si sono mosse: vale solo per loro. */
+let mosse = -Infinity;
 
-/** Dove stanno le frasi nel pannello aperto, per accorgersi quando si spostano. */
+/**
+ * Le tre file: gli emoji, le frasi del momento, quelle di chi deve muovere. Ognuna cambia da sola, e per
+ * mezzo secondo si ferma da sola: chi stava toccando «Grazie!» lo manda, anche se intanto l'altro ha mosso.
+ * @type {{ fila: HTMLElement, codici: string, cambiata: number }[]}
+ */
+let file = [];
+
+/** Quanto stanno sopra il fondo del pannello aperto le frasi, per accorgersi quando si spostano. */
 let dove = null;
 
 /** Vero per un tocco partito prima. Un tasto non punta da nessuna parte: il suo `detail` e' zero, e passa sempre. */
@@ -167,23 +176,32 @@ function bottoneFrase(codice) {
     bottone.className = 'zu-frase';
     bottone.dataset.frase = codice;
     bottone.textContent = frasePronta(codice);
+    if (EMOJI[codice]) {
+        bottone.dataset.emoji = '1';
+        bottone.setAttribute('aria-label', EMOJI[codice]);
+    }
     bottone.addEventListener('click', () => {
         if (!conversazione || giaDetta(codice) || !conversazione.manda(codice)) return;
-        detta = { codice, posizione: chess.fen(), messaggio: conversazione.messaggi[conversazione.messaggi.length - 1] };
+        if (detteQui !== chess.fen()) dette.clear();
+        detteQui = chess.fen();
+        dette.set(codice, conversazione.messaggi[conversazione.messaggi.length - 1]);
         mandato();
         accendiFrasi();
     });
     return bottone;
 }
 
-const giaDetta = (codice) => Boolean(detta) && detta.codice === codice && detta.posizione === chess.fen()
-    && !['perso', 'chissa'].includes(detta.messaggio.stato);
+const andata = (codice) => dette.has(codice) && !['perso', 'chissa'].includes(dette.get(codice).stato);
+
+/** Ha gia' avuto la sua volta, da quando nessuno muove. Delle tre per chi aspetta ne basta una: le altre due si spengono con lei. */
+const giaDetta = (codice) => detteQui === chess.fen()
+    && (FRASI_DEL_TURNO.suo.includes(codice) ? FRASI_DEL_TURNO.suo.some(andata) : andata(codice));
 
 /** Quali si possono toccare adesso. */
 function accendiFrasi() {
     // Quando non riceve piu', o ne ha gia' troppi da prendere, non si manda
     const fermo = !conversazione || !conversazione.pronta() || conversazione.piena();
-    for (const bottone of el('messaggiFrasi').children) {
+    for (const bottone of file.flatMap(({ fila }) => [...fila.children])) {
         const spento = fermo || giaDetta(bottone.dataset.frase);
         // Un bottone che si spegne perde il fuoco: chi usa i tasti ripartirebbe da capo pagina
         if (spento && bottone === document.activeElement) el('messaggi').focus({ preventScroll: true });
@@ -191,19 +209,22 @@ function accendiFrasi() {
     }
 }
 
-/** Le frasi di questo momento della partita. Vero se sono cambiate. */
+/** Le frasi di questo momento della partita. Vero se ne e' cambiata almeno una. */
 function mettiFrasi() {
-    const frasi = el('messaggiFrasi');
+    let altre = false;
     // Dalla posizione, non dalla storia: chi rientra a meta' partita la storia non ce l'ha
-    const adesso = momento(Number(chess.fen().split(' ')[5]), state.matchEnded);
-    if (frasi.dataset.momento === adesso) return false;
-    const cEraIlFuoco = frasi.contains(document.activeElement);
-    frasi.dataset.momento = adesso;
-    frasi.replaceChildren(...FRASI_DEL_MOMENTO[adesso].map(bottoneFrase));
-    // Chi stava toccando «Bella mossa!» non deve mandare quella che ci compare al posto suo
-    cambiate = performance.now();
-    if (cEraIlFuoco) el('messaggi').focus({ preventScroll: true });
-    return true;
+    offerte(Number(chess.fen().split(' ')[5]), state.matchEnded, chess.turn() === state.playerColor).forEach((codici, i) => {
+        const riga = file[i];
+        if (riga.codici === codici.join(' ')) return;
+        const cEraIlFuoco = riga.fila.contains(document.activeElement);
+        riga.codici = codici.join(' ');
+        riga.fila.replaceChildren(...codici.map(bottoneFrase));
+        // Chi stava toccando «Sto pensando» non deve mandare quella che ci compare al posto suo
+        riga.cambiata = performance.now();
+        if (cEraIlFuoco) el('messaggi').focus({ preventScroll: true });
+        altre = true;
+    });
+    return altre;
 }
 
 /** La partita e' andata avanti (ui/panels.js): forse le frasi sono altre. */
@@ -219,6 +240,7 @@ function nuovaRiga({ mio, testo }) {
     const riga = document.createElement('p');
     riga.className = 'zu-messaggio';
     riga.dataset.mio = mio ? '1' : '';
+    riga.dataset.emoji = soloEmoji(testo) ? '1' : '';
     const chi = document.createElement('span');
     chi.className = 'zu-messaggio__chi';
     chi.textContent = `${mio ? 'Tu' : chiScrive()}: `;
@@ -231,6 +253,9 @@ function nuovaRiga({ mio, testo }) {
     return riga;
 }
 
+/** Sul telefono si vede solo quello che c'e' da leggere: ripetere il gia' letto alzerebbe il pannello sulla scacchiera. */
+const mostraLetti = (si) => { el('messaggi').dataset.letti = si ? '1' : ''; };
+
 /** Porta in vista gli ultimi messaggi, dall'inizio del primo. */
 function scorriAgliUltimi(quanti = 1) {
     const elenco = el('messaggiElenco');
@@ -240,9 +265,17 @@ function scorriAgliUltimi(quanti = 1) {
         elenco.style.setProperty('--da-leggere', `${elenco.scrollHeight - riga.offsetTop}px`);
         elenco.scrollTop = riga.offsetTop;
     }
-    // Il pannello sta in fondo: di solito cresce verso l'alto e le frasi restano ferme. Se si muovono, si aspetta
-    const adesso = aperto() ? el('messaggiFrasi').getBoundingClientRect().top : null;
-    if (adesso !== dove) cambiate = performance.now();
+}
+
+/**
+ * Le frasi si sono spostate sotto il dito? Il pannello e' appoggiato in fondo allo schermo e cresce verso
+ * l'alto: un messaggio che arriva non le muove, una fila che va a capo si'. Si misura dal fondo del pannello,
+ * non dalla cima dello schermo: mentre si apre sale tutto di qualche punto, e fino alla v48 il primo messaggio
+ * arrivato dopo sembrava uno spostamento. Il tocco di chi stava scegliendo andava perso (23.12.2026).
+ */
+function guardaSeSiMuovono() {
+    const adesso = aperto() ? Math.round(el('messaggi').getBoundingClientRect().bottom - el('messaggiFrasi').getBoundingClientRect().top) : null;
+    if (adesso !== dove) mosse = performance.now();
     dove = adesso;
 }
 
@@ -281,11 +314,13 @@ function disegna() {
     el('messaggiNota').textContent = nota;
     if (nota && sulComputer() && el('messaggiNota').classList.contains('hidden')) spinge = true;
     mostra('messaggiNota', Boolean(nota));
+    if (aperto() && (nota || spinge)) mostraLetti(true);
     // Un messaggio nuovo, «Non ancora arrivato» e la nota spingono giu' l'elenco: l'ultimo resta in vista
     if (spinge) scorriAgliUltimi();
 
     mettiFrasi();
     accendiFrasi();
+    guardaSeSiMuovono();
 
     const numero = el('messaggiNuovi');
     numero.textContent = daLeggere > 9 ? '9+' : String(daLeggere || '');
@@ -344,6 +379,7 @@ function arrivato(testo) {
         if (daLeggere > FUMETTI_DI_FILA) return;
         if (!nelFoglio) {
             el('messaggioArrivatoTesto').textContent = testo;
+            el('messaggioArrivato').dataset.emoji = soloEmoji(testo) ? '1' : '';
             mostra('messaggioArrivato', true);
             contaIlFumetto();
         }
@@ -406,6 +442,7 @@ function apriPannello(evento) {
         spostato = performance.now();
     }
     const nuovi = daLeggere;
+    mostraLetti(nuovi > 0);
     disegna();
     scorriAgliUltimi(nuovi);
     // Con la pagina ingrandita con due dita il pannello puo' aprirsi fuori da quello che si vede: allora si lascia scorrere
@@ -441,7 +478,7 @@ function ferma() {
     conversazione = null;
     seguito = null;
     ultimo = null;
-    detta = null;
+    dette.clear();
     daLeggere = 0;
     clearTimeout(svegliaConferma);
     el('messaggiBtnTesto').textContent = 'Messaggi';
@@ -477,6 +514,13 @@ export function chiudiMessaggi() {
 export function setupMessaggi() {
     if (!el('messaggi')) return;
     pagina = true;
+    file = ['emoji', 'momento', 'turno'].map((quale) => {
+        const fila = document.createElement('div');
+        fila.className = 'zu-messaggi__fila';
+        fila.dataset.fila = quale;
+        return { fila, codici: '', cambiata: -Infinity };
+    });
+    el('messaggiFrasi').replaceChildren(...file.map(({ fila }) => fila));
     leggiScelta();
     disegnaScelta();
 
@@ -485,8 +529,9 @@ export function setupMessaggi() {
     el('messaggioArrivato').addEventListener('click', apriPannello);
     el('messaggiChiudi').addEventListener('click', chiudiPannello);
 
-    for (const [id, da] of [['messaggiFrasi', () => Math.max(spostato, cambiate)], ['gameOverModal', () => spostato]]) {
-        el(id).addEventListener('click', (evento) => {
+    const guardie = [[el('gameOverModal'), () => spostato], ...file.map((riga) => [riga.fila, () => Math.max(spostato, mosse, riga.cambiata)])];
+    for (const [pezzo, da] of guardie) {
+        pezzo.addEventListener('click', (evento) => {
             if (!troppoPresto(evento, da())) return;
             evento.preventDefault();
             evento.stopPropagation();
@@ -515,6 +560,7 @@ export function setupMessaggi() {
         if (window.innerWidth === largo) return;
         largo = window.innerWidth;
         scorriAgliUltimi();
+        guardaSeSiMuovono();
     });
 
     // La partita e' finita, e subito dopo si apre il foglio dell'esito: copre tutto, i messaggi continuano

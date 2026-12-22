@@ -224,12 +224,14 @@ test('crediti: la pagina nomina l\'autore dei pezzi e la sua licenza', () => {
      * colori cambiati. La licenza CC BY-SA 3.0 chiede autore, licenza e
      * modifiche dichiarate: senza questa riga il gioco la viola.
      */
-    const piede = pezzo('<footer', '</footer>');
-    assert.match(piede, /Cburnett/);
-    assert.match(piede, /Wikimedia Commons/);
-    assert.match(piede, /CC BY-SA 3\.0/);
-    assert.match(piede, /href="https:\/\/creativecommons\.org\/licenses\/by-sa\/3\.0\//, 'serve il collegamento alla licenza');
-    assert.match(piede, /adattati/, 'le modifiche vanno dichiarate');
+    // In partita col telefono sta nel piede; nel menu, dal 22.12.2026, nella pagina Info
+    for (const [dove, testo] of [['il piede', pezzo('<footer', '</footer>')], ['la pagina Info', pezzo('data-pagina="info"', '</section>')]]) {
+        assert.match(testo, /Cburnett/, dove);
+        assert.match(testo, /Wikimedia Commons/, dove);
+        assert.match(testo, /CC BY-SA 3\.0/, dove);
+        assert.match(testo, /href="https:\/\/creativecommons\.org\/licenses\/by-sa\/3\.0\//, `${dove}: serve il collegamento alla licenza`);
+        assert.match(testo, /adattati/, `${dove}: le modifiche vanno dichiarate`);
+    }
     assert.ok(!/pezzi originali/i.test(pagina), 'la pagina non puo\' dire che i pezzi sono originali');
 });
 

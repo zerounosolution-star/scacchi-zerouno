@@ -80,7 +80,7 @@
     «partita». La scacchiera resta sempre al suo posto; cambia cio' che le
     sta intorno. La veduta la decide ui/schermi.js.
 -->
-<body data-vista="menu">
+<body data-vista="menu" data-pagina="home">
 
     <!-- Pezzo flottante per il trascinamento con il mouse -->
     <div id="floatingDragPiece" aria-hidden="true"></div>
@@ -293,22 +293,37 @@
             </div>
         </section>
 
-        <!-- ================= IL MENU: come vuoi giocare ================= -->
-        <section id="vistaMenu" class="zu-menu" aria-labelledby="menuTitolo">
+        <!-- ================= IL MENU =================
+             Quattro pagine e una barra in basso (#barraMenu, sotto): Home, Gioca, Impara,
+             Info. «Contro il computer» e «Con un amico» stanno dentro Gioca.
+             Quale si vede lo decide ui/schermi.js, e lo scrive in <body data-pagina>. -->
+        <section id="vistaMenu" class="zu-menu">
 
-            <div class="zu-menu__pagina" data-pagina="principale">
+            <!-- HOME: un tocco e si gioca -->
+            <div class="zu-menu__pagina zu-home" data-pagina="home">
+                <h2 class="zu-home__titolo">Tocca a te.</h2>
+                <p class="zu-home__sotto">Scacchi gratis, senza registrazione.</p>
+                <button id="quickGameBtn" type="button" class="zu-via">
+                    <span class="zu-via__testo">
+                        <span class="zu-via__nome">Gioca subito</span>
+                        <span class="zu-via__perche">Contro il computer, livello Facile</span>
+                    </span>
+                    <span class="zu-via__segno" aria-hidden="true"><svg class="zu-ico" viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z"/></svg></span>
+                </button>
+                <!-- Al posto di «Gioca subito», se c'e' una partita lasciata a meta' -->
+                <button id="resumeBtn" type="button" class="zu-via hidden">
+                    <span class="zu-via__testo">
+                        <span class="zu-via__nome">Riprendi la partita</span>
+                        <span id="resumeInfo" class="zu-via__perche">Da dove l'avevi lasciata</span>
+                    </span>
+                    <span class="zu-via__segno" aria-hidden="true"><svg class="zu-ico" viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z"/></svg></span>
+                </button>
+            </div>
+
+            <!-- GIOCA: le tre strade -->
+            <div class="zu-menu__pagina" data-pagina="gioca" hidden>
                 <h2 id="menuTitolo" class="zu-titolo">Come vuoi giocare?</h2>
                 <div class="zu-scelte">
-                    <!-- Compare solo se c'e' una partita lasciata a meta' -->
-                    <button id="resumeBtn" type="button" class="zu-scelta zu-scelta--riprendi hidden">
-                        <span class="zu-scelta__icona"><svg class="zu-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg></span>
-                        <span class="zu-scelta__testo">
-                            <span class="zu-scelta__nome">Riprendi la partita</span>
-                            <span id="resumeInfo" class="zu-scelta__perche">Da dove l'avevi lasciata</span>
-                        </span>
-                        <svg class="zu-ico zu-scelta__freccia" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
-                    </button>
-
                     <button type="button" class="zu-scelta" data-apri="computer">
                         <span class="zu-scelta__icona"><svg class="zu-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8.5 20h7M12 16v4"/></svg></span>
                         <span class="zu-scelta__testo">
@@ -332,27 +347,6 @@
                         <span class="zu-scelta__testo">
                             <span class="zu-scelta__nome">Online con il mondo</span>
                             <span id="networkText" class="zu-scelta__perche">Con chi cerca una partita adesso</span>
-                        </span>
-                        <svg class="zu-ico zu-scelta__freccia" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
-                    </button>
-                </div>
-
-                <!-- Per imparare (4.12.2026): l'allenatore e le regole -->
-                <p id="imparaTitolo" class="zu-gruppo__titolo">Per imparare</p>
-                <div class="zu-voci" role="group" aria-labelledby="imparaTitolo">
-                    <button id="coachGameBtn" type="button" class="zu-voce">
-                        <span class="zu-voce__icona"><svg class="zu-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 18h5M10.5 21h3"/><path d="M12 3a6 6 0 00-3.6 10.8c.7.6 1.1 1.3 1.1 2.2h5c0-.9.4-1.6 1.1-2.2A6 6 0 0012 3z"/></svg></span>
-                        <span class="zu-voce__testo">
-                            <span class="zu-voce__nome">Gioca con l'allenatore</span>
-                            <span class="zu-voce__perche">Consigli e trucchi mentre giochi</span>
-                        </span>
-                        <svg class="zu-ico zu-scelta__freccia" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
-                    </button>
-                    <button id="rulesBtn" type="button" class="zu-voce" aria-haspopup="dialog">
-                        <span class="zu-voce__icona"><svg class="zu-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5.5A2.5 2.5 0 017.5 3H19v14H7.5A2.5 2.5 0 005 19.5v-14z"/><path d="M5 19.5A2.5 2.5 0 007.5 22H19v-5"/><path d="M9 7.5h6M9 11h4"/></svg></span>
-                        <span class="zu-voce__testo">
-                            <span class="zu-voce__nome">Le regole degli scacchi</span>
-                            <span class="zu-voce__perche">Come si muovono i pezzi e come si vince</span>
                         </span>
                         <svg class="zu-ico zu-scelta__freccia" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
                     </button>
@@ -420,6 +414,11 @@
 
                 <!-- Sullo stesso telefono (4.12.2026): due modi, al posto della spunta «Gira la scacchiera» -->
                 <p id="stessoTelefonoTitolo" class="zu-gruppo__titolo">Sullo stesso telefono</p>
+                <!-- Il tempo prima dei due bottoni, che fanno gia' partire. In cima alla pagina no: per l'invito non vale -->
+                <div class="zu-gruppo">
+                    <label for="localTimeControlSelect" class="zu-etichetta">Tempo per ogni giocatore</label>
+                    <select id="localTimeControlSelect" class="zu-campo" data-time-control></select>
+                </div>
                 <div class="zu-scelte zu-scelte--strette" role="group" aria-labelledby="stessoTelefonoTitolo">
                     <button id="startFacciaMatchBtn" type="button" class="zu-scelta">
                         <span class="zu-scelta__icona"><svg class="zu-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="7" width="11" height="10" rx="2"/><path d="M12 1.8v3.4M10.3 3.6L12 5.3l1.7-1.7M12 22.2v-3.4M10.3 20.4l1.7-1.7 1.7 1.7"/></svg></span>
@@ -440,11 +439,6 @@
                     </button>
                 </div>
 
-                <div class="zu-gruppo">
-                    <label for="localTimeControlSelect" class="zu-etichetta">Tempo per ogni giocatore</label>
-                    <select id="localTimeControlSelect" class="zu-campo" data-time-control></select>
-                </div>
-
                 <details class="zu-piu zu-gruppo">
                     <summary>Hai ricevuto un codice?</summary>
                     <div class="zu-codice">
@@ -454,6 +448,70 @@
                         <button id="joinRoomByCodeBtn" type="button" class="zu-btn zu-btn--primario">Entra</button>
                     </div>
                 </details>
+            </div>
+
+            <!-- IMPARA: l'allenatore, e dentro le regole -->
+            <div class="zu-menu__pagina" data-pagina="impara" hidden>
+                <h2 class="zu-titolo">Impara giocando</h2>
+                <button id="coachGameBtn" type="button" class="zu-via zu-via--dopo">
+                    <span class="zu-via__testo">
+                        <span class="zu-via__nome">Gioca con l'allenatore</span>
+                        <span class="zu-via__perche">Consigli e trucchi mentre giochi</span>
+                    </span>
+                    <span class="zu-via__segno" aria-hidden="true"><svg class="zu-ico" viewBox="0 0 24 24"><path d="M9.5 18h5M10.5 21h3"/><path d="M12 3a6 6 0 00-3.6 10.8c.7.6 1.1 1.3 1.1 2.2h5c0-.9.4-1.6 1.1-2.2A6 6 0 0012 3z"/></svg></span>
+                </button>
+
+                <h3 id="pezziTitolo" class="zu-gruppo__titolo">Come si muovono i pezzi</h3>
+                <!-- I disegni e la scheda li mette ui/regole.js: disegno e parole sono quelli del foglio delle regole -->
+                <div class="zu-pezzi" role="group" aria-labelledby="pezziTitolo">
+                    <button type="button" class="zu-pezzo" data-pezzo="re" aria-pressed="false" aria-controls="pezzoScheda" aria-label="Il re"></button>
+                    <button type="button" class="zu-pezzo" data-pezzo="donna" aria-pressed="false" aria-controls="pezzoScheda" aria-label="La donna"></button>
+                    <button type="button" class="zu-pezzo" data-pezzo="torre" aria-pressed="false" aria-controls="pezzoScheda" aria-label="La torre"></button>
+                    <button type="button" class="zu-pezzo" data-pezzo="alfiere" aria-pressed="false" aria-controls="pezzoScheda" aria-label="L'alfiere"></button>
+                    <button type="button" class="zu-pezzo" data-pezzo="cavallo" aria-pressed="true" aria-controls="pezzoScheda" aria-label="Il cavallo"></button>
+                    <button type="button" class="zu-pezzo" data-pezzo="pedone" aria-pressed="false" aria-controls="pezzoScheda" aria-label="Il pedone"></button>
+                </div>
+                <div id="pezzoScheda" class="zu-pezzo-scheda" aria-live="polite"></div>
+                <button id="rulesBtn" type="button" class="zu-btn zu-btn--secondario zu-largo" aria-haspopup="dialog">Tutte le regole degli scacchi</button>
+            </div>
+
+            <!-- INFO: chi, dove, come. E il nostro nome, che negli scacchi e' un risultato: 0–1, ha vinto il Nero -->
+            <div class="zu-menu__pagina zu-info" data-pagina="info" hidden>
+                <!-- Una frase sola: il numero grande e' la sua prima parola -->
+                <h2 class="zu-titolo zu-info__testa">
+                    <span class="zu-info__esito">0&ndash;1</span>
+                    <span class="zu-info__titolo">è il nostro nome: ZeroUno. Negli scacchi vuol dire che ha vinto il Nero.</span>
+                </h2>
+                <!-- Solo con la scena in 3D: e' la partita che si vede dietro -->
+                <p class="zu-info__partita">La partita che vedi finì così: Byrne contro Fischer, New York, 1956.</p>
+                <dl class="zu-info__fatti">
+                    <div><dt>Chi</dt><dd><strong>ZeroUno Solution</strong>: assistenza informatica, siti web e app.</dd></div>
+                    <div><dt>Dove</dt><dd>Fatto a Chiasso, in Ticino, nel 2026.</dd></div>
+                    <div><dt>Come</dt><dd>Il programma che gioca contro di te l'abbiamo scritto noi, da zero. Anche i pezzi in 3D li abbiamo disegnati noi.</dd></div>
+                </dl>
+                <div class="zu-piede__social zu-info__social">
+                    <a class="zu-btn zu-btn--primario zu-info__sito" href="https://zerounosolution.com/" target="_blank" rel="noopener">Il nostro sito<span class="zu-sr"> (si apre in una scheda nuova)</span></a>
+                    <a href="https://www.instagram.com/zerounosolution/" target="_blank" rel="noopener" aria-label="ZeroUno Solution su Instagram (si apre in una scheda nuova)">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="17.3" cy="6.7" r="1.3"/></svg>
+                    </a>
+                    <a href="https://www.facebook.com/zerounosolution" target="_blank" rel="noopener" aria-label="ZeroUno Solution su Facebook (si apre in una scheda nuova)">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 8.5H18V5h-2.5C13 5 11.5 6.6 11.5 9.2V11H9v3.3h2.5V22h3.3v-7.7h2.6l.5-3.3h-3.1V9.6c0-.7.3-1.1.7-1.1z"/></svg>
+                    </a>
+                    <a href="https://www.youtube.com/@zerounosolution" target="_blank" rel="noopener" aria-label="ZeroUno Solution su YouTube (si apre in una scheda nuova)">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="5.5" width="19" height="13" rx="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10.5 9.5l5 2.5-5 2.5z"/></svg>
+                    </a>
+                    <a href="https://www.tiktok.com/@zerounosolution" target="_blank" rel="noopener" aria-label="ZeroUno Solution su TikTok (si apre in una scheda nuova)">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9.6" cy="16.4" r="3.4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M13 16.4V3.6c.9 2.2 2.6 3.5 5 3.7" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+                    </a>
+                </div>
+                <!-- La licenza dei disegni chiede autore, licenza e modifiche: questa riga non si toglie -->
+                <p class="zu-piede__crediti">
+                    Versione 49. Disegni dei pezzi piatti: Cburnett,
+                    <a href="https://commons.wikimedia.org/wiki/Category:SVG_chess_pieces" target="_blank" rel="noopener noreferrer">Wikimedia Commons</a>,
+                    licenza
+                    <a href="https://creativecommons.org/licenses/by-sa/3.0/deed.it" target="_blank" rel="noopener noreferrer">CC BY-SA 3.0</a>.
+                    Colori e linee adattati.
+                </p>
             </div>
         </section>
 
@@ -534,7 +592,8 @@
                 <button id="messaggiChiudi" type="button" class="zu-messaggi__chiudi" aria-label="Chiudi i messaggi">
                     <svg class="zu-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
                 </button>
-                <div id="messaggiFrasi" class="zu-messaggi__frasi" role="group" aria-label="Frasi pronte"></div>
+                <!-- Tre file, le mette ui/messaggi.js: gli emoji, le frasi del momento, quelle di chi deve muovere -->
+                <div id="messaggiFrasi" class="zu-messaggi__frasi" role="group" aria-label="Frasi pronte ed emoji"></div>
             </section>
 
             <details id="pannelloMosse" class="zu-mosse">
@@ -575,6 +634,17 @@
             <p id="messaggiAnnuncio" class="zu-sr" aria-live="polite"></p>
         </section>
     </main>
+
+    <!-- ================= LA BARRA DEL MENU =================
+         Richiesta del titolare (22.12.2026): un menu in basso, con la luce che si sposta
+         sul tasto scelto. C'e' solo nel menu: mentre si gioca non serve. -->
+    <nav id="barraMenu" class="zu-barra" aria-label="Menu del gioco">
+        <span class="zu-barra__luce" aria-hidden="true"></span>
+        <button type="button" class="zu-barra__tasto" data-vai="home" aria-current="page"><svg class="zu-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11.2l8-6.7 8 6.7"/><path d="M6 9.8V19a1 1 0 001 1h10a1 1 0 001-1V9.8"/><path d="M10 20v-5.2h4V20"/></svg><span>Home</span></button>
+        <button type="button" class="zu-barra__tasto" data-vai="gioca"><svg class="zu-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="6.7" r="3"/><path d="M9 10.6h6"/><path d="M10.4 10.6c0 2.5-1 4.4-2.7 6h8.6c-1.7-1.6-2.7-3.5-2.7-6"/><path d="M6.2 20.2h11.6c0-2.2-.8-3.6-1.9-3.6H8.1c-1.1 0-1.9 1.4-1.9 3.6z"/></svg><span>Gioca</span></button>
+        <button type="button" class="zu-barra__tasto" data-vai="impara"><svg class="zu-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6.9C10.4 5.5 7.9 4.9 4 5.1v13c3.9-.2 6.4.4 8 1.8 1.6-1.4 4.1-2 8-1.8v-13c-3.9-.2-6.4.4-8 1.8z"/><path d="M12 6.9v13"/></svg><span>Impara</span></button>
+        <button type="button" class="zu-barra__tasto" data-vai="info"><svg class="zu-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.6"/><path d="M12 11.3v4.9M12 7.8v.1"/></svg><span>Info</span></button>
+    </nav>
 
     <!-- ================= PIEDE ================= -->
     <footer class="zu-piede">
@@ -876,8 +946,8 @@
             <!-- Cosa succede a quello che si manda: si dice qui, dove si legge con calma (19.12.2026). Solo frasi pronte dal 22.12.2026 -->
             <section class="zu-regola" aria-labelledby="regolaMessaggi">
                 <h3 id="regolaMessaggi" class="zu-regola__titolo">I messaggi</h3>
-                <p>Quando giochi online puoi mandare all'altro giocatore una frase pronta, come «Ciao!» o «Bella mossa!», se anche lui ha i messaggi accesi. Nei messaggi non si può scrivere altro: né parole libere, né link. Il nome, invece, ognuno lo scrive da sé. Un filtro ferma molte parolacce, ma non tutto.</p>
-                <p>Le frasi le vedono i due giocatori, non chi guarda la partita. Passano dai computer di Google e restano lì finché il gioco dell'altro non le riceve. Google può tenerne una copia di sicurezza fino a circa sei mesi.</p>
+                <p>Quando giochi online puoi mandare all'altro giocatore una frase pronta, come «Ciao!» o «Fai la mossa!», oppure un'emoji. Funziona solo se anche lui ha i messaggi accesi. Nei messaggi non si può scrivere altro: né parole libere, né link. Il nome, invece, ognuno lo scrive da sé. Un filtro ferma molte parolacce, ma non tutto.</p>
+                <p>Frasi ed emoji le vedono i due giocatori, non chi guarda la partita. Passano dai computer di Google e restano lì finché il gioco dell'altro non le riceve. Google può tenerne una copia di sicurezza fino a circa sei mesi.</p>
                 <p>Se non vuoi messaggi, spegnili nelle impostazioni (l'ingranaggio in alto a destra): da quel momento non ne mandi e non ne ricevi più.</p>
             </section>
 

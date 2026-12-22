@@ -1,20 +1,21 @@
 /**
  * LE DUE VEDUTE: IL MENU E LA PARTITA
  *
- * «Il menu del gioco non si capisce» (il titolare, 1.12.2026). Prima le
- * scelte stavano in tre linguette sotto la scacchiera: sul telefono non
- * si vedevano nemmeno, bisognava scorrere.
+ * La pagina ha due vedute, scritte in <body data-vista>:
  *
- * Ora la pagina ha due vedute, scritte in <body data-vista>:
- *
- * - «menu»: la domanda «Come vuoi giocare?» e tre risposte grandi.
- *   Sul telefono e' un foglio che sale sopra la scacchiera; sul computer
- *   sta a destra. Dentro, due pagine di dettaglio (computer, amico) con
- *   la freccia per tornare indietro.
+ * - «menu»: quattro pagine e una barra in basso;
  * - «partita»: la scacchiera, i due giocatori, i comandi. In alto
  *   compare «Menu» per tornare alle scelte.
  *
- * La scacchiera non si sposta mai: cambia cio' che le sta intorno.
+ * LE QUATTRO PAGINE (22.12.2026). Il titolare, del menu di prima (cinque righe
+ * uguali, una sotto l'altra): «e' troppo noioso e ti stanca». E ha chiesto una
+ * barra in basso, con la luce che si sposta, e quattro tasti: la home; come vuoi
+ * giocare; l'allenatore, con dentro le regole; chi ha fatto il gioco.
+ * Quale si vede sta in <body data-pagina>. «computer» e «amico» sono dentro
+ * Gioca, e hanno la freccia per tornare indietro.
+ *
+ * La scacchiera non si sposta: cambia cio' che le sta intorno. In 3D ogni pagina
+ * ha la sua inquadratura (tre/avvio.js guarda data-pagina).
  */
 
 import { state } from '../core/state.js';
@@ -52,6 +53,10 @@ export function vistaAttuale() {
     return document.body.dataset.vista;
 }
 
+/** Ogni pagina del menu, e il tasto della barra che le resta acceso. */
+const TASTO = { home: 'home', gioca: 'gioca', computer: 'gioca', amico: 'gioca', impara: 'impara', info: 'info' };
+const BARRA = ['home', 'gioca', 'impara', 'info'];
+
 export function vaiAllaPartita() {
     document.body.dataset.vista = 'partita';
     state.vista = 'partita';
@@ -60,7 +65,7 @@ export function vaiAllaPartita() {
 }
 
 /** Torna alle scelte. La partita salvata (se c'e') diventa «Riprendi la partita». */
-export function vaiAlMenu(pagina = 'principale') {
+export function vaiAlMenu(pagina = 'home') {
     document.body.dataset.vista = 'menu';
     state.vista = 'menu';
     mostraPagina(pagina, { fuoco: false });
@@ -68,8 +73,9 @@ export function vaiAlMenu(pagina = 'principale') {
     renderBoard();
 }
 
-/** Mostra una pagina del menu: 'principale', 'computer' o 'amico'. */
+/** Mostra una pagina del menu: 'home', 'gioca', 'computer', 'amico', 'impara' o 'info'. */
 export function mostraPagina(nome, { fuoco = true } = {}) {
+    if (!TASTO[nome]) return;
     let scelta = null;
     document.querySelectorAll('#vistaMenu [data-pagina]').forEach((pagina) => {
         const questa = pagina.dataset.pagina === nome;
@@ -78,6 +84,7 @@ export function mostraPagina(nome, { fuoco = true } = {}) {
     });
     if (!scelta) return;
 
+    accendiTasto(nome);
     const menu = document.getElementById('vistaMenu');
     if (menu) menu.scrollTop = 0;
 
@@ -90,25 +97,65 @@ export function mostraPagina(nome, { fuoco = true } = {}) {
     }
 }
 
+/** Porta la luce della barra sul tasto di quella pagina, e dice da che parte entra la pagina. */
+function accendiTasto(nome) {
+    const { body } = document;
+    const prima = BARRA.indexOf(TASTO[body.dataset.pagina]);
+    const adesso = BARRA.indexOf(TASTO[nome]);
+    // Dentro «Gioca» si va avanti in un dettaglio, e indietro quando se ne esce
+    const verso = Math.sign(adesso - prima) || (nome === 'gioca' ? -1 : 1);
+    body.dataset.pagina = nome;
+    body.style.setProperty('--verso', String(verso));
+
+    const barra = document.getElementById('barraMenu');
+    if (!barra) return;
+    barra.style.setProperty('--posto', String(adesso));
+    barra.querySelectorAll('[data-vai]').forEach((tasto) => {
+        if (tasto.dataset.vai === BARRA[adesso]) tasto.setAttribute('aria-current', 'page');
+        else tasto.removeAttribute('aria-current');
+    });
+    // Mentre si sposta la luce si stringe e si riapre. Le due mosse identiche servono a farla ripartire ogni volta
+    if (adesso !== prima) barra.dataset.mossa = barra.dataset.mossa === 'a' ? 'b' : 'a';
+}
+
+/** Nella home un tasto solo: si riprende la partita lasciata a meta', o se ne comincia una. */
 export function aggiornaRiprendi() {
-    const bottone = document.getElementById('resumeBtn');
+    const riprendi = document.getElementById('resumeBtn');
+    const subito = document.getElementById('quickGameBtn');
     const info = document.getElementById('resumeInfo');
     const testo = descriviSalvataggio(readSavedMatch());
-    if (bottone) bottone.classList.toggle('hidden', !testo);
+    if (riprendi) riprendi.classList.toggle('hidden', !testo);
+    if (subito) subito.classList.toggle('hidden', Boolean(testo));
     if (info && testo) info.textContent = testo;
+}
+
+/**
+ * Il pannello continua sotto? Lo si scrive in `data-sotto`, e il foglio di stile sfuma il fondo: sul telefono
+ * la barra di scorrimento non si vede finche' non si scorre, e un taglio netto sembra la fine.
+ */
+function segnaIlSeguito(menu) {
+    const segna = () => { menu.dataset.sotto = menu.scrollTop + menu.clientHeight < menu.scrollHeight - 8 ? '1' : ''; };
+    menu.addEventListener('scroll', segna, { passive: true });
+    if (!window.ResizeObserver) return;
+    const occhio = new ResizeObserver(segna);
+    for (const pezzo of [menu, ...menu.querySelectorAll('[data-pagina]')]) occhio.observe(pezzo);
 }
 
 /**
  * @param {object} azioni
  * @param {(livello: number, colore: string) => void} azioni.computer
  * @param {() => void} azioni.riprendi
+ * @param {() => void} azioni.subito  «Gioca subito», dalla home
  */
-export function setupSchermi({ computer, riprendi }) {
+export function setupSchermi({ computer, riprendi, subito }) {
+    document.querySelectorAll('#barraMenu [data-vai]').forEach((tasto) => {
+        tasto.addEventListener('click', () => mostraPagina(tasto.dataset.vai));
+    });
     document.querySelectorAll('#vistaMenu [data-apri]').forEach((bottone) => {
         bottone.addEventListener('click', () => mostraPagina(bottone.dataset.apri));
     });
     document.querySelectorAll('#vistaMenu [data-torna]').forEach((bottone) => {
-        bottone.addEventListener('click', () => mostraPagina('principale'));
+        bottone.addEventListener('click', () => mostraPagina('gioca'));
     });
     document.querySelectorAll('#vistaMenu [data-livello]').forEach((bottone) => {
         bottone.addEventListener('click', () => {
@@ -117,17 +164,26 @@ export function setupSchermi({ computer, riprendi }) {
         });
     });
 
+    const menu = document.getElementById('vistaMenu');
+    if (menu) segnaIlSeguito(menu);
+
     const riprendiBtn = document.getElementById('resumeBtn');
     if (riprendiBtn) riprendiBtn.addEventListener('click', riprendi);
+    const subitoBtn = document.getElementById('quickGameBtn');
+    if (subitoBtn) subitoBtn.addEventListener('click', subito);
 
     /*
-     * Nel menu la scacchiera e' ferma. Chi la tocca per giocare subito
-     * trova la risposta dove sta: le scelte sono li' accanto.
+     * Nel menu la scacchiera e' ferma. Chi la tocca vuole giocare: si apre
+     * «Come vuoi giocare?», e se e' gia' aperta gli si dice dov'e'.
      */
-    const tavolo = document.getElementById('boardWrapper');
+    const tavolo = document.querySelector('.zu-tavolo');
     if (tavolo) {
-        tavolo.addEventListener('pointerdown', () => {
+        tavolo.addEventListener('click', () => {
             if (vistaAttuale() !== 'menu') return;
+            if (TASTO[document.body.dataset.pagina] !== 'gioca') {
+                mostraPagina('gioca');
+                return;
+            }
             const largo = window.matchMedia && window.matchMedia('(min-width: 900px)').matches;
             showToast(largo ? 'Scegli a destra come vuoi giocare.' : 'Scegli qui sotto come vuoi giocare.');
         });

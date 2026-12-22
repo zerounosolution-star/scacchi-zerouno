@@ -68,21 +68,33 @@ function mosseVere(fen, da, schema) {
 /* Il menu                                                              */
 /* ------------------------------------------------------------------ */
 
-test('menu: «Per imparare» viene dopo le tre scelte, con l\'allenatore e le regole', () => {
-    const menu = pezzo('data-pagina="principale"', 'data-pagina="computer"');
-    const gruppo = menu.indexOf('id="imparaTitolo"');
-    assert.ok(gruppo > menu.lastIndexOf('class="zu-scelta"'), 'il gruppo non e\' dopo le tre scelte');
-    assert.match(menu, /<p id="imparaTitolo" class="zu-gruppo__titolo">Per imparare<\/p>/);
-    assert.match(menu, /class="zu-voci" role="group" aria-labelledby="imparaTitolo"/);
+test('menu: la pagina Impara ha l\'allenatore, e dentro le regole', () => {
+    // Il titolare, 22.12.2026: «terzo: gioca con l'allenatore, e all'interno le regole degli scacchi»
+    const impara = pezzo('data-pagina="impara"', 'data-pagina="info"');
+    const allenatore = impara.indexOf('id="coachGameBtn"');
+    const regole = impara.indexOf('id="rulesBtn"');
+    assert.ok(allenatore > 0 && allenatore < regole, 'prima l\'allenatore, poi le regole');
+    assert.match(impara, />Gioca con l'allenatore</);
+    assert.match(impara, />Consigli e trucchi mentre giochi</);
+    assert.match(impara, />Tutte le regole degli scacchi</);
+});
 
-    const allenatore = menu.indexOf('id="coachGameBtn"');
-    const regole = menu.indexOf('id="rulesBtn"');
-    assert.ok(gruppo < allenatore && allenatore < regole, 'prima l\'allenatore, poi le regole');
-    assert.match(menu, /zu-voce__nome">Gioca con l'allenatore</);
-    assert.match(menu, /zu-voce__perche">Consigli e trucchi mentre giochi</);
-    assert.match(menu, /zu-voce__nome">Le regole degli scacchi</);
-    assert.match(menu, /zu-voce__perche">Come si muovono i pezzi e come si vince</);
-    assert.match(menu, /id="rulesBtn" type="button" class="zu-voce" aria-haspopup="dialog"/);
+test('menu: i sei pezzi della pagina Impara prendono disegno e parole dal foglio delle regole', () => {
+    const impara = pezzo('data-pagina="impara"', 'data-pagina="info"');
+    const pezzi = [...impara.matchAll(/data-pezzo="([a-z]+)" aria-pressed="(true|false)"[^>]*aria-label="([^"]+)"/g)];
+    assert.deepEqual(pezzi.map(([, nome]) => nome), ['re', 'donna', 'torre', 'alfiere', 'cavallo', 'pedone']);
+    assert.deepEqual(pezzi.filter(([, , acceso]) => acceso === 'true').map(([, nome]) => nome), ['cavallo']);
+    const modulo = leggi('src/ui/regole.js');
+    assert.match(modulo, /mostraPezzo\('cavallo'\);/, 'la scheda aperta non e\' quella del pezzo acceso');
+    const disegni = modulo.match(/const PEZZO_DI = \{([^}]+)\}/)[1];
+    for (const [, nome, , detto] of pezzi) {
+        assert.ok(disegni.includes(`${nome}: 'w`), `${nome}: tasto vuoto`);
+        // Nel foglio il disegno sta in un blocco col suo titolo e le sue parole: e' quello che si copia
+        const blocco = pagina.match(new RegExp(`<div class="zu-pezzo-regola">\\s*<div[^>]*data-schema="${nome}"[\\s\\S]*?</div>\\s*</div>`));
+        assert.ok(blocco && /<h4 class="zu-regola__nome">[^<]+<\/h4>/.test(blocco[0]) && /<p>/.test(blocco[0]), `${nome}: scheda vuota`);
+        assert.ok(blocco[0].includes(`>${detto}<`), `${nome}: il tasto e la scheda lo chiamano in due modi`);
+    }
+    assert.match(impara, /<div id="pezzoScheda"[^>]*aria-live="polite"><\/div>/, 'parole scritte due volte: la prossima correzione ne tocca una sola');
 });
 
 test('menu: la partita con l\'allenatore e\' Facile, col Bianco e senza orologio', () => {

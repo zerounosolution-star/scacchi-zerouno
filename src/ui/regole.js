@@ -109,6 +109,33 @@ function disegnaTutti() {
     disegnati = true;
 }
 
+/**
+ * La pagina «Impara» (22.12.2026): sei pezzi, se ne tocca uno e si vede come si muove.
+ * Disegno e parole sono quelli del foglio delle regole, presi da li': scritti una volta sola.
+ */
+const PEZZO_DI = { re: 'wK', donna: 'wQ', torre: 'wR', alfiere: 'wB', cavallo: 'wN', pedone: 'wP' };
+
+function mostraPezzo(nome) {
+    const scheda = document.getElementById('pezzoScheda');
+    const originale = document.querySelector(`#rulesSheet [data-schema="${nome}"]`);
+    if (!scheda || !originale) return;
+    const copia = originale.parentElement.cloneNode(true);
+    copia.querySelector('[data-schema]').innerHTML = disegnaSchema(SCHEMI[nome]);
+    scheda.replaceChildren(copia);
+    document.querySelectorAll('#vistaMenu [data-pezzo]').forEach((tasto) => {
+        tasto.setAttribute('aria-pressed', String(tasto.dataset.pezzo === nome));
+    });
+}
+
+function setupPezzi() {
+    document.querySelectorAll('#vistaMenu [data-pezzo]').forEach((tasto) => {
+        tasto.innerHTML = PIECE_SVGS[PEZZO_DI[tasto.dataset.pezzo]] || '';
+        tasto.addEventListener('click', () => mostraPezzo(tasto.dataset.pezzo));
+    });
+    // Si parte dal cavallo: e' quello che si dimentica piu' spesso
+    mostraPezzo('cavallo');
+}
+
 /** Apre il foglio delle regole, dall'inizio. */
 export function apriRegole() {
     disegnaTutti();
@@ -124,4 +151,5 @@ export function setupRegole() {
         const bottone = document.getElementById(id);
         if (bottone) bottone.addEventListener('click', apriRegole);
     }
+    setupPezzi();
 }

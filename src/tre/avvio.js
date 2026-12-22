@@ -23,10 +23,16 @@ const CHIAVE = 'zerouno_3d';
 const SEGNI = { scelto: '.selected', ultima: '.last-move', mossa: '.valid-move', presa: '.valid-capture', scacco: '.in-check', aiuto: '.segno-aiuto', pericolo: '.segno-pericolo', fuoco: '.keyboard-focus, .drag-hover' };
 const PASSO_MENU_MS = 2600;
 const MENU_SOLO_MS = 4 * 60 * 1000;   // dopo quattro minuti senza nessuno la sfilata del menu si ferma
+/**
+ * Ogni pagina del menu ha la sua inquadratura (RIPRESE, in regia.js). La home le gira una dopo l'altra;
+ * Gioca guarda re e donna; Impara dall'alto, dove le mosse si leggono; Info il re chiuso della partita finita 0–1.
+ */
+const RIPRESA_DI = { home: null, gioca: 1, computer: 1, amico: 1, impara: 2, info: 4 };
 
 let scena = null, tela = null, arrivo = null, osservatore = null, fallita = false;
 let giro = 0;                       // ogni accensione e ogni spegnimento ha il suo numero: chi arriva tardi lo vede e si ferma
-let sfilata = null;                 // la partita del menu: { quadri, n, orologio }
+let sfilata = null;                 // la partita del menu: { quadri, n, orologio, info }
+let paginaMostrata = null;
 let puntatore = { x: 0, y: 0, mouse: false }, finaleAperto = null, raddrizza = null, ultimoGesto = performance.now();
 
 const meno = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -111,7 +117,15 @@ const nelMenu = () => document.body.dataset.vista === 'menu';
 
 function aggiorna() {
     if (!scena || !scegliVeduta()) return;
-    if (nelMenu()) { avviaSfilata(); return; }
+    if (nelMenu()) {
+        const pagina = document.body.dataset.pagina || 'home', nuova = pagina !== paginaMostrata;
+        paginaMostrata = pagina;
+        if (nuova) misura();
+        avviaSfilata();
+        scena.regia.pagina(RIPRESA_DI[pagina] ?? null);
+        return;
+    }
+    paginaMostrata = null;
     fermaSfilata();
     scena.aggiorna(leggi());
     if (!dragState.isDraggingVisual) scena.trascina(null);
@@ -123,8 +137,8 @@ function aggiorna() {
 /* ------------------------------------------------------------------ */
 
 function mostraQuadro() {
-    const q = sfilata.quadri[sfilata.n];
-    scena.aggiorna({ posizione: q.posizione, ultima: q.ultima, turno: q.turno, mosse: sfilata.n, basso: 'w', vista: 'menu', mia: true, rivedi: false, tema: document.documentElement.dataset.boardTheme || 'classic', segni: { ultima: q.ultima.from ? [q.ultima.from, q.ultima.to] : [] } });
+    const info = paginaMostrata === 'info', q = info ? sfilata.info : sfilata.quadri[Math.min(sfilata.n, sfilata.quadri.length - 1)];
+    scena.aggiorna({ posizione: q.posizione, ultima: q.ultima, turno: q.turno, mosse: info ? sfilata.quadri.length : sfilata.n, basso: 'w', vista: 'menu', mia: true, rivedi: false, tema: document.documentElement.dataset.boardTheme || 'classic', segni: { ultima: q.ultima.from ? [q.ultima.from, q.ultima.to] : [] } });
 }
 function avviaSfilata() {
     if (!sfilata) return;
@@ -134,11 +148,13 @@ function avviaSfilata() {
         if (!calmo()) sfilata.orologio = setInterval(() => {
             if (document.hidden) return;
             if (performance.now() - ultimoGesto > MENU_SOLO_MS) { scena.mostra(false); return; }
+            // Nella pagina Info la partita e' finita: la sfilata aspetta
+            if (paginaMostrata === 'info') return;
             sfilata.n = sfilata.n + 1 < sfilata.quadri.length + 3 ? sfilata.n + 1 : 0;
             if (sfilata.n < sfilata.quadri.length) mostraQuadro();
         }, PASSO_MENU_MS);
     }
-    if (sfilata.n < sfilata.quadri.length) mostraQuadro();
+    mostraQuadro();
 }
 function fermaSfilata() { if (sfilata && sfilata.orologio) { clearInterval(sfilata.orologio); sfilata.orologio = null; } }
 
@@ -148,12 +164,17 @@ function fermaSfilata() { if (sfilata && sfilata.orologio) { clearInterval(sfila
 
 function misura() {
     if (!scena || document.documentElement.dataset.tre !== '1') return;
-    const r = tela.getBoundingClientRect(), menu = document.getElementById('vistaMenu').getBoundingClientRect();
+    const r = tela.getBoundingClientRect();
     const largo = window.matchMedia('(min-width: 900px)').matches;
     let s;
-    // In una finestra bassa il menu e' piu' lungo dello schermo, e la tela con lui: la scacchiera sta nella parte che si vede
-    if (nelMenu()) s = largo ? { left: r.left, right: menu.left, top: r.top, bottom: Math.min(r.bottom, r.top + window.innerHeight - document.querySelector('.zu-testata').offsetHeight) } : { left: r.left, right: r.right, top: r.top, bottom: Math.max(r.top + 80, Math.min(r.bottom, menu.top)) };
-    else {
+    if (nelMenu()) {
+        // La scacchiera sta nella parte libera: accanto al pannello, o sopra. E sempre sopra la barra
+        const pannello = document.getElementById('vistaMenu').getBoundingClientRect(), pagina = document.querySelector('#vistaMenu [data-pagina]:not([hidden])').getBoundingClientRect();
+        const barra = document.getElementById('barraMenu').getBoundingClientRect(), fondo = Math.min(r.bottom, barra.top - 4);
+        s = pannello.left > r.left + r.width * 0.3 ? { left: r.left, right: pannello.left, top: r.top, bottom: fondo }
+            // Nella home il pannello comincia piu' in su delle parole: e' il velo che le fa leggere
+            : { left: r.left, right: r.right, top: r.top, bottom: Math.max(r.top + 80, Math.min(fondo, Math.max(pannello.top, pagina.top))) };
+    } else {
         // I nomi stanno agli angoli e la scacchiera in prospettiva si stringe in alto: puo' salire fra loro
         const w = document.getElementById('boardWrapper').getBoundingClientRect(), m = largo ? 6 : 2;
         s = { left: w.left + m, right: w.right - m, top: Math.max(r.top + 12, w.top - (largo ? 34 : 6)), bottom: Math.min(r.bottom - 2, w.bottom + (largo ? 14 : 0)) };
@@ -249,7 +270,7 @@ async function accendi() {
         const tavolo = document.querySelector('.zu-tavolo');
         tela = document.createElement('canvas'); tela.id = 'tre'; tela.setAttribute('aria-hidden', 'true');
         tavolo.prepend(tela);
-        const [{ creaScena }, { preparaImmortale }] = await Promise.all([import('./scena.js'), import('./immortale.js')]);
+        const [{ creaScena }, { preparaImmortale, finaleZeroAUno }] = await Promise.all([import('./scena.js'), import('./immortale.js')]);
         if (mio !== giro) return null;
         const forzato = new URLSearchParams(location.search).get('livello3d');
         const nuova = await creaScena({
@@ -258,7 +279,7 @@ async function accendi() {
             troppoLento: () => { spegni(); fallita = true; if (lentoDiNuovo()) ricorda(false); disegnaTasto(); showToast('Qui la scacchiera in 3D va a scatti: metto quella piatta. La riaccendi dalle impostazioni.'); }
         });
         if (mio !== giro) { nuova.spegni(); return null; }
-        scena = nuova; sfilata = { quadri: preparaImmortale(), n: 0, orologio: null };
+        scena = nuova; sfilata = { quadri: preparaImmortale(), info: finaleZeroAUno(), n: 0, orologio: null }; paginaMostrata = null;
         tela.addEventListener('webglcontextlost', (e) => { e.preventDefault(); spegni(); fallita = true; disegnaTasto(); });
 
         // Prima si disegna tutto di nascosto, poi si mostra: niente scatti in vista
@@ -273,7 +294,7 @@ async function accendi() {
 
         osservatore = new MutationObserver(aggiorna);
         osservatore.observe(document.getElementById('chessboard'), { subtree: true, attributes: true, attributeFilter: ['class', 'data-piece-key', 'data-square'] });
-        osservatore.observe(document.body, { attributes: true, attributeFilter: ['data-vista', 'data-faccia'] });
+        osservatore.observe(document.body, { attributes: true, attributeFilter: ['data-vista', 'data-pagina', 'data-faccia'] });
         osservatore.observe(document.documentElement, { attributes: true, attributeFilter: ['data-board-theme'] });
         misuratore = new ResizeObserver(misura);
         for (const el of [tela, document.getElementById('boardWrapper'), document.getElementById('vistaMenu')]) misuratore.observe(el);

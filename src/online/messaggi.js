@@ -37,23 +37,57 @@
  * vinto, «Complimenti!» sembra una presa in giro (il Revisore, 19.12.2026).
  * Niente «Un'altra partita?»: finita una partita online non si rigioca con la
  * stessa persona toccando un bottone, e la domanda resterebbe li'.
+ *
+ * «Sei ancora lì?», «Cosa aspetti?», «Sono fregato!», «Fai la mossa!» e gli emoji
+ * li ha chiesti il titolare il 22.12.2026. «Cosa aspetti?» ha la faccina: da sola suona
+ * come un rimprovero (il Revisore).
  */
 export const FRASI = Object.freeze({
     ciao: 'Ciao!',
     buonapartita: 'Buona partita!',
     bellamossa: 'Bella mossa!',
     cipenso: 'Sto pensando',
+    sonofregato: 'Sono fregato!',
+    failamossa: 'Fai la mossa!',
+    cosaaspetti: 'Cosa aspetti? 😄',
+    seiancorali: 'Sei ancora lì?',
     tornosubito: 'Torno subito',
     bengiocato: 'Ben giocato!',
     allaprossima: 'Alla prossima!',
-    grazie: 'Grazie!'
+    grazie: 'Grazie!',
+    pollice: '👍',
+    applauso: '👏',
+    sorriso: '😄',
+    stupore: '😮',
+    ops: '😅',
+    mano: '🤝'
 });
+
+/**
+ * Gli emoji, sempre gli stessi e sempre li', col nome che legge chi non vede lo schermo.
+ * Mancano apposta quelli che a chi sta perdendo sembrano una presa in giro: niente risate, niente lacrime.
+ */
+export const EMOJI = Object.freeze({
+    pollice: 'Pollice in su', applauso: 'Applauso', sorriso: 'Sorriso', stupore: 'Stupore', ops: 'Sorriso con goccia di sudore', mano: 'Stretta di mano'
+});
+
+/** Vero se quel testo e' un emoji solo: si mostra piu' grande. */
+export const soloEmoji = (testo) => Object.keys(EMOJI).some((codice) => FRASI[codice] === testo);
 
 /** Quali si offrono, e quando: poche alla volta, quelle che servono adesso. «Grazie!» risponde a tutte, e c'e' sempre. */
 export const FRASI_DEL_MOMENTO = Object.freeze({
     inizio: Object.freeze(['ciao', 'buonapartita', 'grazie']),
-    partita: Object.freeze(['bellamossa', 'cipenso', 'tornosubito', 'grazie']),
+    partita: Object.freeze(['bellamossa', 'tornosubito', 'grazie']),
     fine: Object.freeze(['bengiocato', 'grazie', 'allaprossima'])
+});
+
+/**
+ * Quelle che dipendono da chi deve muovere: «Fai la mossa!» quando tocca a me non vuol dire niente.
+ * Delle tre per chi aspetta se ne manda una per mossa (ui/messaggi.js): una e' uno scherzo, tre di fila un assillo.
+ */
+export const FRASI_DEL_TURNO = Object.freeze({
+    mio: Object.freeze(['cipenso', 'sonofregato']),
+    suo: Object.freeze(['failamossa', 'cosaaspetti', 'seiancorali'])
 });
 
 /** Fino a quale mossa si e' all'inizio. */
@@ -69,6 +103,18 @@ const ULTIMA_DELL_INIZIO = 3;
 export function momento(mossa, finita) {
     if (finita) return 'fine';
     return mossa <= ULTIMA_DELL_INIZIO ? 'inizio' : 'partita';
+}
+
+/**
+ * I codici da offrire adesso, in tre file: gli emoji, le frasi del momento, quelle di chi deve muovere.
+ *
+ * @param {number} mossa
+ * @param {boolean} finita
+ * @param {boolean} toccaAMe
+ * @returns {string[][]}
+ */
+export function offerte(mossa, finita, toccaAMe) {
+    return [Object.keys(EMOJI), FRASI_DEL_MOMENTO[momento(mossa, finita)], finita ? [] : FRASI_DEL_TURNO[toccaAMe ? 'mio' : 'suo']];
 }
 
 /** Dopo quanto un messaggio non preso si dice «non ancora arrivato». */

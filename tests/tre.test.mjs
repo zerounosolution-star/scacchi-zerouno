@@ -23,8 +23,9 @@ import { fileURLToPath } from 'node:url';
 
 import { ZeroUnoChessEngine } from '../src/engine/chess-engine.js';
 import { assegna, centro, casaIn, postoPreso } from '../src/tre/mosse.js';
-import { preparaImmortale } from '../src/tre/immortale.js';
-import { inquadra } from '../src/tre/regia.js';
+import { preparaImmortale, finaleZeroAUno } from '../src/tre/immortale.js';
+import { inquadra, creaRegia } from '../src/tre/regia.js';
+import * as THREE from '../assets/vendor/three-0.169.0.module.min.js';
 import { preparaSito } from '../strumenti/prepara-sito.mjs';
 
 const radice = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -134,6 +135,47 @@ test("3D: la partita del menu e' L'Immortale, e finisce col matto", () => {
     assert.equal(q[45].ultima.to, 'e7');
     assert.equal(q[45].posizione.e7, 'wB');
     assert.equal(q[45].scacco, 'd8');
+});
+
+test('3D: nella pagina Info la partita e\' finita, e ha vinto il Nero: 0–1', () => {
+    const q = finaleZeroAUno();
+    assert.deepEqual([q.matto, q.turno, q.scacco], [true, 'w', 'c1'], 'la pagina dice 0–1: il re bianco deve essere in matto');
+    assert.equal(q.posizione.c1, 'wK');
+    assert.deepEqual(q.ultima, { from: 'a2', to: 'c2' });
+    // Sotto c'e' scritto di chi e' la partita: si tolga l'una, si toglie l'altra
+    assert.match(testo('index.html'), /Byrne contro Fischer, New York, 1956/);
+    const stile = testo('src/css/styles.css'), senza = 'senza il 3D quella partita non si vede: la riga parlerebbe di niente';
+    assert.ok(/\n\.zu-info__partita \{ display: none;/.test(stile) && stile.includes('[data-tre="1"] .zu-info__partita { display: block; }'), senza);
+});
+
+test('3D: in ogni pagina del menu, su ogni schermo, la camera resta dentro la scena', () => {
+    /*
+     * Sui telefoni piccoli la pagina Impara lascia libera una striscia sottile. Per farci stare la
+     * scacchiera intera la camera andava oltre la fine della scena, e si vedeva solo nero (22.12.2026).
+     */
+    const riga = (alto, da, a) => ({ y1: 1 - 2 * da / alto, y0: 1 - 2 * a / alto });
+    const SCHERMI = {
+        'telefono piccolo': [360 / 640, { x0: -1, x1: 1, ...riga(640, 58, 140) }],
+        'telefono': [390 / 844, { x0: -1, x1: 1, ...riga(844, 58, 400) }],
+        'telefono di lato': [844 / 390, { x0: -1, x1: 0, ...riga(390, 50, 320) }],
+        'computer': [1440 / 900, { x0: -1, x1: 0.36, ...riga(900, 60, 800) }]
+    };
+    for (const [nome, [aspetto, posto]] of Object.entries(SCHERMI)) for (const fermo of [false, true]) {
+        const camera = new THREE.PerspectiveCamera(), regia = creaRegia({ camera, calmo: () => fermo });
+        regia.misura({ x0: -1, x1: 1, y0: -1, y1: 1, ...posto }, aspetto);
+        let t = 0, prima = null;
+        for (const pagina of [null, 1, 2, 4, 2, null]) {
+            regia.pagina(pagina);
+            for (let i = 0; i < 24 * 30; i++) {
+                regia.passo(1 / 30, t += 1 / 30);
+                const lontana = camera.position.length();
+                assert.ok(lontana < camera.far - 6, `${nome}, pagina ${pagina}: la camera e' a ${lontana.toFixed(0)}, la scena finisce a ${camera.far}`);
+                // Fra una pagina e l'altra si viaggia, non si salta: il salto c'e' solo al buio, nella home
+                if (prima && !fermo && regia.taglio < 0.5) assert.ok(camera.position.distanceTo(prima) < 3.5, `${nome}, pagina ${pagina}: la camera salta`);
+                prima = camera.position.clone();
+            }
+        }
+    }
 });
 
 test('3D: la scacchiera sta tutta nel suo riquadro, su ogni misura di schermo', () => {
@@ -268,8 +310,8 @@ test('3D: da fermi la scacchiera e\' alla misura dello schermo, nel menu e\' tut
     assert.match(scena, /if \(nitida && gira\) \{ cancelAnimationFrame/, 'un tocco durante il fermo immagine non si perde');
     const riprese = regia.slice(regia.indexOf('const RIPRESE'), regia.indexOf('export function creaRegia'));
     const aperture = [...riprese.matchAll(/apertura: ([\d.]+)/g)].map((m) => Number(m[1])), alzate = [...riprese.matchAll(/el: \((\d+)/g)].map((m) => Number(m[1]));
-    assert.deepEqual(aperture, [0, 0, 0, 0], 'nessuna vista del menu e\' sfocata');
-    assert.ok(alzate.length === 4 && alzate.every((e) => e >= 30), 'e nessuna e\' rasoterra');
+    assert.deepEqual(aperture, [0, 0, 0, 0, 0], 'nessuna vista del menu e\' sfocata');
+    assert.ok(alzate.length === 5 && alzate.every((e) => e >= 30), 'e nessuna e\' rasoterra');
 });
 
 test('3D: il fermo immagine non cambia la luce della scacchiera', () => {
@@ -315,6 +357,6 @@ test('3D: sul computer il piede non sale sulla scacchiera', () => {
     assert.match(largo, /\.zu-app \{ position: relative;/, 'la scena sta dentro la pagina, e scorre con lei');
     assert.match(largo, /body\[data-vista="partita"\] \.zu-piede \{ display: none; \}/, 'in partita la pagina sta ferma');
     assert.match(largo, /\.zu-partita \{ max-height: [^}]*overflow-y: auto;/, 'un pannello lungo scorre da solo');
-    // I disegni dei pezzi hanno un autore: la riga resta, nel menu
-    assert.ok(!/body\[data-vista="menu"\] \.zu-piede \{ display: none/.test(largo));
+    // Nel menu il piede non c'e' piu' (v49): l'autore dei disegni sta nella pagina Info (tests/indue.test.mjs)
+    assert.match(stile, /body\[data-vista="menu"\] \.zu-piede \{ display: none; \}/);
 });

@@ -306,7 +306,8 @@ export function setupEventListeners() {
     // Il riquadro d'attesa
     su('cancelMatchmakingBtn', () => {
         cleanupActiveOnlineMatch();
-        vaiAlMenu();
+        // Chi annulla cercava un modo di giocare: torna li', non alla home
+        vaiAlMenu('gioca');
     });
     su('playAiInsteadBtn', () => {
         cleanupActiveOnlineMatch();
@@ -363,7 +364,9 @@ window.onload = async function () {
                 vaiAllaPartita();
                 avviaAllenatore({ ripresa: true });
             } else vaiAlMenu();
-        }
+        },
+        // Facile e coi Bianchi: chi arriva per la prima volta deve poter cominciare con un tocco
+        subito: () => giocaControIlComputer(1, 'w')
     });
 
     setupReviewControls();

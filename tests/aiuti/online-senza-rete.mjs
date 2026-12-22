@@ -347,7 +347,7 @@ if (caso === 'messaggi') {
     passi.letto = daAllora();
     passi.fumetto = elementi.get('messaggioArrivatoTesto').textContent;
     // Si risponde col modulo vero; l'altro non lo prende, passano dieci secondi, e si esce
-    document.getElementById('messaggiFrasi').children[0].ascolti.click({});
+    document.getElementById('messaggiFrasi').children[1].children[0].ascolti.click({}); // la prima fila sono gli emoji
     await finche(() => false, 40);
     passi.mandato = daAllora();
     for (const suona of sveglie.values()) suona();

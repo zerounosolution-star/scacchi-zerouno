@@ -544,10 +544,23 @@ database non possa leggerlo. I testi del gioco non lo promettono.
 `accesi()` nelle regole e' l'interruttore generale: con `false`, ripubblicando
 solo le regole, nessuno puo' piu' scrivere a nessuno, e il gioco va avanti.
 
-Le frasi cambiano col momento (`momento()` in `online/messaggi.js`): fino alla terza
-mossa, durante, a partita finita. Il numero della mossa si legge dalla posizione,
-cosi' vale anche per chi rientra a meta'. La stessa frase non parte due volte di
-fila finche' nessuno muove: dieci «Bella mossa!» sono una presa in giro.
+Si offrono in tre file (`offerte()` in `online/messaggi.js`): gli emoji (`EMOJI`), le
+frasi del momento (`FRASI_DEL_MOMENTO`: fino alla terza mossa, durante, a partita
+finita) e quelle di chi deve muovere (`FRASI_DEL_TURNO`). Il numero della mossa e il
+turno si leggono dalla posizione, cosi' vale anche per chi rientra a meta'. Ogni fila
+cambia da sola. La stessa frase non parte due volte finche' nessuno muove, nemmeno
+alternandola: dieci «Bella mossa!» sono una presa in giro. Delle tre per chi aspetta
+ne parte una sola: le altre due si spengono con lei (`giaDetta()` in `ui/messaggi.js`).
+
+Sul telefono il pannello ripete solo quello che non si e' ancora letto (`data-letti`):
+con quattro file la scacchiera spariva sotto. Tre file sono il massimo: per una frase nuova
+se ne toglie una.
+
+Un tocco partito prima che le frasi si spostassero non vale (`guardaSeSiMuovono()`). Dove stanno
+si misura dal fondo del pannello, che e' appoggiato in fondo allo schermo. Fino alla v48 si
+misurava dalla cima dello schermo mentre il pannello saliva ancora: il primo messaggio arrivato
+dopo sembrava uno spostamento, e per mezzo secondo i tocchi di chi stava scegliendo andavano
+persi. Si riprova con `tocco-perso.mjs`, nel banco della sicurezza.
 
 Sullo schermo (`ui/messaggi.js`) tre cose che a leggere di corsa sembrano di troppo:
 
@@ -614,8 +627,21 @@ sola ogni tocco cadeva su un'altra casa. Con la scacchiera piatta non cambia nie
 
 **Sul computer il piede non sale sulla scacchiera (v47).** La scena sta dentro `.zu-app` e
 scorre con la pagina: ferma sullo schermo, il piede le passava sopra. In partita il piede non
-c'e' e la pagina sta ferma; un pannello piu' lungo della finestra scorre da solo. I nomi di chi
-ha disegnato i pezzi restano nel piede del menu: la licenza li vuole.
+c'e' e la pagina sta ferma; un pannello piu' lungo della finestra scorre da solo. Dalla v49 non c'e'
+nemmeno nel menu: i nomi di chi ha disegnato i pezzi stanno nella pagina Info, e la licenza li vuole.
+
+**Ogni pagina del menu ha la sua inquadratura (v49).** Quale pagina si vede lo dice
+`<body data-pagina>`, che scrive `ui/schermi.js`; `avvio.js` la guarda e chiama `regia.pagina()`
+con la ripresa di `RIPRESA_DI`. Nella home le riprese girano una dopo l'altra (le prime
+`GIRO` di `RIPRESE`), col buio in mezzo; nelle altre la camera ci va con un movimento solo, che si
+vede, e resta. La scacchiera sta nella parte libera, fra la testata, il pannello e la barra
+(`misura()`). Dove il posto e' una striscia sottile non si puo' tenerla intera: oltre
+`TROPPO_LONTANA` finisce la scena e resta il nero, e allora si guarda da vicino.
+
+**Un pannello che continua sotto lo dice (v49).** Sul telefono la barra di scorrimento non si vede
+finche' non si scorre, e un taglio netto sembra la fine: `segnaIlSeguito()` in `ui/schermi.js`
+scrive `data-sotto`, e il foglio di stile sfuma il fondo. Sotto i 700 punti di altezza il pannello
+sale, e alla scacchiera restano 54 punti: «Tutte le regole» e i tre livelli contano di piu'.
 
 **Un tocco non resta mai muto (v44).** Un pezzo senza mosse dice perche'
 (`spiegaPercheFermo` in `ui/input.js`), e quando l'allenatore aspetta una scelta il
@@ -665,6 +691,8 @@ andare vale piu' di un pezzo, un pezzo che si puo' muovere piu' di uno bloccato.
 | Attivare il multiplayer | `firebase.config.js` nella radice, copiato da `firebase.config.ESEMPIO.js` (fuori da git) |
 | Rendere l'AI piu' forte | `src/engine/search.js` (tabella `LEVELS`, valutazione) |
 | Cambiare i tempi di riflessione | `src/engine/search.js`, campo `timeBudgetMs` |
+| Cambiare una pagina del menu, o aggiungerne una | `index.html` (`data-pagina` dentro `#vistaMenu`), `TASTO` e `BARRA` in `src/ui/schermi.js`, `RIPRESA_DI` in `src/tre/avvio.js` per l'inquadratura. `tests/menu.test.mjs` confronta i tre elenchi |
+| Cambiare il numero di versione | `CACHE_VERSION` in `sw.js` **e** «Versione …» nella pagina Info (`npm test` li confronta) |
 | Aggiungere un tema di scacchiera | `src/css/styles.css` + `index.html` (menu a tendina) |
 | Cambiare i tasti di gioco | `src/ui/keyboard.js` |
 | Cambiare l'aspetto di una casella | `src/css/styles.css`, sezione marcatori |
@@ -677,7 +705,7 @@ andare vale piu' di un pezzo, un pezzo che si puo' muovere piu' di uno bloccato.
 | Scrivere qualcosa di nuovo in una partita cominciata | `scriviSe()` dentro `linea.consegna()`, in `src/online/firestore.js`: mai `updateDoc` |
 | Cambiare i nomi che il filtro ferma | `src/online/nomi.js` (`RADICI` si cercano anche dentro una parola, `PAROLE` solo intere), poi le prove in `tests/nomi.test.mjs` con i nomi veri che devono passare |
 | Cambiare la frase o il link dell'invito a un amico | `src/online/invite.js` |
-| Aggiungere o cambiare una frase pronta dei messaggi | `src/online/messaggi.js`, `FRASI` e `FRASI_DEL_MOMENTO` (passa dal Revisore: e' testo pubblico). Un codice gia' usato non si toglie: chi ha il gioco di prima puo' ancora mandarlo |
+| Aggiungere o cambiare una frase pronta dei messaggi | `src/online/messaggi.js`, `FRASI` e poi `FRASI_DEL_MOMENTO`, `FRASI_DEL_TURNO` o `EMOJI` (passa dal Revisore: e' testo pubblico). Il codice ha solo lettere minuscole, da 2 a 16: cosi' le regole del database non cambiano. Un codice gia' usato non si toglie: chi ha il gioco di prima puo' ancora mandarlo |
 | Spegnere i messaggi a tutti, subito | `accesi()` in `firebase/firestore.rules`, e si ripubblicano le regole |
 | Cambiare la domanda della sala | `subscribeToGlobalLobby` in `src/online/firestore.js`, la regola `allow list` **e** `firebase/firestore.indexes.json` (`npm test` li confronta). L'indice si pubblica per primo |
 | Cambiare quando la scacchiera si gira da sola (in due) | `src/game/autoflip.js`; l'attesa prima di girare e' `FLIP_DELAY_MS` in `src/ui/orientation.js` |
