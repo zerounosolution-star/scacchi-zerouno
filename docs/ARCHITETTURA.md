@@ -583,7 +583,7 @@ stanno anche in `pezzi.py`: `npm test` le confronta.
 muove l'altro (`cerchia()` in `scena.js`). L'oro e' solo suo: l'ultima mossa sono
 quattro angoli, le case possibili un punto, le prese un anello.
 
-**Da fermi, una stampa.** Dopo 0,3 secondi senza movimento la scena si disegna alla
+**Da fermi, una stampa.** Dopo un decimo di secondo senza movimento la scena si disegna alla
 misura vera dello schermo, fino al 4K, sedici volte, ogni volta spostata di meno di un
 punto, e si somma (`stampa()` in `scena.js`, `raffina()` in `lente.js`). I bordi vengono
 lisci senza una tela enorme, e poi il lavoro si ferma: riparte `sveglia()`. Per questo
