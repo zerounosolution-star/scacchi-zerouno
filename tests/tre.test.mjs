@@ -157,6 +157,7 @@ test('3D: chi gioca decide, e la scelta resta', async () => {
     globalThis.window ??= {}; window.matchMedia ??= () => ({ matches: false });
     globalThis.document ??= { getElementById: () => null, querySelector: () => null, addEventListener() {}, body: { dataset: {} }, documentElement: { dataset: {} } };
     globalThis.localStorage ??= { getItem: () => null, setItem() {} };
+    globalThis.navigator ??= {}; // Node 20, quello di GitHub, non ce l'ha: i browser si'
     const { vuoleIl3D } = await import('../src/tre/avvio.js');
     const memoria = (v) => ({ getItem: () => v });
     assert.equal(vuoleIl3D(memoria(null), undefined), true);
