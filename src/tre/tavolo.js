@@ -52,8 +52,10 @@ function tavola(fine) {
     gruppo.add(fianco);
 
     // Le vene piu' scure sono meno lucide: la vernice le riempie peggio
+    // E le case chiare sono color miele: i pezzi chiari, piu' bianchi, ci si vedono sopra
     m.onBeforeCompile = (sh) => {
-        sh.fragmentShader = sh.fragmentShader.replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+        sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+            diffuseColor.rgb *= mix(vec3(1.0), vec3(0.80, 0.70, 0.56), smoothstep(0.22, 0.55, dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11))));`).replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
             roughnessFactor = clamp(roughnessFactor + 0.10 - 0.16 * dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)), 0.05, 1.0);`);
     };
     return { gruppo, materiale: m };
@@ -79,8 +81,8 @@ function segni() {
                 vec4 b = texture2D(uSegni, (casa + vec2(0.5, 8.5)) / vec2(8.0, 16.0));
                 float w = max(fwidth(vC.x), fwidth(vC.y)) * 0.75;
                 bool scura = mod(casa.x + casa.y, 2.0) < 0.5;
-                vec3 inchiostro = scura ? vec3(1.0, 0.80, 0.50) : vec3(0.020, 0.009, 0.004);
-                vec3 oro = vec3(1.0, 0.70, 0.28), rosso = vec3(0.90, 0.075, 0.03), verde = vec3(0.10, 0.50, 0.22);
+                vec3 inchiostro = scura ? vec3(1.0, 0.66, 0.26) : vec3(0.020, 0.009, 0.004);
+                vec3 oro = vec3(1.0, 0.44, 0.04), rosso = vec3(0.90, 0.075, 0.03), verde = vec3(0.10, 0.50, 0.22);
                 float r = length(p), q = max(abs(p.x), abs(p.y));
                 vec4 o = vec4(0.0);
                 #define SOPRA(c, k) o = vec4(mix(o.rgb * o.a, (c), (k)) , 1.0) * vec4(1.0, 1.0, 1.0, 0.0) + vec4(0.0, 0.0, 0.0, o.a + (k) * (1.0 - o.a)); o.rgb = o.a > 0.0 ? o.rgb / max(o.a, 1e-4) : o.rgb;
@@ -90,11 +92,11 @@ function segni() {
                 float anello = bordo(r - 0.468, w) * (1.0 - bordo(r - 0.405, w));
                 float alone = exp(-r * r * 7.0);
                 float k;
-                k = a.g * (0.16 + 0.0 * alone) * bordo(q - 0.5, w); SOPRA(oro, k)
+                k = a.g * 0.42 * bordo(q - 0.5, w); SOPRA(oro, k)
                 k = a.g * angoli * 0.88; SOPRA(inchiostro, k)
                 k = b.r * clamp(alone * (0.86 + 0.14 * sin(uTempo * 3.4)), 0.0, 1.0); SOPRA(rosso, k)
-                k = a.r * 0.34; SOPRA(oro, k)
-                k = a.r * cornice; SOPRA(inchiostro, k)
+                k = a.r * 0.80; SOPRA(oro, k)
+                k = a.r * cornice; SOPRA(vec3(1.35, 0.62, 0.08), k)
                 k = b.g * (0.30 + 0.55 * cornice); SOPRA(verde, k)
                 k = b.b * (0.18 + 0.72 * cornice); SOPRA(rosso, k)
                 k = a.b * disco * 0.92; SOPRA(inchiostro, k)

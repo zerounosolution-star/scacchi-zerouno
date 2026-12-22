@@ -75,14 +75,14 @@ export function creaRegia({ camera, calmo }) {
     let spinta = null;                               // { x, z, quanto, resta, giu }
     const mano = { az: 0, el: 0, zoom: 1 };          // quello che ha girato chi gioca
     const occhio = { x: 0, y: 0, vx: 0, vy: 0 };     // il mouse: un filo di parallasse
-    let scossa = 0, quadro = null;
+    let scossa = 0, quadro = null, ferma = false;
 
     /** Il posto di chi gioca: alto quanto basta per leggere tutte le case. */
     function posto() {
         const larga = (riquadro.x1 - riquadro.x0) * aspetto / (riquadro.y1 - riquadro.y0);
         const el = THREE.MathUtils.clamp(THREE.MathUtils.mapLinear(larga, 0.85, 1.6, 57, 48), 48, 57) * GRADI;
         const k = inquadra(lato * Math.PI, el, 30, aspetto, riquadro);
-        return { az: lato * Math.PI, el, dist: k.dist, tx: 0, ty: 0.2, tz: 0, fov: 30, sx: k.sx, sy: k.sy, fuoco: 0, apertura: 0.55 };
+        return { az: lato * Math.PI, el, dist: k.dist, tx: 0, ty: 0.2, tz: 0, fov: 30, sx: k.sx, sy: k.sy, fuoco: 0, apertura: 0 };   // tutto a fuoco: si deve leggere
     }
 
     function calcola(tempo, dt) {
@@ -98,12 +98,12 @@ export function creaRegia({ camera, calmo }) {
         quadro = quadro || posto();
         Object.assign(posa, quadro);
         if (modo === 'fine' && finale) { Object.assign(posa, finale(tempo)); return; }
-        posa.az += mano.az + (calmo() ? 0 : occhio.vx * 2.1 * GRADI);
-        posa.el = THREE.MathUtils.clamp(posa.el + mano.el + (calmo() ? 0 : occhio.vy * 1.2 * GRADI), 14 * GRADI, 88 * GRADI);
+        posa.az += mano.az + (calmo() || ferma ? 0 : occhio.vx * 2.1 * GRADI);
+        posa.el = THREE.MathUtils.clamp(posa.el + mano.el + (calmo() || ferma ? 0 : occhio.vy * 1.2 * GRADI), 14 * GRADI, 88 * GRADI);
         posa.dist *= mano.zoom;
         if (spinta && !calmo()) {
             const k = spinta.quanto;
-            posa.tx += spinta.x * k * 1.5; posa.tz += spinta.z * k * 1.5; posa.dist *= 1 - k; posa.apertura += k * 7;
+            posa.tx += spinta.x * k * 1.5; posa.tz += spinta.z * k * 1.5; posa.dist *= 1 - k;
             posa.el -= k * 0.35;
             if (tempo > spinta.fino) spinta = null;
         }
@@ -168,6 +168,8 @@ export function creaRegia({ camera, calmo }) {
         /** Girata davvero, non solo ingrandita. */
         get storta() { return Math.abs(mano.az) > 0.02 || Math.abs(mano.el) > 0.02; },
         guarda(x, y) { occhio.x = x; occhio.y = y; },
+        /** Dove si fatica a disegnare la camera non segue il mouse: ferma, l'immagine puo' essere piena. */
+        tieniFerma(si) { ferma = si; },
         /** Per le prove: va a una ripresa del menu. */
         __salta(i) { ripresa = i % RIPRESE.length; oraRipresa = 0; pronto = 'taglia'; apre = true; },
         /** Durante una partita: quanto e' buio fra un'inquadratura e l'altra del menu (0..1). */

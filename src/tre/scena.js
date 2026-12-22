@@ -8,7 +8,7 @@
 
 import * as THREE from '../../assets/vendor/three-0.169.0.module.min.js';
 import { assegna, centro, casaIn, postoPreso, VALORE } from './mosse.js';
-import { SERIE, caricaForme, caricaImmagine, legno } from './pezzi.js';
+import { SERIE, PUNTA, caricaForme, caricaImmagine, legno } from './pezzi.js';
 import { creaTavolo } from './tavolo.js';
 import { creaLuci } from './luci.js';
 import { creaRegia } from './regia.js';
@@ -72,6 +72,7 @@ export async function creaScena({ tela, suoniAccesi, calmo, livello: voluto, cam
     function vesti(p) {
         const s = SERIE[temaOra], u = p.mesh.material.userData.u, [a, b] = s[p.colore];
         u.uChiaro.value.set(a); u.uScuro.value.set(b); u.uAnelli.value = s.anelli * (p.colore === 'b' ? 0.75 : 1);
+        u.uPunta.value.set(...PUNTA[p.tipo]); u.uTinta.value.set(s.punta[p.colore]); u.uOrlo.value.set(p.colore === 'w' ? 0.62 : 0, p.colore === 'w' ? 0 : 0.30);
         p.mesh.material.roughness = s.lucido + (fine ? 0.08 : 0);
     }
 
@@ -91,6 +92,25 @@ export async function creaScena({ tela, suoniAccesi, calmo, livello: voluto, cam
     }
     function dove(p, casa) { const c = centro(casa); return { x: c.x + p.storto.x, z: c.z + p.storto.z }; }
     function appoggia(p, casa) { const d = dove(p, casa); p.mesh.position.set(d.x, 0, d.z); p.mesh.rotation.set(0, p.giro, 0); p.suolo = 0; p.inPiedi = true; p.mesh.scale.setScalar(1); p.mesh.visible = true; }
+    /**
+     * Il filo d'oro intorno al pezzo che si sta muovendo, chiunque lo muova: e' lo stesso pezzo
+     * disegnato un poco piu' grande, da dietro. Largo uguale a ogni distanza.
+     */
+    const filoOro = new THREE.Mesh(forme.P, new THREE.ShaderMaterial({
+        side: THREE.BackSide, uniforms: { uLargo: { value: 0 }, uSchermo: { value: new THREE.Vector2(1, 1) } },
+        vertexShader: `uniform float uLargo; uniform vec2 uSchermo; void main() {
+            vec4 p = projectionMatrix * modelViewMatrix * vec4(position, 1.0); vec3 n = normalize(normalMatrix * normal);
+            p.xy += normalize(n.xy + 1e-5) * uLargo * 2.0 / uSchermo * p.w; gl_Position = p; }`,
+        fragmentShader: 'void main() { gl_FragColor = vec4(1.9, 0.62, 0.03, 1.0); }'
+    }));
+    filoOro.frustumCulled = false; filoOro.visible = false;
+    let cerchiato = null, cerchiatoFino = 0, larghezzaFilo = 0;
+    /** @param {number} [secondi]  per quanto resta; senza, finche' non lo si toglie */
+    function cerchia(p, secondi = Infinity) {
+        if (p && p !== cerchiato) { cerchiato = p; filoOro.geometry = p.mesh.geometry; p.mesh.add(filoOro); larghezzaFilo = 0; }
+        cerchiatoFino = p ? tempo + secondi : 0;
+    }
+
     const vivo = (id) => pezzi.find((p) => p.id === id);
     /** Da che orecchio si sente: dove sta il punto sullo schermo. */
     const panDi = (x, z) => { v3.set(x, 0, z).project(camera); return Math.max(-0.7, Math.min(0.7, v3.x * 0.8)); };
@@ -155,7 +175,7 @@ export async function creaScena({ tela, suoniAccesi, calmo, livello: voluto, cam
      * @param {boolean} l.rivedi     vero mentre si riguarda una mossa passata
      */
     function aggiorna(l) {
-        const prima = letta; letta = l;
+        const prima = letta; letta = l; chiamata = true;   // chi tocca vede subito la risposta, anche se si stava riposando
         if (l.tema !== temaOra) { temaOra = l.tema; pezzi.forEach(vesti); tavolo.tema(l.tema).then(sveglia).catch(() => {}); }
         const nuova = !prima || (l.mosse === 0 && prima.mosse > 0) || prima.vista !== l.vista && l.vista === 'partita' && l.mosse === 0;
         if (nuova || (finita && l.mosse !== finita.mosse)) rialza();
@@ -166,7 +186,9 @@ export async function creaScena({ tela, suoniAccesi, calmo, livello: voluto, cam
 
         segna(l);
         const scelta = l.segni.scelto && l.segni.scelto[0];
-        for (const p of pezzi) { p.suMeta = p.casa && p.casa === scelta && p !== trascinato ? 0.13 : 0; p.accesoMeta = p.casa && p.casa === scelta ? 0.10 : 0; }
+        for (const p of pezzi) { p.suMeta = p.casa && p.casa === scelta && p !== trascinato ? 0.30 : 0; p.accesoMeta = p.casa && p.casa === scelta ? (p.colore === 'w' ? 0.04 : 0.5) : 0; }
+        const inMano = trascinato || (scelta && pezzi.find((p) => p.casa === scelta));
+        if (inMano) cerchia(inMano); else if (cerchiatoFino === Infinity) cerchia(null);
 
         // La luce: che ora e', e da che parte pende
         const nelMenu = l.vista === 'menu';
@@ -174,7 +196,7 @@ export async function creaScena({ tela, suoniAccesi, calmo, livello: voluto, cam
         const re = l.segni.scacco && l.segni.scacco[0];
         if (re && !finita) { const c = centro(re); luci.accendi(c.x, c.z, 1); } else if (!finita) luci.spegni();
 
-        luci.finestra(nelMenu ? 1 : 0.45);
+        luci.finestra(nelMenu ? 1 : 0.12); luci.gioco(nelMenu ? 0 : 1);
         if (nelMenu) regia.menu(); else if (!finita) { if (regia.modo === 'menu') suono.suona('sipario'); regia.partita(); }
         regia.lato(l.basso === 'b' && !nelMenu ? 1 : 0);
         if (!prima) luci.subito();
@@ -197,6 +219,8 @@ export async function creaScena({ tela, suoniAccesi, calmo, livello: voluto, cam
 
         const [mossa] = [...cosa.spostati].sort((a, b) => (l.ultima && a.a === l.ultima.to ? -1 : 0) - (l.ultima && b.a === l.ultima.to ? -1 : 0));
         const pMossa = mossa && vivo(mossa.id), aMano = pMossa && pMossa === daMano;
+        // Chi si muove resta cerchiato fino a quando e' posato, e un attimo ancora
+        if (pMossa && una && !l.rivedi) cerchia(pMossa, 1.5);
         const presa = una && cosa.presi.length === 1 ? vivo(cosa.presi[0].id) : null;
         const grossa = presa && VALORE[presa.tipo] >= 5;
         const scacco = Boolean(l.segni.scacco && l.segni.scacco.length);
@@ -261,7 +285,8 @@ export async function creaScena({ tela, suoniAccesi, calmo, livello: voluto, cam
         }
     }
 
-    function togli(p) { scena.remove(p.mesh); p.mesh.material.dispose(); pezzi.splice(pezzi.indexOf(p), 1); }
+    function togli(p) { if (p === cerchiato) { p.mesh.remove(filoOro); cerchiato = null; }
+        scena.remove(p.mesh); p.mesh.material.dispose(); pezzi.splice(pezzi.indexOf(p), 1); }
 
     /** Il pezzo e' arrivato: se da' scacco, la stanza lo dice. */
     function arrivo(p, l, scacco) {
@@ -386,6 +411,7 @@ export async function creaScena({ tela, suoniAccesi, calmo, livello: voluto, cam
     /* ---------------------------------------------------------------- */
 
     const attese = [];
+    let gioco = 0;                                   // 1 mentre si gioca: immagine pulita. 0 nel menu e nel finale: cinema
     const fra = (secondi, cosa) => attese.push({ quando: tempo + secondi, cosa });
     let gira = 0, ultimo = 0, sveglioFino = 0, scala = 1, lenti = 0, conto = 0, somma = 0, vista = true, spenta = false, quadri = 0, ultimaMisura = 60, veloci = 0, tetto = 2, provaDopo = 0;
     const esposizione = { get value() { return renderer.toneMappingExposure; }, set value(v) { renderer.toneMappingExposure = v; } };
@@ -395,7 +421,7 @@ export async function creaScena({ tela, suoniAccesi, calmo, livello: voluto, cam
         ritmo += (ritmoMeta - ritmo) * (1 - Math.exp(-dt * 5.5));
         const d = dt * ritmo; tempo += d;
         for (let i = attese.length - 1; i >= 0; i--) if (tempo >= attese[i].quando) attese.splice(i, 1)[0].cosa();
-        let mossi = false;
+        let mossi = false, filoMosso = false;
         for (const p of [...pezzi]) {
             if (p.anima) {
                 const a = p.anima; a.t += d; mossi = true;
@@ -409,6 +435,14 @@ export async function creaScena({ tela, suoniAccesi, calmo, livello: voluto, cam
             }
             if (p.acceso !== p.accesoMeta) { p.acceso += (p.accesoMeta - p.acceso) * (1 - Math.exp(-d * (p.acceso > 1 ? 2.6 : 9))); if (Math.abs(p.acceso - p.accesoMeta) < 0.002) p.acceso = p.accesoMeta; p.mesh.material.userData.u.uAcceso.value = p.acceso; mossi = true; }
         }
+        if (cerchiato) {
+            const resta = tempo < cerchiatoFino && !finita && cerchiato.casa !== null;
+            const largo = larghezzaFilo + ((resta ? 1 : 0) - larghezzaFilo) * (1 - Math.exp(-d * (resta ? 18 : 7)));
+            filoMosso = Math.abs(largo - larghezzaFilo) > 0.002; larghezzaFilo = largo;
+            filoOro.visible = larghezzaFilo > 0.03;
+            if (!filoOro.visible && !resta) { cerchiato.mesh.remove(filoOro); cerchiato = null; }
+        }
+        gioco += ((regia.modo === 'partita' ? 1 : 0) - gioco) * (1 - Math.exp(-dt * 3));
         regia.passo(d, tempo);
         const luceMossa = luci.passo(d, tempo, camera, esposizione);
         const segniMossi = tavolo.segni.passo(d, tempo);
@@ -416,13 +450,16 @@ export async function creaScena({ tela, suoniAccesi, calmo, livello: voluto, cam
         if (mossi || luceMossa) renderer.shadowMap.needsUpdate = true;
         tavolo.stanza.materiale.uniforms.uForza.value = luci.vero.fuori * 0.55 * (1 - luci.vero.buio * 0.8); tavolo.stanza.materiale.uniforms.uTempo.value = tempo;
         tavolo.polvere.materiale.uniforms.uTempo.value = tempo; tavolo.polvere.materiale.uniforms.uForza.value = calmo() ? 0 : (regia.modo === 'partita' ? 0.16 : 0.55) * (1 - luci.vero.buio * 0.5);
-        return mossi || segniMossi || !regia.fermo;
+        return mossi || filoMosso || segniMossi || !regia.fermo;
     }
 
     function disegna() {
         renderer.info.reset();
+        // Tre punti sul telefono di oggi, due sul computer: si vede, e non diventa un'etichetta
+        filoOro.material.uniforms.uLargo.value = larghezzaFilo * Math.max(2, disegnoAlto / altoTela * 2.1);
+        filoOro.material.uniforms.uSchermo.value.set(disegnoLargo, disegnoAlto);
         if (lente) {
-            const f = lente.finale; f.uFuoco.value = regia.fuoco; f.uApertura.value = regia.apertura; f.uForma.value = camera.aspect; f.uBuio.value = luci.vero.buio;
+            const f = lente.finale; f.uFuoco.value = regia.fuoco; f.uApertura.value = regia.apertura; f.uForma.value = camera.aspect; f.uBuio.value = luci.vero.buio; f.uGioco.value = gioco;
             const c = regia.centro; f.uCentro.value.set(c.x, c.y);
             lente.disegna(scena, camera, tempo);
         } else { renderer.setRenderTarget(null); renderer.render(scena, camera); }
@@ -435,11 +472,17 @@ export async function creaScena({ tela, suoniAccesi, calmo, livello: voluto, cam
         if (!vista || spenta) return;
         const riposo = tempo > sveglioFino && regia.modo === 'partita';
         // A riposo bastano meno quadri: la luce si muove piano. Dopo un po' che nessuno tocca, ci si ferma: e' batteria
-        if (riposo && ultimo && ora - ultimo < 48) { gira = requestAnimationFrame(quadro); return; }
-        const dt = ultimo ? Math.min(0.05, (ora - ultimo) / 1000) : 1 / 60;
-        if (ultimo && !riposo) misuraLentezza(ora - ultimo);
+        if ((riposo || nitida) && !chiamata && ultimo && ora - ultimo < (nitida ? 90 : 48)) { gira = requestAnimationFrame(quadro); return; }
+        chiamata = false;
+        const dt = ultimo ? Math.min(nitida ? 0.1 : 0.05, (ora - ultimo) / 1000) : 1 / 60;
+        if (ultimo && !riposo && !nitida) misuraLentezza(ora - ultimo);
         ultimo = ora;
         const mosso = passo(dt); if (mosso) sveglioFino = Math.max(sveglioFino, tempo + 1.5);
+        // Dove si disegna in piccolo per stare al passo, appena tutto e' fermo si torna alla misura piena:
+        // mentre si pensa la scacchiera e' sempre nitida
+        fermoDa = mosso || regia.modo !== 'partita' || finita ? 0 : fermoDa + dt;
+        const piena = Boolean(lente) && scala < 1 && fermoDa > 0.3;
+        if (piena !== nitida) { nitida = piena; misuraDisegno(); }
         disegna();
         if (regia.modo !== 'menu' && !finita && tempo > sveglioFino + 40) return;
         gira = requestAnimationFrame(quadro);
@@ -452,25 +495,32 @@ export async function creaScena({ tela, suoniAccesi, calmo, livello: voluto, cam
         somma += ms; conto++;
         if (conto < 40) return;
         const media = somma / conto; somma = 0; conto = 0; ultimaMisura = 1000 / media;
-        if (media > 27 && scala > 0.56) { tetto = scala; provaDopo = tempo + 45; scala = Math.max(0.55, scala * (media > 45 ? 0.72 : 0.85)); applicaMisura(); lenti = veloci = 0; }
+        if (media > 27 && scala > 0.56) { tetto = scala; provaDopo = tempo + 45; scala = Math.max(0.55, scala * (media > 45 ? 0.72 : 0.85)); cambiaScala(); lenti = veloci = 0; }
         else if (media > 62) { if (++lenti >= 3) troppoLento(); }
         else {
             lenti = 0;
             // Un rallentamento puo' venire da fuori (un altro programma): quando c'e' respiro si risale, con calma
             veloci = media < 18.5 ? veloci + 1 : 0;
             const su = Math.min(1, scala / 0.85);
-            if (scala < 1 && veloci >= 5 && (su < tetto - 0.01 || tempo > provaDopo)) { scala = su; applicaMisura(); veloci = 0; }
+            if (scala < 1 && veloci >= 5 && (su < tetto - 0.01 || tempo > provaDopo)) { scala = su; cambiaScala(); veloci = 0; }
         }
     }
 
-    let largo = 0, altoTela = 0, stretto = false;
+    let largo = 0, altoTela = 0, stretto = false, disegnoLargo = 1, disegnoAlto = 1, nitida = false, fermoDa = 0, chiamata = false;
     function applicaMisura() {
         // Il conto e' in punti da disegnare, non in densita': sul telefono la tela e' piccola e puo' essere nitida
         const punti = [0.7, 1.25, 2.9][livello] * 1e6;
-        const rapporto = Math.min(window.devicePixelRatio || 1, 2.5, Math.max(0.75, Math.sqrt(punti / (largo * altoTela)))) * scala;
-        renderer.setPixelRatio(rapporto); renderer.setSize(largo, altoTela, false);
-        const w = Math.floor(largo * rapporto), h = Math.floor(altoTela * rapporto);
-        if (lente) lente.misura(w, h);
+        const pieno = Math.min(window.devicePixelRatio || 1, 2.5, Math.max(0.75, Math.sqrt(punti / (largo * altoTela))));
+        // Con la lente la tela resta alla misura piena, e si rimpicciolisce solo il disegno che ci passa dentro
+        renderer.setPixelRatio(lente ? pieno : pieno * scala); renderer.setSize(largo, altoTela, false);
+        cambiaScala(false);
+    }
+    /** La tela non si tocca, se c'e' la lente: rimisurarla la svuota, e per un attimo si vedrebbe nero. */
+    function cambiaScala(tela = !lente) { if (tela) { applicaMisura(); return; } regia.tieniFerma(scala < 1); misuraDisegno(); }
+    function misuraDisegno() {
+        const tw = renderer.domElement.width, th = renderer.domElement.height, k = lente && !nitida ? scala : 1;
+        const w = disegnoLargo = Math.max(2, Math.floor(tw * k)), h = disegnoAlto = Math.max(2, Math.floor(th * k));
+        if (lente) lente.misura(w, h, tw, th);
         tavolo.stanza.materiale.uniforms.uAlto.value = h; tavolo.polvere.materiale.uniforms.uAlto.value = h;
     }
     /** @param {DOMRect} r dove sta la tela  @param {DOMRect} s dove deve stare la scacchiera */
@@ -496,7 +546,7 @@ export async function creaScena({ tela, suoniAccesi, calmo, livello: voluto, cam
         mostra(si) { vista = si; if (si) sveglia(); else suono.dormi(); },
         /** Per le prove: va avanti di tanti secondi e disegna, senza aspettare l'orologio. */
         avanti(secondi, passi = Math.ceil(secondi * 60)) { for (let i = 0; i < passi; i++) passo(secondi / passi); tavolo.contatti.aggiorna(pezzi); renderer.shadowMap.needsUpdate = true; disegna(); },
-        get numeri() { return { quadri, alSecondo: Math.round(ultimaMisura), scala, triangoli: renderer.info.render.triangles, chiamate: renderer.info.render.calls, largo: renderer.domElement.width, alto: renderer.domElement.height, livello, scheda }; },
+        get numeri() { return { quadri, alSecondo: Math.round(ultimaMisura), scala, triangoli: renderer.info.render.triangles, chiamate: renderer.info.render.calls, largo: disegnoLargo, alto: disegnoAlto, nitida, livello, scheda }; },
         spegni() { spenta = true; if (gira) cancelAnimationFrame(gira); gira = 0; suono.dormi(); if (lente) lente.butta(); scena.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) [].concat(o.material).forEach((m) => { if (m.map) m.map.dispose(); m.dispose(); }); }); renderer.dispose(); }
     };
 }

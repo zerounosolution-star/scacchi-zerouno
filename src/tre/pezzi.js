@@ -13,10 +13,18 @@ const DOVE = new URL('../../assets/tre/', import.meta.url);
 
 /** Le due serie, per ciascun tema della scacchiera: [chiaro, scuro] della venatura. */
 export const SERIE = {
-    classic: { w: ['#F0DCB2', '#CFA768'], b: ['#3A2318', '#160C08'], anelli: 1, lucido: 0.30 },
-    onyx: { w: ['#ECE7DB', '#C2B9A6'], b: ['#2A2C2F', '#0D0E10'], anelli: 0.35, lucido: 0.20 },
-    club: { w: ['#F0DCB2', '#CFA768'], b: ['#3A2318', '#160C08'], anelli: 1, lucido: 0.30 }
+    classic: { w: ['#FBF1DA', '#E6CFA4'], b: ['#33211A', '#1A100C'], anelli: 0.42, lucido: 0.30, punta: { w: '#2B1710', b: '#F2CE8A' } },
+    onyx: { w: ['#F4F0E6', '#D8D0BF'], b: ['#2A2C2F', '#121417'], anelli: 0.25, lucido: 0.20, punta: { w: '#23262A', b: '#E9DDBF' } },
+    club: { w: ['#FBF1DA', '#E6CFA4'], b: ['#33211A', '#1A100C'], anelli: 0.42, lucido: 0.30, punta: { w: '#2B1710', b: '#F2CE8A' } }
 };
+
+/**
+ * La punta di legno opposto, come nelle vecchie serie da torneo: scura sui pezzi chiari,
+ * chiara su quelli scuri. Dall'alto e' la prima cosa che si vede, e dice chi e' il pezzo:
+ * la croce del re, la corona e la pallina della donna, la pallina dell'alfiere, il fondo della torre.
+ * [da che altezza, fino a che altezza, quanto larga, da che altezza le punte della corona]. Le quote stanno in strumenti/tre/pezzi.py.
+ */
+export const PUNTA = { K: [1.462, 9, 9, 9], Q: [1.388, 9, 9, 1.262], B: [1.137, 9, 9, 9], R: [0.80, 0.876, 0.1715, 9], N: [9, 9, 0, 9], P: [9, 9, 0, 9] };
 
 export async function caricaForme() {
     const [indice, blob] = await Promise.all([
@@ -53,7 +61,7 @@ export function legno(grana, uniformiComuni, fine) {
     const m = fine
         ? new THREE.MeshPhysicalMaterial({ roughness: 0.42, metalness: 0, clearcoat: 0.55, clearcoatRoughness: 0.16 })
         : new THREE.MeshStandardMaterial({ roughness: 0.34, metalness: 0 });
-    const u = { uChiaro: { value: new THREE.Color() }, uScuro: { value: new THREE.Color() }, uSeme: { value: new THREE.Vector4() }, uAnelli: { value: 1 }, uAcceso: { value: 0 } };
+    const u = { uChiaro: { value: new THREE.Color() }, uScuro: { value: new THREE.Color() }, uSeme: { value: new THREE.Vector4() }, uAnelli: { value: 1 }, uAcceso: { value: 0 }, uPunta: { value: new THREE.Vector4(9, 9, 0, 9) }, uTinta: { value: new THREE.Color() }, uOrlo: { value: new THREE.Vector2() } };
     m.userData.u = u;
     m.onBeforeCompile = (s) => {
         Object.assign(s.uniforms, u, uniformiComuni, { uGrana: { value: grana } });
@@ -62,7 +70,7 @@ export function legno(grana, uniformiComuni, fine) {
             .replace('#include <begin_vertex>', '#include <begin_vertex>\nvOmbra = ombra; vPunto = position;');
         s.fragmentShader = s.fragmentShader
             .replace('#include <common>', `#include <common>
-                uniform sampler2D uGrana; uniform vec3 uChiaro, uScuro; uniform vec4 uSeme; uniform float uAnelli, uAcceso;
+                uniform sampler2D uGrana; uniform vec3 uChiaro, uScuro; uniform vec4 uSeme; uniform float uAnelli, uAcceso; uniform vec3 uTinta; uniform vec4 uPunta; uniform vec2 uOrlo;
                 varying float vOmbra; varying vec3 vPunto;
                 float gLegno;`)
             .replace('#include <color_fragment>', `#include <color_fragment>
@@ -77,6 +85,10 @@ export function legno(grana, uniformiComuni, fine) {
                     float t = 0.30 + uAnelli * (0.34 * anello + 0.62 * fibra) + 0.55 * nube;
                     gLegno = clamp(t, 0.0, 1.0);
                     diffuseColor.rgb = mix(uChiaro, uScuro, gLegno);
+                    float fy = fwidth(vPunto.y) + 1e-5, lr = length(vPunto.xz), fr = fwidth(lr) + 1e-5;
+                    float punta = smoothstep(-fy, fy, vPunto.y - uPunta.x) * smoothstep(-fy, fy, uPunta.y - vPunto.y) * smoothstep(-fr, fr, uPunta.z - lr);
+                    punta = max(punta, smoothstep(-fy, fy, vPunto.y - uPunta.w) * smoothstep(-fr, fr, lr - 0.186));
+                    diffuseColor.rgb = mix(diffuseColor.rgb, uTinta, punta);
                 }`)
             .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
                 roughnessFactor = clamp(roughnessFactor + (gLegno - 0.4) * 0.16, 0.05, 1.0);`)
@@ -90,7 +102,10 @@ export function legno(grana, uniformiComuni, fine) {
                     #ifdef USE_CLEARCOAT
                         clearcoatSpecularIndirect *= os;
                     #endif
-                    totalEmissiveRadiance += diffuseColor.rgb * uAcceso;
+                    // Il contorno: i pezzi chiari hanno il bordo scuro, quelli scuri un filo di luce. Cosi' si staccano dalla casa
+                    float orlo = pow(1.0 - clamp(dot(geometryNormal, geometryViewDir), 0.0, 1.0), 2.4);
+                    reflectedLight.directDiffuse *= 1.0 - uOrlo.x * orlo; reflectedLight.indirectDiffuse *= 1.0 - uOrlo.x * orlo;
+                    totalEmissiveRadiance += diffuseColor.rgb * uAcceso + vec3(1.0, 0.70, 0.44) * uOrlo.y * orlo * (0.35 + 0.65 * o);
                 }`);
     };
     m.customProgramCacheKey = () => 'legno' + (fine ? 1 : 0);

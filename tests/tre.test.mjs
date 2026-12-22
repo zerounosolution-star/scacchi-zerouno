@@ -174,6 +174,31 @@ test('3D: i segni che la scena legge esistono davvero sulla scacchiera', () => {
     for (const c of classi) assert.ok(casa.includes(`'${c}'`) || casa.includes(`"${c}"`) || casa.includes(`\`${c}`), 'nessuno mette piu la classe ' + c);
 });
 
+test('3D: la punta di legno opposto cade dove finisce il pezzo, e solo sui pezzi che ce l\'hanno', () => {
+    // Le quote stanno in due posti: strumenti/tre/pezzi.py fa la forma, src/tre/pezzi.js la colora
+    const forme = JSON.parse(testo('assets/tre/pezzi.json')), righe = testo('src/tre/pezzi.js').match(/export const PUNTA = \{([^;]*)\};/)[1];
+    const punta = Object.fromEntries([...righe.matchAll(/([KQBRNP]): \[([^\]]*)\]/g)].map((m) => [m[1], m[2].split(',').map(Number)]));
+    const alto = (t) => forme[t.toLowerCase()].max[1];
+    for (const [t, quanta] of [['K', 0.30], ['Q', 0.10], ['B', 0.08]]) {
+        const spunta = alto(t) - punta[t][0];
+        assert.ok(spunta > quanta && spunta < quanta + 0.09, `${t}: la punta e' alta ${spunta.toFixed(3)}`);
+    }
+    assert.ok(punta.Q[3] < punta.Q[0] && punta.Q[3] > alto('Q') - 0.30, 'la corona della donna');
+    assert.ok(punta.R[0] < punta.R[1] && punta.R[1] < alto('R'), 'il fondo della torre sta sotto i merli');
+    for (const t of 'NP') assert.ok(punta[t][0] > alto(t), `${t} non ha la punta`);
+});
+
+test('3D: mentre si gioca e\' tutto a fuoco, e chi si muove ha il filo d\'oro', () => {
+    // Il titolare, 22.12.2026: «proprio pulito e chiaro cosa stai muovendo»
+    const regia = testo('src/tre/regia.js'), scena = testo('src/tre/scena.js');
+    const posto = regia.slice(regia.indexOf('function posto()'), regia.indexOf('function calcola('));
+    assert.match(posto, /apertura: 0 \}/, 'sfocare le file lontane e\' bello in un film, non quando si gioca');
+    assert.doesNotMatch(regia, /posa\.apertura \+=/, 'nemmeno quando la camera si avvicina a una presa');
+    assert.match(scena, /const inMano = trascinato \|\| /);
+    assert.match(scena, /if \(pMossa && una && !l\.rivedi\) cerchia\(pMossa, 1\.5\);/, 'anche la mossa dell\'altro si deve vedere');
+    assert.match(testo('src/tre/avvio.js'), /chess\.moves\(\{ square: casa \}\)\.length \? 1 : 0\.5;/, 'il re che non si puo\' muovere copre il pedone davanti');
+});
+
 test('3D: three.js e la copia ufficiale, con la sua licenza', () => {
     // Impronta pubblicata da jsDelivr per three@0.169.0 /build/three.module.min.js, letta il 22.12.2026
     const mia = createHash('sha256').update(readFileSync(join(radice, 'assets/vendor/three-0.169.0.module.min.js'))).digest('base64');

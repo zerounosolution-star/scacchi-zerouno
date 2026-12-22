@@ -233,25 +233,25 @@ c'e' una riga con «Copia link», «Telegram», «SMS» (solo sul telefono) ed
 «Email». Il messaggio e' gia' scritto in tutte le app. Se la copia non riesce il
 gioco lo dice, e mostra il link intero, gia' selezionato.
 
-## Scriversi mentre si gioca
+## Salutarsi mentre si gioca
 
 Richiesta del titolare (19.12.2026): «deve essere la possibilita di scrivere
-messaggi live quando si gioca». Durante una partita online i due giocatori si
-possono scrivere. Chi guarda no, e non legge.
+messaggi live quando si gioca». Il 22.12.2026 ha deciso come: **solo frasi
+pronte**, con tutti, anche fra amici. Il campo per scrivere non c'e' piu'. Chi
+guarda la partita non manda e non legge.
 
-**Nelle partite su invito** si scrive quello che si vuole, fino a 140 caratteri.
-Il gioco non sa se i due si conoscono: sa solo che uno ha mandato il link
-all'altro. **In «Online con il mondo»** si usano solo sei frasi pronte:
-dall'altra parte puo' esserci un bambino, e nessuno controlla quello che si
-scrive. Non e' una cortesia del gioco: li' il testo libero lo rifiutano le
-regole del database, anche a chi avesse modificato il gioco. Per lo stesso motivo
-il nome si sceglie prima: a partita cominciata non cambia.
+Se ne vedono tre o quattro alla volta, quelle del momento: all'inizio «Ciao!»,
+durante la partita «Bella mossa!», alla fine «Ben giocato!». Dall'altra parte puo'
+esserci un bambino, e nessuno controlla: un testo scritto a mano lo rifiutano le
+regole del database, in ogni partita, anche a chi avesse modificato il gioco.
+Resta un solo testo che sceglie il giocatore, il suo nome: si sceglie prima, e a
+partita cominciata non cambia.
 
 Sul computer il pannello sta nella colonna di destra. Sul telefono c'e' un
-bottone «Messaggi» accanto a «Tocca a te»: il pannello si apre in alto, perche'
-la tastiera copre il basso, e dopo l'invio si chiude. Quello che arriva compare
-in un fumetto per dieci secondi; dopo tre fumetti non aperti cresce solo il
-numero, e il suono si sente al massimo ogni dieci secondi.
+bottone «Messaggi» accanto a «Tocca a te»: il pannello si apre in basso, vicino al
+dito, e dopo la frase si chiude. Se si tocca la scacchiera si chiude e la mossa
+vale. Quello che arriva compare in un fumetto per dieci secondi; dopo tre fumetti
+non aperti cresce solo il numero, e il suono si sente al massimo ogni dieci secondi.
 
 Il bottone compare solo se l'altro puo' ricevere. «Inviato» si legge quando il
 messaggio e' arrivato davvero sull'altro schermo; se dopo dieci secondi non c'e',

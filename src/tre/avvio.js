@@ -151,11 +151,15 @@ function misura() {
 /* Il dito e il mouse                                                   */
 /* ------------------------------------------------------------------ */
 
-/** Quanto ha senso una casa adesso: 2 = ci si puo' andare, 1 = c'e' un pezzo da muovere. */
+/**
+ * Quanto ha senso una casa adesso: 2 = ci si puo' andare, 1 = c'e' un pezzo che si puo' muovere.
+ * Un pezzo bloccato vale meno: la testa del re copre la casa del pedone davanti, e all'inizio
+ * chi toccava il pedone prendeva il re, che non puo' andare da nessuna parte (22.12.2026).
+ */
 function quantoSenso(casa) {
     if (state.legalMovesForSelected.some((m) => m.to === casa)) return 2;
     const p = chess.get(casa);
-    return p && p.color === chess.turn() ? 1 : 0;
+    return !p || p.color !== chess.turn() ? 0 : chess.moves({ square: casa }).length ? 1 : 0.5;
 }
 
 function setupPuntatore(stanza, tavolo) {

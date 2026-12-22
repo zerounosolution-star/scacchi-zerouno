@@ -452,10 +452,13 @@ due. Stanno sotto, una **cassetta** per giocatore:
 | Campo | Significato |
 |---|---|
 | `da` | l'uid dell'altro, l'unico che ci puo' mettere qualcosa |
-| `privata` | copiata dalla stanza: solo se e' vera si accetta `testo` |
+| `privata` | copiata dalla stanza. Dal 22.12.2026 non decide piu' niente: resta perche' le regole la confrontano e il gioco di prima la scrive |
 | `n` | quanti messaggi sono passati di qui; sale di uno a ogni messaggio, fino a 500 |
 | `frase` | il codice di una frase pronta (`ciao`, `bellamossa`, ...) |
-| `testo` | fino a 140 caratteri, solo fra amici |
+
+Fino al 22.12.2026 fra amici c'era anche `testo`, scritto a mano. Il titolare ha
+voluto solo frasi pronte: adesso le regole rifiutano `testo` in ogni partita. A chi
+ha ancora il gioco di prima compare «Non inviato», finche' non ricarica la pagina.
 
 **La cassetta e' di chi riceve.** La apre lui, vuota; se non c'e', vuol dire che
 non riceve: ha il gioco di prima, ha spento i messaggi, e' uscito. L'altro ci
@@ -479,7 +482,7 @@ posta come un oggetto di sette funzioni; `online/firestore.js` quelle funzioni l
 attacca a Firestore. Cosi' la conversazione si prova senza rete.
 
 Quello che le regole garantiscono, anche contro un gioco modificato: leggono solo
-i due giocatori; fra sconosciuti passano solo codici di frasi; chi scrive non
+i due giocatori; passano solo codici di frasi, da 2 a 16 lettere; chi scrive non
 cancella e non azzera il conto; chi riceve non puo' fabbricare parole dell'altro.
 
 Perche' sia vero servono anche quattro cose fuori dalle cassette (20.12.2026).
@@ -499,10 +502,14 @@ database non possa leggerlo. I testi del gioco non lo promettono.
 `accesi()` nelle regole e' l'interruttore generale: con `false`, ripubblicando
 solo le regole, nessuno puo' piu' scrivere a nessuno, e il gioco va avanti.
 
+Le frasi cambiano col momento (`momento()` in `online/messaggi.js`): fino alla terza
+mossa, durante, a partita finita. Il numero della mossa si legge dalla posizione,
+cosi' vale anche per chi rientra a meta'.
+
 Sullo schermo (`ui/messaggi.js`) tre cose che a leggere di corsa sembrano di troppo:
 
-- **un tocco partito prima non vale.** Quando il pannello si apre, o una riga in
-  piu' sposta «Invia» e le frasi, i clic del dito non contano per mezzo secondo:
+- **un tocco partito prima non vale.** Quando il pannello si apre, le frasi cambiano o
+  una riga in piu' le sposta, i clic del dito non contano per mezzo secondo:
   due tocchi svelti sul fumetto mandavano una frase mai scelta. Quelli fatti con
   un tasto contano sempre;
 - **nel foglio dell'esito scorre il foglio, non i bottoni.** Il messaggio che
@@ -551,7 +558,7 @@ l'ha scritto un'altra persona. Tre regole, tutte coperte da
 | Cambiare cosa compare nella sala online | `src/online/lobby.js` |
 | Cambiare i nomi che il filtro ferma | `src/online/nomi.js` (`RADICI` si cercano anche dentro una parola, `PAROLE` solo intere), poi le prove in `tests/nomi.test.mjs` con i nomi veri che devono passare |
 | Cambiare la frase o il link dell'invito a un amico | `src/online/invite.js` |
-| Aggiungere o cambiare una frase pronta dei messaggi | `src/online/messaggi.js`, `FRASI` e i due elenchi sotto (passa dal Revisore: e' testo pubblico). Un codice gia' usato non si toglie: chi ha il gioco di prima puo' ancora mandarlo |
+| Aggiungere o cambiare una frase pronta dei messaggi | `src/online/messaggi.js`, `FRASI` e `FRASI_DEL_MOMENTO` (passa dal Revisore: e' testo pubblico). Un codice gia' usato non si toglie: chi ha il gioco di prima puo' ancora mandarlo |
 | Spegnere i messaggi a tutti, subito | `accesi()` in `firebase/firestore.rules`, e si ripubblicano le regole |
 | Cambiare la domanda della sala | `subscribeToGlobalLobby` in `src/online/firestore.js`, la regola `allow list` **e** `firebase/firestore.indexes.json` (`npm test` li confronta). L'indice si pubblica per primo |
 | Cambiare quando la scacchiera si gira da sola (in due) | `src/game/autoflip.js`; l'attesa prima di girare e' `FLIP_DELAY_MS` in `src/ui/orientation.js` |
@@ -620,8 +627,6 @@ l'ha scritto un'altra persona. Tre regole, tutte coperte da
   messaggio non letto se ce n'era uno. Si toglie da sola
   quando quella persona riapre il gioco sullo stesso telefono; se non torna piu',
   resta. La possono leggere solo i due giocatori.
-- I messaggi non controllano le parole: fra amici si legge quello che l'amico ha
-  scritto. Chi non vuole li spegne.
 - Chi ha ancora il gioco di prima non riceve messaggi, e l'altro non vede il
   bottone. Nel mondo, chi ha il gioco di prima non vede piu' la sala: lo trova
   chi ha quello nuovo e arriva dopo di lui. Passa ricaricando la pagina.

@@ -2100,6 +2100,8 @@ body[data-allenatore="1"] .zu-allenatore { display: block; }
 
     /* In basso, dove sta il pollice: copre i comandi, non la scacchiera. Fino
        alla v42 stava in alto, perche' in basso c'era la tastiera */
+    /* Gli avvisi stanno sopra il pannello: coprivano le frasi */
+    body[data-messaggi="aperti"] #toastContainer { bottom: calc(184px + env(safe-area-inset-bottom)); }
     body[data-messaggi="aperti"] .zu-messaggi {
         position: fixed;
         inset: auto 0 0;

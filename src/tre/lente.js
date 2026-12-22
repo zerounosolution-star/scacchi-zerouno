@@ -47,14 +47,19 @@ export function creaLente(renderer, { campioni, profondo, compatto = true }) {
         uniforms: {
             t: { value: grande.texture }, tMezzo: { value: giu[0].texture }, tMorbido: { value: su[0].texture }, tAlone: { value: su[1].texture }, tFondo: { value: grande.depthTexture || null },
             uTempo: { value: 0 }, uFuoco: { value: 12 }, uApertura: { value: 0 }, uVicino: { value: 0.1 }, uLontano: { value: 80 },
-            uCentro: { value: new THREE.Vector2(0.5, 0.5) }, uForma: { value: 1.6 }, uBuio: { value: 0 }, uLato: { value: new THREE.Vector2(1, 1) }
+            uCentro: { value: new THREE.Vector2(0.5, 0.5) }, uForma: { value: 1.6 }, uBuio: { value: 0 }, uLato: { value: new THREE.Vector2(1, 1) }, uPasso: { value: new THREE.Vector2(1, 1) }, uGioco: { value: 0 }
         },
         vertexShader: VERTICE,
         fragmentShader: `
-            uniform sampler2D t, tMezzo, tMorbido, tAlone, tFondo; uniform float uTempo, uFuoco, uApertura, uVicino, uLontano, uForma, uBuio; uniform vec2 uCentro, uLato; varying vec2 vUv;
+            uniform sampler2D t, tMezzo, tMorbido, tAlone, tFondo; uniform float uTempo, uFuoco, uApertura, uVicino, uLontano, uForma, uBuio, uGioco; uniform vec2 uCentro, uLato, uPasso; varying vec2 vUv;
             float caso(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
             void main() {
                 vec3 c = texture2D(t, vUv).rgb;
+                // Mentre si gioca si deve leggere: i contorni si ravvivano un poco, senza aloni
+                if (uGioco > 0.01) {
+                    vec3 n = texture2D(t, vUv + vec2(0.0, uPasso.y)).rgb, s = texture2D(t, vUv - vec2(0.0, uPasso.y)).rgb, e = texture2D(t, vUv + vec2(uPasso.x, 0.0)).rgb, o = texture2D(t, vUv - vec2(uPasso.x, 0.0)).rgb;
+                    c = clamp(c + (c * 4.0 - n - s - e - o) * 0.16 * uGioco, min(c, min(min(n, s), min(e, o))), max(c, max(max(n, s), max(e, o))));
+                }
                 #ifdef PROFONDO
                     float d = texture2D(tFondo, vUv).x;
                     float z = uVicino * uLontano / (uLontano - d * (uLontano - uVicino));
@@ -63,9 +68,9 @@ export function creaLente(renderer, { campioni, profondo, compatto = true }) {
                     c = mix(c, texture2D(tMorbido, vUv).rgb, smoothstep(0.22, 0.85, k));
                 #endif
                 vec3 alone = texture2D(tAlone, vUv).rgb;
-                c = mix(c, alone, 0.055) + max(alone - 0.55, 0.0) * 0.16;
+                c = mix(c, alone, 0.055 * (1.0 - uGioco)) + max(alone - 0.55, 0.0) * mix(0.16, 0.06, uGioco);
                 vec2 q = (vUv - uCentro) * vec2(uForma, 1.0);
-                float v = smoothstep(0.42, 1.18, length(q));
+                float v = smoothstep(mix(0.42, 0.62, uGioco), mix(1.18, 1.35, uGioco), length(q));
                 c *= mix(1.0, 0.30, v * (0.82 + 0.18 * uBuio));
                 gl_FragColor = vec4(max(c, 0.0), 1.0);
                 #include <tonemapping_fragment>
@@ -74,7 +79,7 @@ export function creaLente(renderer, { campioni, profondo, compatto = true }) {
                 float l = dot(gl_FragColor.rgb, vec3(0.299, 0.587, 0.114));
                 gl_FragColor.rgb += (vec3(0.012, 0.004, -0.010) * l + vec3(-0.004, 0.0, 0.006) * (1.0 - l)) * smoothstep(0.0, 0.2, l);
                 float g = caso(floor(vUv * uLato) + fract(uTempo * 7.13) * 311.0) - 0.5;
-                gl_FragColor.rgb += g * mix(0.018, 0.034, 4.0 * l * (1.0 - l));
+                gl_FragColor.rgb += g * mix(0.018, 0.034, 4.0 * l * (1.0 - l)) * (1.0 - 0.72 * uGioco);
             }`
     });
 
@@ -82,11 +87,12 @@ export function creaLente(renderer, { campioni, profondo, compatto = true }) {
 
     return {
         finale: finale.uniforms,
-        misura(w, h) {
+        /** Quanto e' grande il disegno (w, h) e quanto lo schermo su cui finisce. */
+        misura(w, h, schermoW = w, schermoH = h) {
             grande.setSize(w, h);
             giu.forEach((r, i) => r.setSize(Math.max(2, w >> (i + 1)), Math.max(2, h >> (i + 1))));
             su[0].setSize(Math.max(2, w >> 2), Math.max(2, h >> 2)); su[1].setSize(Math.max(2, w >> 2), Math.max(2, h >> 2));
-            finale.uniforms.uLato.value.set(w, h);
+            finale.uniforms.uLato.value.set(schermoW, schermoH); finale.uniforms.uPasso.value.set(1 / w, 1 / h);
         },
         /** Fa preparare alla scheda video quello che servira' dopo, senza fermare il gioco. */
         prepara(mondo, camera) { renderer.setRenderTarget(grande); renderer.compile(mondo, camera); renderer.setRenderTarget(null); },

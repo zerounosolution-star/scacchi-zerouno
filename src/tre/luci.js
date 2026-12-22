@@ -108,7 +108,7 @@ export function creaLuci(scena, renderer, { ombra }) {
     accento.shadow.mapSize.set(1024, 1024); accento.shadow.camera.near = 2; accento.shadow.camera.far = 12;
     accento.shadow.bias = -0.0008; accento.shadow.normalBias = 0.02; accento.shadow.radius = 3;
 
-    const vero = { ...giorno(0), turno: 0, buio: 0, accento: 0, vetri: 1 }, meta = { ...vero, tinta: [...vero.tinta] };
+    const vero = { ...giorno(0), turno: 0, buio: 0, accento: 0, vetri: 1, gioco: 0 }, meta = { ...vero, tinta: [...vero.tinta] };
     vero.tinta = [...vero.tinta];
     let calma = 1, ultimaOmbra = [0, 0, 0, 0], punta = [0, 0.4, 0, 0, 7, 0], puntaMeta = punta;
 
@@ -130,6 +130,8 @@ export function creaLuci(scena, renderer, { ombra }) {
         ombraAccento(si) { accento.castShadow = si; sole.shadow.autoUpdate = !si; },
         /** Quanto si stampa la finestra sul legno: piena nel menu, leggera quando si gioca, o sporca le case. */
         finestra(v) { meta.vetri = v; },
+        /** Si gioca (1) o si guarda (0): giocando il sole sta piu' alto, le ombre sono corte e leggere, le case pulite. */
+        gioco(v) { meta.gioco = v; },
         subito() { Object.assign(vero, meta, { tinta: [...meta.tinta] }); },
         /** @returns {boolean} vero se le ombre vanno ridisegnate */
         passo(dt, tempo, camera, esposizione) {
@@ -140,11 +142,12 @@ export function creaLuci(scena, renderer, { ombra }) {
             vero.buio += (meta.buio - vero.buio) * svelto; vero.accento += (meta.accento - vero.accento) * svelto;
 
             // Il respiro: la luce di una stanza vera non sta mai del tutto ferma
-            const az = vero.az + Math.sin(tempo * 0.11) * 0.022, el = vero.el + Math.sin(tempo * 0.083 + 1) * 0.010;
+            const az = vero.az + Math.sin(tempo * 0.11) * 0.022, el = vero.el + Math.max(0, 1.02 - vero.el) * vero.gioco + Math.sin(tempo * 0.083 + 1) * 0.010;
             const luce = 1 - vero.buio * 0.86;
             sole.position.setFromSphericalCoords(LONTANO, Math.PI / 2 - el, az);
             sole.target.position.set(0, 0, vero.turno * 0.9); sole.position.z += vero.turno * 0.9;
             sole.color.setRGB(...vero.tinta); sole.intensity = vero.forza * luce; sole.angle = vero.cono;
+            vero.gioco += (meta.gioco - vero.gioco) * (1 - Math.exp(-dt * 1.6)); sole.shadow.intensity = 1 - 0.42 * vero.gioco * (1 - vero.buio);
             vero.vetri += (meta.vetri - vero.vetri) * (1 - Math.exp(-dt * 1.6));
             disegnaGrata(vero.grata * vero.vetri);
             const mira = 1 - Math.exp(-dt * 3.2); let puntaMossa = false;
