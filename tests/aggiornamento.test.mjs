@@ -19,9 +19,35 @@ import { state } from '../src/core/state.js';
 const SECONDO = 1000, MINUTO = 60 * SECONDO;
 let quante = 0;
 
+/**
+ * Un orologio fatto in casa. Quello di node:test cambia da una versione di Node all'altra: con Node 20,
+ * che e' quello di GitHub, un clearInterval chiamato dal suo stesso giro non lo ferma. Nel browser si'.
+ */
+function orologio() {
+    const giri = new Map(), veri = { setInterval: globalThis.setInterval, clearInterval: globalThis.clearInterval }, oraVera = Date.now;
+    let ora = 1_800_000_000_000, numero = 0;
+    Date.now = () => ora;
+    globalThis.setInterval = (fn, ogni) => { giri.set(++numero, { fn, ogni, quando: ora + ogni }); return numero; };
+    globalThis.clearInterval = (quale) => { giri.delete(quale); };
+    return {
+        passano(ms) {
+            const fine = ora + ms;
+            for (;;) {
+                const [primo] = [...giri.values()].filter((g) => g.quando <= fine).sort((a, b) => a.quando - b.quando);
+                if (!primo) break;
+                ora = primo.quando;
+                primo.quando += primo.ogni;
+                primo.fn();
+            }
+            ora = fine;
+        },
+        rimetti() { Date.now = oraVera; Object.assign(globalThis, veri); }
+    };
+}
+
 /** Un telefono con il gioco aperto nella pagina di casa. `memoria`: quello che la scheda ricorda da prima di ricaricarsi. */
 async function telefono(t, { controllata = true, memoria = new Map() } = {}) {
-    t.mock.timers.enable({ apis: ['setInterval', 'Date'], now: 1_800_000_000_000 });
+    const tempo = orologio();
     const { documento, corpo, elementi } = montaPagina();
     const veri = ['navigator', 'sessionStorage'].map((nome) => [nome, Object.getOwnPropertyDescriptor(globalThis, nome)]);
     const metti = (nome, value) => Object.defineProperty(globalThis, nome, { value, configurable: true, writable: true });
@@ -34,6 +60,7 @@ async function telefono(t, { controllata = true, memoria = new Map() } = {}) {
         setItem: (k, v) => { if (memoria === null) throw new Error('memoria chiusa'); memoria.set(k, v); }
     });
     t.after(() => {
+        tempo.rimetti();
         for (const [nome, vero] of veri) if (vero) Object.defineProperty(globalThis, nome, vero); else delete globalThis[nome];
         Object.assign(state, { gameMode: 'ai', currentMatchId: null, staEntrando: false });
     });
@@ -58,7 +85,7 @@ async function telefono(t, { controllata = true, memoria = new Map() } = {}) {
         arriva() { guardia.controller = {}; guardia.succede('controllerchange'); },
         /** La stessa cosa, vista dalla registrazione. */
         installata() { registrazione.installing = Object.assign(new Elemento('worker'), { state: 'activated' }); registrazione.succede('updatefound'); registrazione.installing.succede('statechange'); },
-        passano: (ms) => t.mock.timers.tick(ms),
+        passano: tempo.passano,
         tocca: (tipo = 'pointerdown') => documento.succede(tipo),
         premi: (scritta) => fascia().children.find((b) => b.textContent === scritta).succede('click'),
         get ricaricata() { return ricaricata; }
