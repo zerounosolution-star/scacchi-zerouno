@@ -128,6 +128,8 @@ export const state = {
     auth: null,
     currentUser: null,
     currentMatchId: null,
+    /** Vero mentre si entra in una stanza col suo codice: intanto il gioco non si ricarica da solo (core/update.js). */
+    staEntrando: false,
     /**
      * Vero quando si e' entrati in una stanza che aveva gia' due
      * giocatori: si guarda la partita, non si muove niente.

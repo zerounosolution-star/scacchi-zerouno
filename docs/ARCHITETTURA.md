@@ -800,6 +800,7 @@ che scende sotto di lei, di piu' nella home (`--sfuma`).
 | Cambiare le parole o i profili del foglio del sostegno | `index.html` (#supportSheet) e `src/ui/sostegno.js` |
 | Cambiare dopo quanto la ricerca nel mondo propone il computer | `src/ui/attesa.js`, `ATTESA_PRIMA_DI_PROPORRE_MS` |
 | Cambiare come si sceglie la stanza nel mondo | `src/online/lobby.js`, `pickRoomToJoin` e le due costanti `MATCH_*` |
+| Quando il gioco si aggiorna da solo, e quando mostra «Ricarica» | `src/core/update.js`: da solo soltanto nella pagina di casa, con niente aperto. Una cosa nuova che sta in mezzo (un foglio, un'attesa di rete) va aggiunta in `aCasa()` |
 | Aggiornare Tone.js | sostituire il file in `assets/vendor/` e l'impronta in `tests/pagina.test.mjs` |
 | Aggiornare o cambiare un carattere | i file in `assets/caratteri/` con la licenza, le dichiarazioni in cima a `src/css/styles.css`, la lista `APP_SHELL` in `sw.js` e le impronte in `tests/senza-google.test.mjs`. I file sono quelli che elenca `https://fonts.googleapis.com/css2?family=...` aperto con Chrome, blocchi `latin` e `latin-ext` |
 | Aggiornare Firebase | `FIREBASE` in `src/online/firestore.js` **e** i tre `modulepreload` in `index.html` (`npm test` lo ricorda) |

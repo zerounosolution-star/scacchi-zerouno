@@ -765,6 +765,7 @@ export async function joinOnlineMatchById(roomCodeInput, { soloSeLibera = false,
         return true;
     }
 
+    state.staEntrando = true;
     try {
         const matchDocRef = stanzaRef(code);
         const snap = await getDoc(matchDocRef);
@@ -855,6 +856,8 @@ export async function joinOnlineMatchById(roomCodeInput, { soloSeLibera = false,
         console.error('Errore ingresso stanza:', e);
         if (!dalMondo) showToast('Non riesco a entrare in questa partita: forse è già cominciata.');
         return false;
+    } finally {
+        state.staEntrando = false;
     }
 }
 

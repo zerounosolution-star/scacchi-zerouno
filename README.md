@@ -155,6 +155,7 @@ spegne «Tocca a te», l'orologio che correva e la riga sotto il titolo.
     ├── notation.test.mjs       Test della mossa scritta
     ├── persistence.test.mjs    Test della partita salvata
     ├── serviceworker.test.mjs  Test del service worker e della sua lista di file
+    ├── aggiornamento.test.mjs  Test della versione nuova: da sola nel menu, con la fascia durante una partita
     ├── online.test.mjs         Test del gioco online e guardie di sicurezza
     ├── indue.test.mjs          Test del gioco in due: rotazione, invito, linguetta, crediti
     ├── pagina.test.mjs         Test della pagina: niente programmi esterni, un solo foglio di stile
@@ -517,6 +518,13 @@ recente: prima, chi aveva appena aperto il gioco la riempiva con i file vecchi.
 E arriva con tutto quello che serve per giocare, o non arriva: se la rete cade a
 meta' resta la versione di prima, intera, e il browser ci riprova alla visita
 dopo. Un'icona, un suono o un carattere perso non la fermano.
+
+**La memoria dei telefoni si pulisce da sola.** Appena la versione nuova e' tutta
+in casa, il service worker butta via i file di quelle di prima: la partita
+salvata e le impostazioni restano. Chi e' fermo nella pagina di casa del menu si
+ritrova il gioco aggiornato senza toccare niente; chi sta giocando vede la fascia
+«Nuova versione disponibile», e si aggiorna da solo quando torna al menu
+(`src/core/update.js`).
 
 Il foglio di stile, i caratteri e Tone.js sono file del progetto come gli
 altri e stanno nella stessa lista (`APP_SHELL` in `sw.js`): senza rete il

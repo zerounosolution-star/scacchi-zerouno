@@ -5,12 +5,30 @@
  * rovescio: chi tiene il sito aperto continua a girare con i moduli
  * vecchi anche dopo una pubblicazione, e se ne accorge solo da
  * comportamenti strani. Qui, quando un service worker nuovo prende il
- * controllo della pagina, compare una fascia discreta: "Nuova
- * versione disponibile - Ricarica". Un clic e si riparte aggiornati.
+ * controllo della pagina, si fanno due cose diverse.
  *
- * Niente ricarica automatica: una partita in corso non si butta via
- * per un aggiornamento. La scelta resta a chi gioca.
+ * - Chi sta giocando, o ha qualcosa di aperto, vede una fascia
+ *   discreta: «Nuova versione disponibile - Ricarica». Una partita in
+ *   corso non si butta via per un aggiornamento: la scelta resta a lui.
+ *
+ * - Chi e' fermo nella pagina di casa non deve toccare niente
+ *   (23.12.2026): il gioco si ricarica da solo. Lo stesso quando chi
+ *   giocava torna al menu. Prima serviva «Ricarica», e chi non la
+ *   toccava restava alla versione di prima fino alla visita dopo.
  */
+
+import { state } from './state.js';
+
+/** Fermo da cosi' tanto, il gioco si puo' ricaricare: chi sta per toccare un tasto non se lo vede sparire. */
+const FERMO_DA = 2_500;
+/** Dopo una partita con una persona si aspetta di piu': l'abbandono puo' essere ancora in viaggio. */
+const FERMO_DOPO_ONLINE = 20_000;
+/**
+ * Da solo, una volta ogni dieci minuti. Subito dopo una pubblicazione i server possono dare un po' la
+ * versione nuova e un po' quella di prima: senza questo limite la pagina girerebbe in tondo.
+ */
+const UNA_VOLTA_OGNI = 10 * 60 * 1000;
+const RICORDO = 'scacchi-zerouno:ricaricato-da-solo';
 
 /** Vero se la pagina era gia' controllata da un service worker. */
 let eraControllata = false;
@@ -33,9 +51,60 @@ const controllataAllApertura = 'serviceWorker' in navigator && Boolean(navigator
 if ('serviceWorker' in navigator) {
     eraControllata = Boolean(navigator.serviceWorker.controller);
     navigator.serviceWorker.addEventListener('controllerchange', () => {
-        if (eraControllata) showUpdateBanner();
+        if (eraControllata) versioneNuova();
         eraControllata = true;
     });
+}
+
+/** Quando la persona ha toccato lo schermo o la tastiera l'ultima volta. */
+let ultimoTocco = 0;
+let aspetta = null;
+
+/**
+ * Nella pagina di casa, senza niente aperto sopra e senza una partita: ricaricare non toglie niente a
+ * nessuno. Chi ha toccato «Entra in partita» sta ancora qui mentre la rete risponde, e il codice
+ * dell'invito non e' piu' nell'indirizzo: ricaricando lo perderebbe. Un avviso si lascia leggere.
+ */
+function aCasa() {
+    const { vista, pagina } = document.body.dataset;
+    return vista === 'menu' && pagina === 'home' && !state.currentMatchId && !state.staEntrando
+        && !document.querySelector('.zu-velo:not(.hidden), .zu-pop:not(.hidden), .zu-attesa:not(.hidden), .zu-toast')
+        && !/^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement?.tagName);
+}
+
+function fermo() {
+    return Date.now() - ultimoTocco >= (state.gameMode === 'online' ? FERMO_DOPO_ONLINE : FERMO_DA);
+}
+
+/** Si e' gia' ricaricato da poco? Se non lo si puo' ricordare si dice di si': meglio la fascia di un giro senza fine. */
+function daPoco() {
+    try {
+        return Date.now() - Number(sessionStorage.getItem(RICORDO)) < UNA_VOLTA_OGNI;
+    } catch (err) {
+        return true;
+    }
+}
+
+function ricaricaDaSolo() {
+    clearInterval(aspetta);
+    aspetta = null;
+    try {
+        sessionStorage.setItem(RICORDO, String(Date.now()));
+    } catch (err) {
+        showUpdateBanner();
+        return;
+    }
+    window.location.reload();
+}
+
+/** La versione nuova e' pronta: chi e' fermo a casa la riceve subito, gli altri quando ci tornano. */
+function versioneNuova() {
+    if (daPoco()) {
+        showUpdateBanner();
+        return;
+    }
+    if (!aCasa()) showUpdateBanner();
+    if (!aspetta) aspetta = setInterval(() => { if (aCasa() && fermo()) ricaricaDaSolo(); }, 500);
 }
 
 function showUpdateBanner() {
@@ -74,6 +143,10 @@ function showUpdateBanner() {
 export function registerServiceWorker() {
     if (!('serviceWorker' in navigator)) return;
 
+    for (const gesto of ['pointerdown', 'keydown']) {
+        document.addEventListener(gesto, () => { ultimoTocco = Date.now(); }, { capture: true, passive: true });
+    }
+
     navigator.serviceWorker
         .register('sw.js')
         .then((reg) => {
@@ -87,7 +160,7 @@ export function registerServiceWorker() {
                 if (!nuovo) return;
                 nuovo.addEventListener('statechange', () => {
                     if (nuovo.state === 'activated' && controllataAllApertura && navigator.serviceWorker.controller) {
-                        showUpdateBanner();
+                        versioneNuova();
                     }
                 });
             });
