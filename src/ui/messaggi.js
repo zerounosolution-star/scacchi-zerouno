@@ -331,7 +331,8 @@ function disegna() {
     // A partita finita con l'altro ancora li': salutarlo, invece di invitare un amico
     mostra('modalScriviBtn', pronta);
     mostra('challengeFriendBtn', !pronta);
-    if (pronta) el('modalScriviBtn').textContent = `Saluta ${nomeScelto() || 'l\'avversario'}`;
+    // Nella barra c'e' scritto «Saluta»; chi, lo sente chi usa un lettore di schermo
+    if (pronta) el('modalScriviBtn').setAttribute('aria-label', `Saluta ${nomeScelto() || 'l\'avversario'}`);
 
     dilloSulBottone();
 }
@@ -357,17 +358,13 @@ function contaIlFumetto() {
     if (!document.hidden) svegliaFumetto = setTimeout(nascondiFumetto, FUMETTO_MS);
 }
 
-/** A partita finita il foglio copre tutto: quello che l'altro scrive si legge li'. */
+/**
+ * A partita finita la pagina copre tutto: quello che l'altro scrive si legge li', sopra il titolo.
+ * Sta fuori dalla fila (styles.css), e i bottoni restano sotto il dito.
+ */
 function scriviNelFoglio(testo) {
-    const riga = el('modalMessaggio');
-    const bottoni = () => el('modalPlayAgainBtn').getBoundingClientRect().top;
-    const prima = bottoni();
-    riga.textContent = `${chiScrive()}: ${testo}`;
+    el('modalMessaggio').textContent = `${chiScrive()}: ${testo}`;
     mostra('modalMessaggio', true);
-    // Una riga in piu' spinge giu' i bottoni: scorre il foglio, e loro restano sotto il dito
-    riga.parentElement.scrollTop += bottoni() - prima;
-    // Sul computer un foglio corto sta in mezzo allo schermo e non ha niente da scorrere
-    if (Math.abs(bottoni() - prima) > 1) spostato = performance.now();
 }
 
 function arrivato(testo) {

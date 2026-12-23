@@ -342,7 +342,7 @@ export async function creaScena({ tela, suoniAccesi, calmo, livello: voluto, cam
             fra(0.75, () => { if (finita) abbatti(re, daDove); });
         });
         sveglia();
-        return calmo() ? 1300 : re ? 4300 : 2200;
+        return calmo() ? 1300 : re ? 4000 : 2200;
     }
 
     /**
@@ -452,9 +452,13 @@ export async function creaScena({ tela, suoniAccesi, calmo, livello: voluto, cam
     const attese = [];
     let gioco = 0;                                   // 1 mentre si gioca: immagine pulita. 0 nel menu e nel finale: cinema
     const fra = (secondi, cosa) => attese.push({ quando: tempo + secondi, cosa });
-    let gira = 0, ultimo = 0, sveglioFino = 0, scala = 1, lenti = 0, conto = 0, somma = 0, vista = true, spenta = false, quadri = 0, ultimaMisura = 60, veloci = 0, tetto = 2, provaDopo = 0;
+    let gira = 0, inCorso = false, ultimo = 0, sveglioFino = 0, scala = 1, lenti = 0, conto = 0, somma = 0, vista = true, spenta = false, quadri = 0, ultimaMisura = 60, veloci = 0, tetto = 2, provaDopo = 0;
     const esposizione = { get value() { return renderer.toneMappingExposure; }, set value(v) { renderer.toneMappingExposure = v; } };
-    const sveglia = () => { sveglioFino = tempo + 6; if (nitida && gira) { cancelAnimationFrame(gira); gira = 0; } if (!gira && vista && !spenta) { ultimo = 0; gira = requestAnimationFrame(quadro); } };
+    /**
+     * Rimette in moto i quadri. Da dentro un quadro non ne chiede un altro, perche' lo fa lui quando ha finito:
+     * i giri diventavano due, e da quando il re cadeva ogni quadro si disegnava due volte (23.12.2026).
+     */
+    const sveglia = () => { sveglioFino = tempo + 6; if (inCorso) { chiamata = true; return; } if (nitida && gira) { cancelAnimationFrame(gira); gira = 0; } if (!gira && vista && !spenta) { ultimo = 0; gira = requestAnimationFrame(quadro); } };
 
     function passo(dt) {
         ritmo += (ritmoMeta - ritmo) * (1 - Math.exp(-dt * 5.5));
@@ -514,6 +518,7 @@ export async function creaScena({ tela, suoniAccesi, calmo, livello: voluto, cam
     function quadro(ora) {
         gira = 0;
         if (!vista || spenta) return;
+        if (ora < zittaFino) { ultimo = 0; gira = requestAnimationFrame(quadro); return; }
         const riposo = tempo > sveglioFino && regia.modo === 'partita';
         // A riposo bastano meno quadri: la luce si muove piano. Dopo un po' che nessuno tocca, ci si ferma: e' batteria
         if (riposo && !chiamata && ultimo && ora - ultimo < 48) { gira = requestAnimationFrame(quadro); return; }
@@ -521,14 +526,17 @@ export async function creaScena({ tela, suoniAccesi, calmo, livello: voluto, cam
         const dt = ultimo ? Math.min(0.05, (ora - ultimo) / 1000) : 1 / 60;
         if (ultimo && !riposo) misuraLentezza(ora - ultimo);
         ultimo = ora;
-        const mosso = passo(dt); if (mosso) sveglioFino = Math.max(sveglioFino, tempo + 1.5);
+        let mosso; inCorso = true; try { mosso = passo(dt); } finally { inCorso = false; }
+        if (mosso) sveglioFino = Math.max(sveglioFino, tempo + 1.5);
         // Dove si disegna in piccolo per stare al passo, appena tutto e' fermo si torna alla misura piena:
         // mentre si pensa la scacchiera e' sempre nitida
-        fermoDa = mosso || regia.modo !== 'partita' || (finita && !finita.guardata) ? 0 : fermoDa + dt;
+        // E nella pagina della fine, dove accanto va un video
+        fermoDa = mosso || !(paginaAperta || regia.modo === 'partita' && (!finita || finita.guardata)) ? 0 : fermoDa + dt;
         const piena = Boolean(lente) && fermoDa > 0.08 && !attese.length;
         if (piena !== nitida) { nitida = piena; lente.finale.uNetto.value = nitida ? 0.34 : 0.22; misuraDisegno(); }
-        if (nitida) { passata = 0; stampa(); return; }
+        if (nitida) { passata = 0; stampa(ora); return; }
         disegna();
+        if (paginaAperta && fermoDa > 0.3 && !attese.length && !chiamata) return;
         if (regia.modo !== 'menu' && (!finita || finita.guardata) && tempo > sveglioFino + 40) return;
         gira = requestAnimationFrame(quadro);
     }
@@ -537,9 +545,10 @@ export async function creaScena({ tela, suoniAccesi, calmo, livello: voluto, cam
      * Tutto e' fermo: la scacchiera si disegna alla misura vera dello schermo, piu' volte, e poi non
      * si tocca piu'. Chi pensa ha davanti l'immagine migliore, e la batteria riposa. Riparte sveglia().
      */
-    function stampa() {
+    function stampa(ora) {
         gira = 0;
         if (!vista || spenta) return;
+        if (ora < zittaFino) { gira = requestAnimationFrame(stampa); return; }
         if (chiamata) { ultimo = 0; gira = requestAnimationFrame(quadro); return; }
         prepara(); lente.raffina(scena, camera, tempo, passata); quadri++;
         if (++passata < PASSATE) gira = requestAnimationFrame(stampa);
@@ -563,6 +572,17 @@ export async function creaScena({ tela, suoniAccesi, calmo, livello: voluto, cam
         }
     }
 
+    let paginaAperta = false, zittaFino = 0;
+    /**
+     * La pagina della fine si apre o si chiude. Mentre si muove lei la scena aspetta: tutte e due insieme,
+     * sulle schede video deboli, andavano a scatti (misurato il 23.12.2026: un quadro ogni 60 ms). Se il re
+     * sta ancora cadendo no, resterebbe a mezz'aria.
+     */
+    function sipario(aperta) {
+        paginaAperta = aperta;
+        zittaFino = calmo() || attese.length || pezzi.some((p) => p.anima) ? 0 : performance.now() + (aperta ? 800 : 200);
+        sveglia();
+    }
     let largo = 0, altoTela = 0, stretto = false, fitto = 1, minima = 0.55, disegnoLargo = 1, disegnoAlto = 1, nitida = false, passata = 0, fermoDa = 0, chiamata = false, svuotata = false;
     function applicaMisura() {
         // Il conto e' in punti da disegnare, non in densita': sul telefono la tela e' piccola e puo' essere nitida
@@ -590,12 +610,13 @@ export async function creaScena({ tela, suoniAccesi, calmo, livello: voluto, cam
      * @param {DOMRect} r  dove sta la tela
      * @param {DOMRect} s  dove deve stare la scacchiera
      * @param {boolean} [tutto]  a schermo intero, con i comandi alla destra della scacchiera
+     * @param {boolean} [pagina]  c'e', o sta per arrivare, la pagina della fine: `s` e' il posto che lascia
      */
-    function misura(r, s, tutto = false) {
+    function misura(r, s, tutto = false, pagina = false) {
         if (r.width < 2 || r.height < 2) return;
         if (stretto !== r.width < r.height || intero !== tutto) { stretto = r.width < r.height; intero = tutto; rimettiALato(); }
         if (Math.abs(r.width - largo) > 0.5 || Math.abs(r.height - altoTela) > 0.5) { largo = r.width; altoTela = r.height; applicaMisura(); svuotata = quadri > 0; }
-        regia.misura({ x0: (s.left - r.left) / r.width * 2 - 1, x1: (s.right - r.left) / r.width * 2 - 1, y0: 1 - (s.bottom - r.top) / r.height * 2, y1: 1 - (s.top - r.top) / r.height * 2 }, r.width / r.height);
+        regia.misura({ x0: (s.left - r.left) / r.width * 2 - 1, x1: (s.right - r.left) / r.width * 2 - 1, y0: 1 - (s.bottom - r.top) / r.height * 2, y1: 1 - (s.top - r.top) / r.height * 2 }, r.width / r.height, pagina);
         // Cambiare misura svuota la tela, e chi ci guarda vedrebbe un lampo nero: si ridisegna prima che lo schermo si aggiorni
         if (svuotata && !spenta) { svuotata = false; passo(0); disegna(); }
         sveglia();
@@ -604,7 +625,7 @@ export async function creaScena({ tela, suoniAccesi, calmo, livello: voluto, cam
     await tavolo.tema(temaOra);
     return {
         renderer, camera, regia, luci, suono, pezzi, scheda, livello,
-        aggiorna, misura, casaSotto, trascina, fine: fine_, guarda, sveglia,
+        aggiorna, misura, casaSotto, trascina, fine: fine_, guarda, sipario, sveglia,
         /** Disegna una volta tutto, cosi' il primo quadro vero non inciampa. */
         async scalda() { tavolo.contatti.aggiorna(pezzi); passo(1 / 60); await renderer.compileAsync(scena, camera); renderer.shadowMap.needsUpdate = true; disegna(); if (lente) { luci.ombraAccento(true); lente.prepara(scena, camera); luci.ombraAccento(false); } },
         mostra(si) { vista = si; if (si) sveglia(); else suono.dormi(); },

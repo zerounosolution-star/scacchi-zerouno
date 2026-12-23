@@ -120,9 +120,6 @@ export const state = {
     soundEnabled: true,
     moveSynth: null,
 
-    // --- Video del canale ---
-    lastPlayedVideoId: null,
-
     // --- Firebase e multiplayer ---
     db: null,
     auth: null,

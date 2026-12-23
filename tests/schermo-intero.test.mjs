@@ -114,7 +114,7 @@ test('schermo intero: un video a schermo intero non sposta il gioco che c\'e\' s
 });
 
 test('schermo intero: in partita spariscono testata, condividi e piede, e si torna indietro', () => {
-    const stile = leggi('src/css/styles.css'), sezione = stile.slice(stile.indexOf('15. SCHERMO INTERO')), pagina = leggi('index.html');
+    const stile = leggi('src/css/styles.css'), sezione = stile.slice(stile.indexOf('15. SCHERMO INTERO'), stile.indexOf('16. LA FINE DELLA PARTITA')), pagina = leggi('index.html');
     assert.match(pagina, /<button id="riduciBtn"[^>]*aria-label="Schermo normale: esci dallo schermo intero"/, 'il nome letto deve cominciare con le parole che si vedono');
     assert.match(pagina, /<span class="zu-tasto__etichetta">Schermo normale<\/span>/);
     assert.match(sezione, /\.zu-solo-intero \{ display: none; \}\n\[data-intero="1"\] \.zu-solo-intero \{ display: inline-flex; \}/);
@@ -129,7 +129,7 @@ test('schermo intero: in partita spariscono testata, condividi e piede, e si tor
 });
 
 test('schermo intero: l\'orologio non si sposta, e sul tablet in piedi i comandi riempiono la riga', () => {
-    const stile = leggi('src/css/styles.css'), sezione = stile.slice(stile.indexOf('15. SCHERMO INTERO'));
+    const stile = leggi('src/css/styles.css'), sezione = stile.slice(stile.indexOf('15. SCHERMO INTERO'), stile.indexOf('16. LA FINE DELLA PARTITA'));
     const blocco = (inizio) => { const da = sezione.indexOf(inizio); assert.ok(da >= 0, `manca ${inizio}`); return sezione.slice(da, sezione.indexOf('\n}\n', da)); };
     // I pezzi presi sotto il nome lo allungavano, e l'orologio scendeva: stanno oltre l'orologio, e in 3D solo accanto alla scacchiera
     const largo = blocco('@media (orientation: landscape) {');

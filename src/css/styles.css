@@ -1229,8 +1229,9 @@ body[data-attesa] #turnIndicatorDot { display: none; }
 .zu-attesa[data-modo="cerca"] .zu-solo-invito { display: none !important; }
 
 /* ============================================================================
-   8. I FOGLI: sostegno, condivisione, fine partita
+   8. I FOGLI: sostegno, condivisione, domande
    Sul telefono salgono dal basso, sul computer stanno al centro.
+   La fine della partita e' una pagina: sta nella sezione 16.
    ========================================================================= */
 
 .zu-velo {
@@ -1330,27 +1331,6 @@ body[data-attesa] #turnIndicatorDot { display: none; }
 .zu-social--facebook .zu-social__marchio { background: #0866FF; }
 .zu-social--youtube .zu-social__marchio { background: #FF0033; }
 .zu-social--tiktok .zu-social__marchio { background: #010101; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14), -2px -2px 0 -1px rgba(37, 244, 238, 0.85), 2px 2px 0 -1px rgba(254, 44, 85, 0.85); }
-
-/* Fine partita */
-.zu-esito { text-align: left; overflow-anchor: none; } /* lo scorrimento lo tiene fermo ui/messaggi.js */
-#modalOutcomeTitle {
-    font-family: 'Cormorant Garamond', Georgia, serif;
-    font-size: 40px;
-    font-weight: 600;
-    line-height: 1.05;
-    letter-spacing: -0.015em;
-    color: var(--text);
-}
-#modalOutcomeTitle[data-esito="vinto"] { color: var(--accent-2); }
-#modalOutcomeSubtitle { margin-top: 6px; font-size: 15px; color: var(--text-2); }
-
-.zu-video { margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--line); }
-.zu-video__testa { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
-.zu-video__titolo { font-size: 14px; font-weight: 600; color: var(--text); }
-.zu-video__schermo { position: relative; width: 100%; aspect-ratio: 16 / 9; overflow: hidden; border-radius: var(--r-md); background: #000; border: 1px solid var(--line); }
-.zu-video__schermo iframe { width: 100%; height: 100%; border: 0; }
-.zu-video__piede { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 8px; }
-#directVideoYoutubeLink { min-width: 0; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: 13px; line-height: 1.4; color: var(--text-2); }
 
 /* Condividi */
 .zu-link-pronto {
@@ -2343,19 +2323,6 @@ body[data-allenatore="1"] .zu-allenatore { display: block; }
 }
 .zu-messaggi:focus { outline: none; }
 
-/* Quello che l'altro manda a partita finita, nel foglio dell'esito */
-.zu-esito__messaggio {
-    width: fit-content;
-    max-width: 100%;
-    margin-top: 12px;
-    padding: 8px 12px;
-    border-radius: 12px 12px 12px 4px;
-    background: var(--surface-3);
-    font-size: 15px;
-    line-height: 1.4;
-    overflow-wrap: anywhere;
-}
-#modalOutcomeTitle:focus { outline: none; }
 
 /* --- Sul telefono: un bottone, e il pannello in basso ------------------- */
 
@@ -2967,4 +2934,300 @@ body[data-allenatore="1"] .zu-allenatore { display: block; }
     [data-intero="1"] body[data-allenatore="1"] .zu-allenatore__azioni { grid-area: 1 / 2 / 3 / 3; flex-flow: column; justify-content: center; margin-top: 0; }
     [data-intero="1"] body[data-allenatore="1"] .zu-allenatore__azioni .zu-btn { flex: none; max-width: 108px; padding-inline: 12px; font-size: 14px; line-height: 1.2; }
     [data-intero="1"] body[data-vista="partita"][data-allenatore="1"] .zu-comando { min-height: 50px; padding-block: 5px 4px; }
+}
+
+/* ============================================================================
+   16. LA FINE DELLA PARTITA (23.12.2026)
+
+   Il titolare: «aggiusta anche questo menu, piu' fluido e in armonia con il sito attuale».
+   Era un riquadro nero sopra quattro quinti dello schermo, con i bottoni in fila. Adesso e'
+   una pagina come la home: la scacchiera resta in vista, le parole ci stanno sopra, e il
+   tasto d'oro e la barra stanno allo stesso posto.
+
+   Il video sta in piedi, com'e' nato: coricato, YouTube gli metteva due fasce nere e tutti i
+   suoi comandi. Sotto i 200 per 200 punti il lettore non si puo' usare, e sopra non ci va
+   niente: sono le regole di YouTube.
+   ========================================================================= */
+
+.zu-fine {
+    --video-alto: clamp(260px, 100dvh - 490px, 356px);
+    --video-largo: max(200px, var(--video-alto) * 0.5625);
+    /* Quanto sale quello che si legge, dal fondo dello schermo: il velo si misura da qui */
+    --salita: calc(var(--barra-cima) + 104px + var(--video-alto));
+    --velo-pieno: 292px;
+    /* In alto la testata si spegne, e il nero della pagina deve finire dentro a quello della scena */
+    --velo-alto: var(--testata);
+    background: none;
+    animation: none;
+    transition: display 0.24s allow-discrete;
+}
+/* Il velo: scuro dietro alle parole, niente sulla scacchiera */
+.zu-fine::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background:
+        linear-gradient(to bottom, rgb(var(--fondo)) var(--velo-alto), rgba(var(--fondo), 0) calc(var(--velo-alto) + 72px)),
+        linear-gradient(to top, rgb(var(--fondo)) calc(var(--barra-cima) + var(--velo-pieno) * 0.55), rgba(var(--fondo), 0.86) calc(var(--barra-cima) + var(--velo-pieno)), rgba(var(--fondo), 0) calc(var(--salita) + 64px));
+    transition: opacity 0.24s ease;
+    animation: zu-velo-entra 0.4s ease backwards;
+}
+
+.zu-fine__corpo {
+    position: relative;
+    display: grid;
+    grid-template:
+        "parole video" 1fr
+        "altro  video" auto
+        "via    via" auto / minmax(0, 1fr) var(--video-largo);
+    column-gap: 16px;
+    width: 100%;
+    max-width: 560px;
+    padding: 0 20px calc(var(--barra-cima) + 16px);
+}
+
+.zu-fine__parole { position: relative; grid-area: parole; align-self: end; padding-bottom: 6px; text-shadow: 0 0 10px rgba(var(--fondo), 0.75), 0 0 28px rgb(var(--fondo)); }
+.zu-fine__titolo {
+    font-family: 'Cormorant Garamond', Georgia, serif;
+    /* Accanto al video la colonna e' stretta: «Vince il» ci deve stare su una riga anche a 360 punti */
+    font-size: clamp(34px, (100vw - 256px) * 0.345, 60px);
+    font-weight: 600;
+    line-height: 0.95;
+    letter-spacing: -0.02em;
+    color: var(--text);
+}
+.zu-fine__titolo:focus, .zu-fine__titolo:focus-visible { outline: none; }
+.zu-fine__titolo[data-esito="vinto"] { color: var(--accent-2); }
+.zu-fine__motivo { margin-top: 10px; font-size: 15px; line-height: 1.35; color: var(--text-2); text-wrap: balance; }
+/* Quello che l'altro manda: sta sopra il titolo, fuori dalla fila. Cosi' niente si sposta sotto il dito */
+.zu-fine__messaggio {
+    position: absolute;
+    left: 0;
+    bottom: calc(100% + 12px);
+    width: max-content;
+    max-width: 100%;
+    padding: 8px 12px;
+    border-radius: 14px 14px 14px 4px;
+    background: var(--text);
+    color: var(--accent-ink);
+    font-size: 15px;
+    line-height: 1.35;
+    text-shadow: none;
+    overflow-wrap: anywhere;
+}
+.zu-fine .zu-via { grid-area: via; margin-top: 16px; }
+.zu-via__perche:empty { display: none; }
+
+.zu-video { display: contents; }
+.zu-video__schermo {
+    position: relative;
+    grid-area: video;
+    width: var(--video-largo);
+    height: var(--video-alto);
+    overflow: hidden;
+    border-radius: 18px;
+    /* In alto la luce della lampada */
+    background: radial-gradient(120% 62% at 50% 0, rgba(255, 210, 130, 0.17), rgba(255, 210, 130, 0)) var(--surface);
+    /* Un filo, senza ombra: cadeva sul tasto d'oro */
+    box-shadow: 0 0 0 1px rgba(242, 236, 225, 0.16);
+}
+/* Il cartello, come nel cinema muto: il titolo, e poi parte il film */
+.zu-video__cartello {
+    position: relative;
+    grid-area: video;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    gap: 8px;
+    padding: 20px 18px;
+    color: var(--text);
+    text-decoration: none;
+}
+.zu-video__chi { font-size: 13px; line-height: 1.35; color: var(--text-2); }
+.zu-video__nome {
+    font-family: 'Cormorant Garamond', Georgia, serif;
+    font-size: 25px;
+    font-weight: 600;
+    line-height: 1.06;
+    letter-spacing: -0.005em;
+    transition: color 0.16s ease;
+}
+.zu-video__cartello:hover .zu-video__nome { color: var(--accent-2); }
+.zu-video__schermo iframe {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border: 0;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.18s ease;
+}
+.zu-video[data-pronto="1"] iframe { opacity: 1; pointer-events: auto; transition: opacity 0.4s ease 0.1s; }
+
+.zu-video__altro {
+    grid-area: altro;
+    justify-self: start;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: var(--tap);
+    /* Il segno, non il suo riquadro, sta in riga con «Scacco matto» */
+    margin-left: -13px;
+    padding: 0 8px;
+    border: 0;
+    border-radius: var(--r-md);
+    background: transparent;
+    color: var(--text-2);
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 1.2;
+    white-space: nowrap;
+    transition: color 0.16s ease, background-color 0.16s ease;
+}
+.zu-video__altro .zu-ico { width: 19px; height: 19px; color: var(--accent); }
+.zu-video__altro:hover { color: var(--text); background: rgba(242, 236, 225, 0.05); }
+
+@media (max-width: 379.98px) { .zu-video__altro { gap: 6px; padding-right: 0; font-size: 13px; } }
+/* I pieghevoli da chiusi: su una riga toccherebbe il video */
+@media (max-width: 351.98px) { .zu-video__altro { white-space: normal; text-align: left; } }
+
+/* A schermo intero la scena arriva gia' in cima. Con la scacchiera piatta li' non c'e' niente da coprire */
+[data-intero="1"] .zu-fine { --velo-alto: 0px; }
+html:not([data-tre="1"]) .zu-fine { --velo-alto: -82px; }
+
+/* La stessa barra del menu, con quello che serve adesso */
+body[data-vista="partita"] .zu-fine .zu-barra { display: grid; }
+.zu-fine .zu-barra__tasto { text-decoration: none; }
+.zu-fine .zu-barra__tasto:active { color: #FFF4DC; }
+.zu-ico__pieno { fill: currentColor; stroke: none; opacity: 0.6; }
+
+/* Sotto si spegne quello che serviva a giocare: resta la scacchiera. In fretta, prima che entrino i tasti nuovi: se no
+   per un decimo di secondo si leggevano insieme. Chiudendo torna con calma */
+body[data-vista="partita"] :is(.zu-testata, .zu-installa, .zu-posto, .zu-partita, .zu-piede) { transition: opacity 0.36s ease; }
+body[data-fine="1"] :is(.zu-testata, .zu-installa, .zu-posto, .zu-partita, .zu-piede) { opacity: 0; transition-duration: 0.14s; }
+/* La partita sotto sta ferma, anche con la rotella. Sul computer la barra di scorrimento se ne va e il suo posto
+   resta vuoto (--barra-scorre la misura ui/gameover.js): aprendo e chiudendo niente si sposta di lato */
+body[data-fine="1"] { overflow: hidden; padding-right: var(--barra-scorre, 0px); }
+.zu-fine.hidden { right: calc(var(--barra-scorre, 0px) * -1); }
+body[data-fine="1"] #toastContainer { bottom: calc(var(--barra-cima) + 12px); }
+body[data-fine="1"] .zu-update-banner { top: calc(env(safe-area-inset-top) + 8px); bottom: auto; }
+@media (max-width: 899.98px) {
+    /* Il cartello torna quando il film di prima se n'e' andato: insieme non si legge ne' l'uno ne' l'altro */
+    .zu-video__cartello { transition: opacity 0.2s ease 0.16s; }
+    /* Sopra al film non resta niente, nemmeno per il tasto Tab */
+    .zu-video[data-pronto="1"] .zu-video__cartello { visibility: hidden; opacity: 0; transition: opacity 0.16s ease, visibility 0s 0.16s; }
+}
+
+/* Con la scacchiera piatta sale lei, dov'erano la testata e il nome: le parole e il video la coprono meno */
+@media (max-width: 899.98px) and (orientation: portrait) {
+    html:not([data-tre="1"]) #boardWrapper { transition: translate 0.5s var(--esce); }
+    html:not([data-tre="1"]) body[data-fine="1"] #boardWrapper { translate: 0 min(0px, env(safe-area-inset-top) + 16px - var(--cima-tavola, 0px)); }
+}
+
+/* --- Come entra e come esce ------------------------------------------------
+   Entra un pezzo dopo l'altro, dall'alto in basso; esce tutto insieme, in meta' tempo. Chi preme
+   un tasto non aspetta: per il gioco la pagina e' gia' chiusa, qui si dissolve soltanto */
+@keyframes zu-fine-sale { from { opacity: 0; translate: 0 22px; } }
+.zu-fine :is(.zu-fine__parole, .zu-video__schermo, .zu-video__cartello, .zu-video__altro, .zu-via, .zu-barra) { animation: zu-fine-sale 0.62s var(--esce) backwards; }
+.zu-fine :is(.zu-video__schermo, .zu-video__cartello) { animation-delay: 0.06s; }
+.zu-fine .zu-video__altro { animation-delay: 0.1s; }
+.zu-fine .zu-via { animation-delay: 0.16s; }
+.zu-fine .zu-barra { animation-delay: 0.22s; }
+.zu-fine.hidden::before { opacity: 0; animation: none; }
+.zu-fine.hidden :is(.zu-fine__parole, .zu-video__schermo, .zu-video__cartello, .zu-video__altro, .zu-via, .zu-barra) {
+    opacity: 0;
+    translate: 0 10px;
+    animation: none;
+    transition: opacity 0.18s ease, translate 0.24s ease;
+}
+/* Mentre si dissolve i suoi tasti non valgono piu': un doppio tocco non comincia due partite */
+.zu-fine.hidden > * { pointer-events: none; }
+/* Ancora chiusa, si misura quanto posto prende (tre/avvio.js): nessuno la vede */
+.zu-fine--misura.hidden { display: flex !important; visibility: hidden; transition: none; }
+
+/* --- Le altre misure ------------------------------------------------------- */
+
+/* Telefono in 3D: la scena si adatta al posto che resta, e il video puo' crescere finche' le fasce nere spariscono */
+@media (max-width: 599.98px) and (orientation: portrait) {
+    [data-tre="1"] .zu-fine { --video-alto: clamp(260px, 100dvh - 407px, 356px); }
+}
+/* Tablet in piedi: c'e' posto per un video piu' grande */
+@media (min-width: 600px) and (max-width: 899.98px) and (min-height: 860px) {
+    .zu-fine { --video-alto: clamp(356px, 100dvh - 640px, 427px); }
+}
+/* Schermi bassi o stretti: prima la scacchiera e «Gioca ancora». Il video lo lascia stare (ui/gameover.js non lo carica) */
+@media (max-width: 899.98px) and (orientation: portrait) and (max-height: 609.98px), (max-width: 343.98px), (max-width: 639.98px) and (orientation: landscape) {
+    .zu-fine { --salita: calc(var(--barra-cima) + 200px); --velo-pieno: 196px; }
+    .zu-fine__corpo { grid-template: "parole" auto "via" auto / minmax(0, 1fr); }
+    .zu-fine :is(.zu-video__schermo, .zu-video__cartello, .zu-video__altro) { display: none; }
+    .zu-fine__titolo { font-size: clamp(44px, 14vw, 60px); }
+}
+/* Il telefono di lato: come nel menu, la scacchiera a sinistra con la barra sotto, il resto a destra */
+@media (max-width: 899.98px) and (orientation: landscape) and (max-height: 520px) {
+    .zu-fine { --video-alto: min(356px, 100dvh - 16px); --video-largo: 200px; align-items: stretch; justify-content: flex-end; }
+    .zu-fine::before {
+        background: linear-gradient(to left, rgba(var(--fondo), 0.95) 44%, rgba(var(--fondo), 0.86) 56%, rgba(var(--fondo), 0) 78%), linear-gradient(to bottom, rgb(var(--fondo)) var(--velo-alto), rgba(var(--fondo), 0) calc(var(--velo-alto) + 56px));
+    }
+    .zu-fine__corpo {
+        grid-template:
+            "parole video" 1fr
+            "altro  video" auto
+            "via    video" auto / minmax(0, 1fr) var(--video-largo);
+        width: 56%;
+        max-width: 480px;
+        padding: 8px max(8px, env(safe-area-inset-right)) 8px 0;
+    }
+    .zu-fine :is(.zu-video__schermo, .zu-video__cartello) { align-self: end; height: var(--video-alto); }
+    html:not([data-tre="1"]) .zu-fine::before { background: linear-gradient(to left, rgb(var(--fondo)) 57%, rgba(var(--fondo), 0) 74%); }
+    .zu-fine .zu-via { margin-top: 8px; padding: 12px 16px; }
+    .zu-fine .zu-via__segno { display: none; }
+    .zu-fine .zu-barra { width: calc(44% - 16px); }
+    .zu-fine__titolo { font-size: 44px; }
+}
+/* Accanto al video, sui piu' corti, il tasto e' stretto: basta il nome */
+@media (max-width: 779.98px) and (orientation: landscape) and (max-height: 520px) {
+    .zu-fine .zu-via { justify-content: center; padding-inline: 8px; text-align: center; }
+    .zu-fine .zu-via__nome { font-size: 18px; }
+    .zu-fine .zu-via__perche { display: none; }
+}
+@media (max-width: 639.98px) and (orientation: landscape) and (max-height: 520px) {
+    .zu-fine__corpo { grid-template: "parole" 1fr "via" auto / minmax(0, 1fr); width: calc(50% - 12px); }
+    .zu-fine .zu-barra { width: calc(50% - 12px); }
+}
+/* Il computer: a destra le parole, il tasto e il video; la barra sotto la scacchiera, come nel menu */
+@media (min-width: 900px) {
+    .zu-fine { --video-alto: clamp(260px, 100dvh - 320px, 356px); align-items: stretch; justify-content: flex-end; padding: 0; }
+    .zu-fine::before { background: none; }
+    [data-tre="1"] .zu-fine::before {
+        background:
+            linear-gradient(to bottom, rgb(var(--fondo)) var(--velo-alto), rgba(var(--fondo), 0) calc(var(--velo-alto) + 82px)),
+            linear-gradient(to left, rgba(var(--fondo), 0.92) 360px, rgba(var(--fondo), 0.86) 420px, rgba(var(--fondo), 0.68) 480px, rgba(var(--fondo), 0.44) 540px, rgba(var(--fondo), 0.21) 600px, rgba(var(--fondo), 0.07) 655px, rgba(var(--fondo), 0) 700px);
+    }
+    .zu-fine__corpo {
+        grid-template:
+            "parole parole" auto
+            "via    via" auto
+            "video  cartello" auto
+            "video  altro" var(--tap) / var(--video-largo) minmax(0, 1fr);
+        align-content: center;
+        width: 380px;
+        max-width: none;
+        margin-right: max(24px, 50vw - 636px);
+        padding: 16px 5px;
+    }
+    [data-tre="1"] .zu-fine__corpo { margin-right: 28px; }
+    .zu-fine__titolo { font-size: 84px; }
+    .zu-fine__motivo { margin-top: 14px; font-size: 17px; }
+    .zu-fine .zu-via { margin-top: 22px; }
+    .zu-fine .zu-video__schermo { margin-top: 28px; }
+    /* Qui il posto c'e': il titolo sta accanto al film, e ci resta */
+    .zu-video__cartello { grid-area: cartello; padding: 0 4px 6px 0; }
+    body[data-fine="1"] #toastContainer { bottom: 24px; }
+    body[data-fine="1"] .zu-update-banner { left: 24px; right: auto; }
+}
+/* Finestre basse: «Vince il Bianco» sono due righe, e a grandezza piena il video uscirebbe sotto */
+@media (min-width: 900px) and (max-height: 719.98px) { .zu-fine__titolo { font-size: 64px; } }
+@media (min-width: 900px) and (max-height: 639.98px) {
+    .zu-fine :is(.zu-video__schermo, .zu-video__cartello, .zu-video__altro) { display: none; }
 }

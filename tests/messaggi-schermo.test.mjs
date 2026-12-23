@@ -175,7 +175,7 @@ test('schermo messaggi: a partita finita si saluta l\'altro per nome, se ne ha s
         await apri();
         await siede({ nome });
         finita();
-        assert.deepEqual([visibile('modalScriviBtn'), el('modalScriviBtn').textContent, visibile('challengeFriendBtn')], [true, scritta, false]);
+        assert.deepEqual([visibile('modalScriviBtn'), el('modalScriviBtn').getAttribute('aria-label'), visibile('challengeFriendBtn')], [true, scritta, false]);
     }
 });
 
@@ -615,26 +615,18 @@ test('tocchi svelti: una fila che va a capo sposta le altre, e quello che si toc
     assert.deepEqual(lui.miei, [{ frase: 'grazie' }]);
 });
 
-test('tocchi svelti: un messaggio nel foglio dell\'esito non sposta i bottoni, e se li sposta il tocco non vale', async () => {
-    await apri();
-    const lui = await siede();
-    finita();
-    const dove = () => el('modalMenuBtn').getBoundingClientRect().top;
-    const prima = dove();
-    lui.manda('bengiocato');
-    assert.deepEqual([dove(), el('gameOverModal').scrollTop], [prima, 40], '«Torna al menu» diventa «Gioca ancora» sotto il dito');
-    assert.equal(dito(el('modalMenuBtn')).fermato, false, 'non si e\' mosso niente: il tocco vale');
-
-    // Sul computer un foglio corto sta al centro e non ha niente da scorrere
-    await apri({ largo: 1280 });
-    const altro = await siede();
-    finita();
-    Object.defineProperty(el('gameOverModal'), 'scrollTop', { get: () => 0, set() {} });
-    altro.manda('bengiocato');
-    assert.equal(dito(el('modalMenuBtn')).sparito, true);
-    assert.equal(el('modalMenuBtn').succede('click', { detail: 0 }).sparito, false, 'un tasto vale sempre');
-    await passano(500);
-    assert.equal(dito(el('modalMenuBtn')).sparito, false);
+test('tocchi svelti: un messaggio a partita finita non sposta i bottoni, e il tocco vale', async () => {
+    // Il messaggio sta fuori dalla fila, sopra il titolo: sotto il dito non si muove niente
+    assert.match(leggi('src/css/styles.css'), /\.zu-fine__messaggio \{\s*position: absolute;[^}]*bottom: calc\(100% \+ 12px\);/);
+    for (const largo of [390, 1280]) {
+        await apri({ largo });
+        const lui = await siede();
+        finita();
+        await passano(500);
+        lui.manda('bengiocato');
+        assert.deepEqual([visibile('modalMessaggio'), el('gameOverModal').scrollTop], [true, 0], `largo ${largo}`);
+        assert.equal(dito(el('modalMenuBtn')).sparito, false);
+    }
 });
 
 test('tocchi svelti: a chi sta scegliendo una frase compare «Gioca ancora» sotto le dita, e non deve partire', async () => {
@@ -893,7 +885,7 @@ test('fine partita: i messaggi continuano, e il foglio dell\'esito li mostra', a
     tocca('messaggiBtn');
     finita();
     assert.equal(stato(), 'si');
-    assert.deepEqual([visibile('modalScriviBtn'), el('modalScriviBtn').textContent, visibile('challengeFriendBtn')], [true, 'Saluta Luca', false]);
+    assert.deepEqual([visibile('modalScriviBtn'), el('modalScriviBtn').getAttribute('aria-label'), visibile('challengeFriendBtn')], [true, 'Saluta Luca', false]);
     await lui.scrive('bengiocato');
     assert.deepEqual([visibile('modalMessaggio'), el('modalMessaggio').textContent], [true, 'Luca: Ben giocato!']);
     assert.equal(visibile('messaggioArrivato'), false, 'il fumetto sta sotto il foglio');
@@ -967,8 +959,6 @@ test('messaggi: la pagina li accende, e il foglio di stile li mostra quando lo d
     // Col testo ingrandito le frasi vanno a capo, e il bottone va sotto «Tocca a te»: prima uscivano dai bordi
     for (const pezzo of ['.zu-messaggi__fila { display: flex; flex-wrap: wrap;', '.zu-frase { flex: 1 1 auto;', 'body[data-online="1"] .zu-stato__testi { min-width: min-content; }']) assert.ok(stile.includes(pezzo), `testo ingrandito: ${pezzo}`);
     assert.match(stile, /\.zu-frase \{[^}]*white-space: nowrap;/);
-    // I bottoni del foglio li tiene fermi il modulo: se lo fa anche il browser si muovono due volte
-    assert.match(stile, /\.zu-esito \{[^}]*overflow-anchor: none;/);
 });
 
 test('online la riga tiene il posto del bottone: quando compare, «Abbandona» non si sposta sotto il dito', () => {

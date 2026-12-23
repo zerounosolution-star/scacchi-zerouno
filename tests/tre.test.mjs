@@ -319,7 +319,7 @@ test('3D: il pezzo cerchiato d\'oro non finisce fuori fuoco', () => {
 test('3D: da fermi la scacchiera e\' alla misura dello schermo, nel menu e\' tutta a fuoco', () => {
     const scena = readFileSync(join(radice, 'src/tre/scena.js'), 'utf8'), regia = readFileSync(join(radice, 'src/tre/regia.js'), 'utf8');
     assert.match(scena, /k = nitida \|\| !lente \? 1 :/, 'da fermi si disegna per intero, non in piccolo');
-    assert.match(scena, /if \(nitida\) \{ passata = 0; stampa\(\); return; \}/, 'e piu\' volte, per i bordi');
+    assert.match(scena, /if \(nitida\) \{ passata = 0; stampa\(ora\); return; \}/, 'e piu\' volte, per i bordi');
     assert.match(scena, /if \(nitida && gira\) \{ cancelAnimationFrame/, 'un tocco durante il fermo immagine non si perde');
     const riprese = regia.slice(regia.indexOf('const RIPRESE'), regia.indexOf('export function creaRegia'));
     const aperture = [...riprese.matchAll(/apertura: ([\d.]+)/g)].map((m) => Number(m[1])), alzate = [...riprese.matchAll(/el: \((\d+)/g)].map((m) => Number(m[1]));
@@ -336,7 +336,7 @@ test('3D: chiuso il foglio del matto, la scacchiera torna chiara e da sopra', ()
     const scena = testo('src/tre/scena.js'), guarda = scena.slice(scena.indexOf('function guarda()'), scena.indexOf('/** Il faro del finale'));
     for (const cosa of ['luci.buio(0)', 'luci.spegni()', 'regia.partita()', 'finita.guardata = true']) assert.ok(guarda.includes(cosa), 'manca ' + cosa);
     assert.match(testo('src/tre/avvio.js'), /setFinaleDiScena\(finale, \(\) => \{ if \(scena\) scena\.guarda\(\); \}\)/);
-    assert.match(testo('src/ui/gameover.js'), /alChiudere: \(\) => \{ fermaVideo\(\); if \(dopoIlFoglio\) dopoIlFoglio\(\); \}/);
+    assert.match(testo('src/ui/gameover.js'), /alChiudere: \(\) => \{ delete document\.body\.dataset\.fine; fermaVideo\(\); if \(dopoIlFoglio\) dopoIlFoglio\(\); \}/);
 });
 
 test('3D: guardata da basso, la scacchiera resta intera, calda e senza velo', () => {

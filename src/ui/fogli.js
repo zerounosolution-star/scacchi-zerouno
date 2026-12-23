@@ -4,7 +4,8 @@
  * Le finestre del gioco (sostegno, condivisione, fine partita, uscita da
  * una partita online) sono «fogli»: sul telefono salgono dal basso, sul
  * computer stanno al centro. Il disegno sta in styles.css; qui c'e' il
- * comportamento, uguale per tutti:
+ * comportamento, uguale per tutti (la fine partita e' una pagina intera,
+ * ma si apre e si chiude allo stesso modo):
  *
  * - si aprono con il fuoco dentro, sul primo comando (o su quello chiesto);
  * - il Tab gira dentro il foglio e non scappa nella pagina sotto;
@@ -43,7 +44,8 @@ export function apriFoglio(id, { fuoco = null, alChiudere = null } = {}) {
     velo.classList.remove('hidden');
     pila.push({ id, prima: document.activeElement, alChiudere });
 
-    const foglio = velo.querySelector('.zu-foglio');
+    // La fine partita non ha un foglio, ha una pagina: il resto e' uguale
+    const foglio = velo.querySelector('.zu-foglio, .zu-fine__corpo');
     if (foglio && !foglio.hasAttribute('tabindex')) foglio.setAttribute('tabindex', '-1');
 
     const scelto = fuoco ? document.getElementById(fuoco) : null;

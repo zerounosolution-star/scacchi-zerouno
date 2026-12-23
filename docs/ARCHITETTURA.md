@@ -604,8 +604,9 @@ Sullo schermo (`ui/messaggi.js`) tre cose che a leggere di corsa sembrano di tro
   una riga in piu' le sposta, i clic del dito non contano per mezzo secondo:
   due tocchi svelti sul fumetto mandavano una frase mai scelta. Quelli fatti con
   un tasto contano sempre;
-- **nel foglio dell'esito scorre il foglio, non i bottoni.** Il messaggio che
-  arriva starebbe sopra, e «Gioca ancora» finirebbe dove c'era «Torna al menu»;
+- **a partita finita il messaggio non sposta i bottoni.** Sta sopra il titolo, fuori dalla
+  fila (`.zu-fine__messaggio`), e «Gioca ancora» resta sotto il dito. Fino alla v51 una riga
+  in piu' li spingeva giu', e si doveva far scorrere il foglio per compensare;
 - **un guasto nei messaggi non ferma la partita.** `online/firestore.js` li chiama
   dentro `senzaFermare()`: l'errore si scrive nella console, e si gioca.
 
@@ -705,6 +706,10 @@ punto, e si somma (`stampa()` in `scena.js`, `raffina()` in `lente.js`). I bordi
 lisci senza una tela enorme, e poi il lavoro si ferma: riparte `sveglia()`. Per questo
 la camera non segue il mouse: ogni movimento toglierebbe la piena misura.
 
+**Un giro solo di quadri.** Chi da dentro un quadro chiama `sveglia()` (lo fa il re quando cade)
+non ne fa partire un secondo: lo segna, e il quadro in corso chiede lui il prossimo (`inCorso` in
+`scena.js`). Fino alla v51 i giri diventavano due, e dal matto in poi ogni quadro si disegnava due volte.
+
 La scacchiera si puo' abbassare a mano fin quasi al tavolo, e da li' la vernice specchiava la
 stanza: un velo grigio sulle case scure. In `tavolo.js` il riflesso cala quanto piu' lo sguardo e'
 radente (`velo`), e `regia.js` rifa' l'inquadratura, cosi' la scacchiera non esce di lato. Le tinte
@@ -765,6 +770,39 @@ che scende sotto di lei, di piu' nella home (`--sfuma`).
 `ui/board.js`: se la partita finisce, ne comincia un'altra o si torna al menu, la domanda
 «Donna, Torre, Alfiere o Cavallo?» se ne va. Prima restava aperta sopra il menu.
 
+## La fine della partita
+
+Dalla v52, richiesta del titolare (23.12.2026): «aggiusta anche questo menu, piu' fluido e in armonia
+con il sito attuale». Era un riquadro nero sopra quattro quinti del telefono; adesso e' una pagina come
+la home, sezione 16 di `styles.css`: la scacchiera resta in vista, le parole ci stanno sopra, «Gioca
+ancora» sta dove nella home sta «Gioca subito», e la barra di vetro ha i suoi tasti.
+
+- **Per il codice e' ancora un foglio** (`ui/fogli.js`): fuoco, Tab, Esc e tocco fuori valgono come
+  per gli altri. `<body data-fine="1">` dice al resto che e' aperta: nomi e comandi si spengono, sul
+  telefono la pagina sotto non scorre.
+- **Una cosa per volta.** Cade il re; un secondo e mezzo prima della pagina la camera lo porta nel posto
+  che lei lascera' libero (`postoDelFinale()` in `tre/avvio.js` la misura quando e' ancora chiusa); entra
+  la pagina, e la scena intanto aspetta (`sipario()` in `scena.js`); poi la scena si stampa nitida e si
+  ferma, e parte il video. Insieme, su una scheda video debole, andavano a scatti: 60 ms a quadro
+  contro 17.
+- **La partita sotto non scorre**, nemmeno con la rotella: se no il re se ne andava da sotto le parole.
+  Sul computer la barra di scorrimento sparisce e il suo posto resta vuoto (`--barra-scorre`), e il tasto
+  d'oro sta dove sta quello della home, al punto.
+- **Chiudendo si dissolve** (`transition: display … allow-discrete`), ma per il gioco e' gia' chiusa: i
+  suoi tasti non valgono piu', cosi' un doppio tocco non comincia due partite. Dove il browser non lo
+  sa fare sparisce e basta.
+- **Il video sta in piedi**, com'e' nato: coricato, YouTube gli metteva due fasce nere. Le sue regole:
+  il lettore e' grande almeno 200 per 200 punti, e sopra non ci va niente. Finche' non e' pronto, nel
+  riquadro c'e' il cartello col titolo. Ogni video ha un lettore nuovo: cambiando l'indirizzo a quello
+  di prima restava una pagina in piu' nella cronologia, e «Indietro» tornava al video.
+- **Prima gli Short nuovi.** L'elenco (`data/videos.js`) ha in cima l'ultimo uscito; ogni telefono si
+  ricorda quelli gia' visti e mostra il piu' nuovo fra gli altri. Visti tutti, ricomincia da quello che
+  non vede da piu' tempo. Aggiungerne uno: in cima, con la data.
+- **Dove il posto e' poco il video non c'e'** (telefoni molto bassi, finestre basse sul computer) e non
+  si carica nemmeno: prima vengono la scacchiera e «Gioca ancora».
+
+Si riprova con il banco della sicurezza, `prove/fine/`: le strade, i tempi dei quadri, le foto.
+
 ## Dove intervenire
 
 | Serve | File |
@@ -781,6 +819,7 @@ che scende sotto di lei, di piu' nella home (`--sfuma`).
 | Cambiare l'aspetto di una casella | `src/css/styles.css`, sezione marcatori |
 | Cambiare la soglia del tempo agli sgoccioli | `src/ui/panels.js`, `LOW_TIME_SECONDS` |
 | Cambiare i video di fine partita | `src/data/videos.js` |
+| Cambiare la pagina di fine partita | `index.html` (`#gameOverModal`), sezione 16 di `src/css/styles.css`, `src/ui/gameover.js`. Se cambia di misura, la camera la segue da sola |
 | Cambiare i permessi del database | `firebase/firestore.rules`, poi `npm run regole` prima di pubblicarle |
 | Far scrivere al gioco un campo nuovo su Firestore | il codice **e** l'elenco dei campi nelle regole (`npm test` lo ricorda) |
 | Cambiare cosa compare nella sala online | `src/online/lobby.js` |

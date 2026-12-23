@@ -168,6 +168,7 @@ spegne «Tocca a te», l'orologio che correva e la riga sotto il titolo.
     ├── messaggi.test.mjs       Test della conversazione: ordine, ritardi, rete che cade, chi esce
     ├── messaggi-schermo.test.mjs  Test dei messaggi sullo schermo e del filo col modulo online
     ├── schermo-intero.test.mjs  Test dello schermo intero: tasto, F11, Esc, i browser che non lo sanno fare
+    ├── fine-partita.test.mjs   Test della pagina di fine partita: tasti, video, chiusura, la scena che aspetta
     ├── promozione.test.mjs     Test della scelta del pezzo, che vale solo per la posizione in cui si apre
     ├── aiuti/                  Un Firebase finto e una pagina finta, per provare fuori dal browser
     └── regole.test.mjs         Test che gioco e regole del database vadano d'accordo

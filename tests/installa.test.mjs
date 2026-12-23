@@ -154,6 +154,13 @@ test("video: ogni voce ha identificativo, titolo e canale conosciuto", () => {
     }
 });
 
+test("video: in cima il piu' nuovo, e titoli puliti", () => {
+    const date = ZEROUNO_VIDEOS.map((v) => v.uscito);
+    for (const d of date) assert.match(d, /^20\d\d-\d\d-\d\d$/, 'senza la data non si sa quale passa davanti');
+    assert.deepEqual(date, [...date].sort().reverse(), 'uno Short nuovo va in cima, se no resta dietro ai vecchi');
+    for (const { title } of ZEROUNO_VIDEOS) assert.ok(!/#|\p{Extended_Pictographic}|\s{2}|^\s|\s$/u.test(title), `titolo da pulire: ${title}`);
+});
+
 test("video: nessun doppione", () => {
     const visti = ZEROUNO_VIDEOS.map((v) => v.id);
     assert.equal(new Set(visti).size, visti.length, 'lo stesso video compare due volte');

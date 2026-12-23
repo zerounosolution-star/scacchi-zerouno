@@ -32,7 +32,9 @@ const RIPRESA_DI = { home: null, gioca: 1, computer: 1, amico: 1, impara: 2, inf
 let scena = null, tela = null, arrivo = null, osservatore = null, fallita = false;
 let giro = 0;                       // ogni accensione e ogni spegnimento ha il suo numero: chi arriva tardi lo vede e si ferma
 let sfilata = null;                 // la partita del menu: { quadri, n, orologio, info }
-let paginaMostrata = null;
+let paginaMostrata = null, fineAperta = false, faPosto = false;
+/** Quanto prima della pagina di fine partita la camera comincia a farle posto. */
+const POSTO_MS = 1500;
 let puntatore = { x: 0, y: 0, mouse: false }, finaleAperto = null, raddrizza = null, ultimoGesto = performance.now();
 
 const meno = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -115,9 +117,13 @@ function leggi() {
 
 const nelMenu = () => document.body.dataset.vista === 'menu';
 const schermoIntero = () => document.documentElement.dataset.intero === '1';
+/** La pagina di fine partita e' aperta (ui/gameover.js). */
+const nellaFine = () => document.body.dataset.fine === '1';
 
 function aggiorna() {
     if (!scena || !scegliVeduta()) return;
+    // Si apre o si chiude la pagina della fine. Anche per andare nel menu: la' la scena deve tornare a muoversi
+    if (nellaFine() !== fineAperta) { fineAperta = nellaFine(); faPosto = false; scena.sipario(fineAperta); if (!nelMenu()) misura(); }
     if (nelMenu()) {
         const pagina = document.body.dataset.pagina || 'home', nuova = pagina !== paginaMostrata;
         paginaMostrata = pagina;
@@ -128,6 +134,8 @@ function aggiorna() {
     }
     paginaMostrata = null;
     fermaSfilata();
+    // Le faceva posto, ma la mossa e' stata annullata o e' cominciata un'altra partita
+    if (faPosto && !state.matchEnded) { faPosto = false; misura(); }
     scena.aggiorna(leggi());
     if (!dragState.isDraggingVisual) scena.trascina(null);
     mostraRaddrizza();
@@ -168,7 +176,9 @@ function misura() {
     const r = tela.getBoundingClientRect();
     const largo = window.matchMedia('(min-width: 900px)').matches;
     let s;
-    if (nelMenu()) {
+    const fine = (nellaFine() || faPosto) && !nelMenu();
+    if (fine) s = postoDelFinale(r);
+    else if (nelMenu()) {
         // La scacchiera sta nella parte libera: accanto al pannello, o sopra. E sempre sopra la barra
         const pannello = document.getElementById('vistaMenu').getBoundingClientRect(), pagina = document.querySelector('#vistaMenu [data-pagina]:not([hidden])').getBoundingClientRect();
         const barra = document.getElementById('barraMenu').getBoundingClientRect(), fondo = Math.min(r.bottom, barra.top - 4);
@@ -184,7 +194,27 @@ function misura() {
         const aria = schermoIntero() ? r.height : 0, m = Math.max(largo ? 6 : 2, schermoIntero() ? w.width * 0.012 : 0);
         s = { left: w.left + m, right: w.right - m, top: Math.max(r.top + Math.max(12, aria * 0.029), w.top - (largo ? 34 : schermoIntero() ? 1 : 6)), bottom: Math.min(r.bottom - Math.max(2, aria * 0.02), w.bottom + (largo ? 14 : 0)) };
     }
-    scena.misura(r, s, schermoIntero() && r.width > r.height);
+    scena.misura(r, s, schermoIntero() && r.width > r.height, fine);
+}
+
+/**
+ * Il posto che la pagina della fine lascia alla scacchiera: sopra le parole sul telefono, accanto sul
+ * computer. Vince quello dove il re a terra sta piu' grande.
+ */
+function postoDelFinale(r) {
+    const velo = document.getElementById('gameOverModal'), corpo = velo.querySelector('.zu-fine__corpo'), chiusa = velo.classList.contains('hidden');
+    // Prima che si apra la si mette in pagina senza farla vedere, il tempo di misurarla
+    if (chiusa) velo.classList.add('zu-fine--misura');
+    const c = corpo.getBoundingClientRect();
+    // Mentre entrano, i pezzi della pagina sono ancora piu' in basso: si guarda dove andranno a stare
+    const pezzi = [...corpo.querySelectorAll('.zu-fine__parole, .zu-video__schermo, .zu-via')].filter((e) => e.offsetWidth).map((e) => ({ left: c.left + e.offsetLeft, top: c.top + e.offsetTop }));
+    const barra = corpo.querySelector('.zu-barra').offsetTop, cima = Math.max(r.top, 0) + 8;
+    const sopra = { left: r.left, right: r.right, top: cima, bottom: Math.min(r.bottom, barra, ...pezzi.map((p) => p.top)) - 10 };
+    const accanto = { left: r.left, right: Math.min(r.right, ...pezzi.map((p) => p.left)) - 12, top: cima, bottom: Math.min(r.bottom, barra) - 10 };
+    if (chiusa) velo.classList.remove('zu-fine--misura');
+    const quanto = (s) => Math.min((s.right - s.left) / 4.6, (s.bottom - s.top) / 3.6);
+    const s = quanto(accanto) > quanto(sopra) ? accanto : sopra;
+    return { ...s, bottom: Math.max(s.top + 80, s.bottom) };
 }
 
 /* ------------------------------------------------------------------ */
@@ -299,7 +329,7 @@ async function accendi() {
 
         osservatore = new MutationObserver(aggiorna);
         osservatore.observe(document.getElementById('chessboard'), { subtree: true, attributes: true, attributeFilter: ['class', 'data-piece-key', 'data-square'] });
-        osservatore.observe(document.body, { attributes: true, attributeFilter: ['data-vista', 'data-pagina', 'data-faccia'] });
+        osservatore.observe(document.body, { attributes: true, attributeFilter: ['data-vista', 'data-pagina', 'data-faccia', 'data-fine'] });
         osservatore.observe(document.documentElement, { attributes: true, attributeFilter: ['data-board-theme'] });
         // Entrando e uscendo dallo schermo intero la scacchiera cambia posto, non sempre misura
         misuratoreIntero = new MutationObserver(misura);
@@ -338,8 +368,8 @@ function spegni() {
 }
 
 /**
- * Il finale: prima cade il re, poi si apre il foglio. Un tocco salta l'attesa.
- * @returns {boolean} vero se il foglio lo apre la scena, piu' tardi
+ * Il finale: cade il re, la camera fa posto alla pagina, poi la pagina entra. Uno dopo l'altro. Un tocco salta l'attesa.
+ * @returns {boolean} vero se la pagina la apre la scena, piu' tardi
  */
 function finale({ vincitore, tono }, apri) {
     if (!scena || document.documentElement.dataset.tre !== '1' || nelMenu()) return false;
@@ -347,8 +377,10 @@ function finale({ vincitore, tono }, apri) {
     aggiorna();
     const quanto = scena.fine({ vincitore, esito: tono === 'vinto' ? 'vinta' : tono === 'perso' ? 'persa' : 'pari' });
     if (!quanto) return false;
+    // Con «meno movimento» la camera non viaggia: cambia posto quando arriva la pagina
+    const posto = calmo() ? 0 : setTimeout(() => { if (state.matchEnded) { faPosto = true; misura(); } }, Math.max(0, quanto - POSTO_MS));
     const orologio = setTimeout(() => finaleAperto && finaleAperto(), quanto);
-    finaleAperto = () => { clearTimeout(orologio); finaleAperto = null; apri(); };
+    finaleAperto = () => { clearTimeout(orologio); clearTimeout(posto); finaleAperto = null; apri(); if (faPosto && !nellaFine()) { faPosto = false; misura(); } };
     return true;
 }
 

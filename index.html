@@ -512,7 +512,7 @@
                 </div>
                 <!-- La licenza dei disegni chiede autore, licenza e modifiche: questa riga non si toglie -->
                 <p class="zu-piede__crediti">
-                    Versione 51. Disegni dei pezzi piatti: Cburnett,
+                    Versione 52. Disegni dei pezzi piatti: Cburnett,
                     <a href="https://commons.wikimedia.org/wiki/Category:SVG_chess_pieces" target="_blank" rel="noopener noreferrer">Wikimedia Commons</a>,
                     licenza
                     <a href="https://creativecommons.org/licenses/by-sa/3.0/deed.it" target="_blank" rel="noopener noreferrer">CC BY-SA 3.0</a>.
@@ -765,44 +765,50 @@
         </div>
     </div>
 
-    <!-- Fine partita -->
-    <div id="gameOverModal" class="zu-velo hidden">
-        <div class="zu-foglio zu-esito" role="dialog" aria-modal="true" aria-labelledby="modalOutcomeTitle" aria-describedby="modalOutcomeSubtitle">
-            <button id="closeGameOverModalBtn" type="button" class="zu-foglio__chiudi" aria-label="Chiudi e guarda la scacchiera">
-                <svg class="zu-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
-            </button>
-            <h2 id="modalOutcomeTitle" class="zu-foglio__titolo" tabindex="-1">Partita finita</h2>
-            <p id="modalOutcomeSubtitle">Scacco matto</p>
-            <!-- Quello che l'altro manda a partita finita -->
-            <p id="modalMessaggio" class="zu-esito__messaggio hidden"></p>
+    <!-- Fine partita: una pagina come la home (23.12.2026). La scacchiera resta in vista, le parole ci
+         stanno sopra, e in basso c'e' la barra. Un tocco sulla scacchiera la chiude, come «Scacchiera» -->
+    <div id="gameOverModal" class="zu-velo zu-fine hidden">
+        <div class="zu-fine__corpo" role="dialog" aria-modal="true" aria-labelledby="modalOutcomeTitle" aria-describedby="modalOutcomeSubtitle">
+            <div class="zu-fine__parole">
+                <!-- Quello che l'altro manda a partita finita: sta sopra il titolo e non sposta niente -->
+                <p id="modalMessaggio" class="zu-fine__messaggio hidden"></p>
+                <h2 id="modalOutcomeTitle" class="zu-fine__titolo" tabindex="-1">Partita finita</h2>
+                <p id="modalOutcomeSubtitle" class="zu-fine__motivo">Scacco matto</p>
+            </div>
 
-            <div class="zu-foglio__azioni">
-                <button id="modalPlayAgainBtn" type="button" class="zu-btn zu-btn--primario">Gioca ancora</button>
-                <button id="modalMenuBtn" type="button" class="zu-btn zu-btn--secondario">Torna al menu</button>
-            </div>
-            <div class="zu-foglio__azioni">
-                <button id="modalReviewBoardBtn" type="button" class="zu-btn zu-btn--quieto">Guarda la scacchiera</button>
-                <button id="challengeFriendBtn" type="button" class="zu-btn zu-btn--quieto">Sfida un amico</button>
-                <button id="modalScriviBtn" type="button" class="zu-btn zu-btn--quieto hidden">Saluta l'avversario</button>
-            </div>
+            <button id="modalPlayAgainBtn" type="button" class="zu-via">
+                <span class="zu-via__testo">
+                    <span class="zu-via__nome">Gioca ancora</span>
+                    <span id="modalPlayAgainInfo" class="zu-via__perche"></span>
+                </span>
+                <span class="zu-via__segno" aria-hidden="true"><svg class="zu-ico" viewBox="0 0 24 24"><path d="M20 11a8 8 0 00-14.9-3M4 4v4h4M4 13a8 8 0 0014.9 3M20 20v-4h-4"/></svg></span>
+            </button>
 
             <section class="zu-video" aria-labelledby="videoTitolo">
-                <div class="zu-video__testa">
-                    <h3 id="videoTitolo" class="zu-video__titolo">Un video di ZeroUno Solution</h3>
-                    <a id="subscribeChannelBtn" class="zu-btn zu-btn--secondario" href="https://www.youtube.com/@zerounosolution?sub_confirmation=1" target="_blank" rel="noopener">Iscriviti<span class="zu-sr"> al canale (si apre in una scheda nuova)</span></a>
-                </div>
                 <div class="zu-video__schermo">
                     <iframe id="zeroUnoYoutubeIframe" src="" title="Video del canale ZeroUno Solution"
                             allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
                             allowfullscreen></iframe>
                 </div>
-                <div class="zu-video__piede">
-                    <a id="directVideoYoutubeLink" href="https://www.youtube.com/@zerounosolution" target="_blank" rel="noopener" title="Apri questo video su YouTube">
-                        <span id="currentZeroUnoVideoTitle">ZeroUno Solution</span>
-                    </a>
-                    <button id="nextRandomVideoBtn" type="button" class="zu-btn zu-btn--quieto">Un altro video</button>
-                </div>
+                <!-- Il cartello col titolo. Sul telefono sta nel riquadro finche' il film non parte (e ci resta
+                     se la rete non c'e'); sul computer sta accanto -->
+                <a id="directVideoYoutubeLink" class="zu-video__cartello" href="https://www.youtube.com/@zerounosolution" target="_blank" rel="noopener" title="Apri questo video su YouTube">
+                    <span id="videoTitolo" class="zu-video__chi">Un video di ZeroUno Solution</span>
+                    <span id="currentZeroUnoVideoTitle" class="zu-video__nome">ZeroUno Solution</span>
+                </a>
+                <button id="nextRandomVideoBtn" type="button" class="zu-video__altro">
+                    <svg class="zu-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 5.8v12.4L16 12z"/><path d="M18.5 5.8v12.4"/></svg>
+                    <span>Un altro video</span>
+                </button>
             </section>
+
+            <nav class="zu-barra" aria-label="Dopo la partita">
+                <button id="modalMenuBtn" type="button" class="zu-barra__tasto"><svg class="zu-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11.2l8-6.7 8 6.7"/><path d="M6 9.8V19a1 1 0 001 1h10a1 1 0 001-1V9.8"/><path d="M10 20v-5.2h4V20"/></svg><span>Home</span></button>
+                <button id="modalReviewBoardBtn" type="button" class="zu-barra__tasto" aria-label="Guarda la scacchiera"><svg class="zu-ico" viewBox="0 0 24 24" aria-hidden="true"><path class="zu-ico__pieno" d="M4 4h4v4H4zM12 4h4v4h-4zM8 8h4v4H8zM16 8h4v4h-4zM4 12h4v4H4zM12 12h4v4h-4zM8 16h4v4H8zM16 16h4v4h-4z"/><rect x="4" y="4" width="16" height="16" rx="1.6"/></svg><span>Scacchiera</span></button>
+                <button id="challengeFriendBtn" type="button" class="zu-barra__tasto" aria-label="Sfida un amico"><svg class="zu-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19.5c.6-3 2.8-4.8 5.5-4.8s4.9 1.8 5.5 4.8"/><circle cx="17" cy="9" r="2.6"/><path d="M16 14.6c2.2.3 3.9 1.9 4.5 4.6"/></svg><span>Sfida</span></button>
+                <button id="modalScriviBtn" type="button" class="zu-barra__tasto hidden" aria-label="Saluta l'avversario"><svg class="zu-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4.5h12a2 2 0 012 2v8a2 2 0 01-2 2h-6.5L7 20v-3.5H6a2 2 0 01-2-2v-8a2 2 0 012-2z"/></svg><span>Saluta</span></button>
+                <a id="subscribeChannelBtn" class="zu-barra__tasto" href="https://www.youtube.com/@zerounosolution?sub_confirmation=1" target="_blank" rel="noopener" aria-label="Iscriviti al canale YouTube di ZeroUno Solution (si apre in una scheda nuova)"><svg class="zu-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.8" y="5.8" width="18.4" height="12.6" rx="3.8"/><path d="M10.4 9.5l4.6 2.6-4.6 2.6z"/></svg><span>Iscriviti</span></a>
+            </nav>
         </div>
     </div>
 

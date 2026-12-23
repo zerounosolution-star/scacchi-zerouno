@@ -56,6 +56,14 @@ export class Elemento {
     setAttribute(nome, valore) { this.attributi[nome] = String(valore); }
     getAttribute(nome) { return this.attributi[nome] ?? null; }
     hasAttribute(nome) { return nome in this.attributi; }
+    removeAttribute(nome) { delete this.attributi[nome]; }
+    cloneNode() { return new Elemento(this.tagName, { ...this.attributi }); }
+    /** Chi ha un id si ritrova anche dopo: getElementById da' quello nuovo. */
+    replaceWith(altro) {
+        const p = this.parentNode;
+        if (p) { p.children[p.children.indexOf(this)] = altro; altro.parentNode = p; }
+        if (this.quandoCambia) { altro.quandoCambia = this.quandoCambia; this.quandoCambia(altro); }
+    }
     contains(altro) { for (let e = altro; e; e = e.parentNode) if (e === this) return true; return false; }
     addEventListener(tipo, fn, come) { (this.ascolti[tipo] ||= []).push({ fn, prima: come === true || Boolean(come && come.capture) }); }
     /** Succede qualcosa su questo elemento. Prima lo sa chi lo contiene, se l'ha chiesto (capture). Torna cosa ne hanno fatto. */
@@ -109,6 +117,7 @@ export function montaPagina({ largo = 390, dita = largo < 900, dentro = {}, senz
         if (!attributi.id || senza.includes(attributi.id)) continue;
         const elemento = new Elemento(tag, attributi);
         if (chiude) elemento.textContent = testo.trim();
+        elemento.quandoCambia = (nuovo) => elementi.set(attributi.id, nuovo);
         elementi.set(attributi.id, elemento);
     }
     for (const [padre, figli] of Object.entries(dentro)) elementi.get(padre)?.append(...figli.map((id) => elementi.get(id)).filter(Boolean));

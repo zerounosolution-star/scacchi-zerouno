@@ -78,6 +78,8 @@ const GIRO = 4;
 const LARGHE = [0, 2];
 /** Da vicino si vedono almeno tante case, in largo e in alto: nel posto stretto di un telefono i pezzi riempivano tutto. */
 const DA_VICINO = { larga: 5.2, alta: 4.3 };
+/** Lo stesso per il re a terra, nella pagina della fine: lui, e chi gli sta vicino. */
+const RE_A_TERRA = { larga: 4.2, alta: 3.3 };
 /** Oltre questa distanza la scacchiera intera e' un francobollo, e poco piu' in la' finisce la scena (camera.far) e resta il nero. */
 const TROPPO_LONTANA = 68;
 
@@ -90,6 +92,7 @@ export function creaRegia({ camera, calmo }) {
     let spinta = null;                               // { x, z, quanto, resta, giu }
     const mano = { az: 0, el: 0, zoom: 1 };          // quello che ha girato chi gioca
     let scossa = 0, quadro = null;
+    let pagina = false, arrivata = null;             // la pagina della fine: il re va nel posto che lascia. E da quando
 
     /** Il posto di chi gioca: alto quanto basta per leggere tutte le case. */
     function posto() {
@@ -121,7 +124,18 @@ export function creaRegia({ camera, calmo }) {
         }
         quadro = quadro || posto();
         Object.assign(posa, quadro);
-        if (modo === 'fine' && finale) { Object.assign(posa, finale(tempo)); return; }
+        if (modo === 'fine' && finale) {
+            // Fatto posto alla pagina la camera non gira piu': li' si legge, e accanto va un video
+            if (pagina && arrivata === null) { arrivata = tempo; tempoMolla = 0.42; }
+            const f = finale(pagina ? arrivata : tempo); Object.assign(posa, f);
+            if (!pagina) return;
+            // Nella patta non cade nessuno: si vede la scacchiera, tutta, anche girata di fianco
+            if (f.ampia) { const k = inquadra(posa.az, posa.el, posa.fov, aspetto, riquadro); posa.dist = k.dist * 1.02; posa.sx = k.sx; posa.sy = k.sy; return; }
+            posa.sx = (riquadro.x0 + riquadro.x1) / 2; posa.sy = (riquadro.y0 + riquadro.y1) / 2;
+            const t = Math.tan(posa.fov * GRADI / 2) * posa.dist;
+            posa.dist *= Math.max(1, RE_A_TERRA.larga / ((riquadro.x1 - riquadro.x0) * aspetto * t), RE_A_TERRA.alta / ((riquadro.y1 - riquadro.y0) * t));
+            return;
+        }
         posa.az += mano.az;
         posa.el = THREE.MathUtils.clamp(posa.el + mano.el, 14 * GRADI, 88 * GRADI);
         // Girata a mano, la scacchiera resta tutta nel suo posto: prima, da basso, usciva di lato
@@ -163,7 +177,7 @@ export function creaRegia({ camera, calmo }) {
     return {
         get modo() { return modo; },
         /** Dove deve stare la scacchiera, da -1 a 1, e la forma della tela. */
-        misura(s, a) { riquadro = s; aspetto = a; stretto = a < 1; quadro = null; },
+        misura(s, a, fine = false) { riquadro = s; aspetto = a; stretto = a < 1; quadro = null; pagina = fine; if (!fine) arrivata = null; },
         /** @param {0|1} v  0 = si guarda dal Bianco, 1 = dal Nero */
         lato(v) { if (v === lato) return; lato = v; quadro = null; mano.az = 0; mano.el = 0; tempoMolla = 0.62; },
         menu() { if (modo === 'menu') return; modo = 'menu'; ripresa = ferma === null ? 0 : ferma; oraRipresa = 0; apre = false; finale = null; spinta = null; mano.az = mano.el = 0; mano.zoom = 1; tempoMolla = 1.1; },
@@ -190,7 +204,7 @@ export function creaRegia({ camera, calmo }) {
                 const u = t - tempo;
                 return {
                     az: da + verso * (scelta.giro + Math.min(u, 60) * 0.028), el: (ampia ? 40 : scelta.alza) * GRADI, dist: ampia ? quadro.dist * 0.92 : (stretto ? 11 : 8.4) - Math.min(u, 6) * 0.12,
-                    tx: ampia ? 0 : x * 0.94, ty: ampia ? 0.2 : 0.42, tz: ampia ? 0 : z * 0.94, fov: 28, fuoco: 0, apertura: ampia ? 0.6 : 3.4
+                    tx: ampia ? 0 : x * 0.94, ty: ampia ? 0.2 : 0.42, tz: ampia ? 0 : z * 0.94, fov: 28, fuoco: 0, apertura: ampia ? 0.6 : 3.4, ampia
                 };
             };
             return da + verso * (scelta.giro + 0.06);
@@ -239,7 +253,7 @@ export function creaRegia({ camera, calmo }) {
             camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
             camera.updateMatrixWorld();
         },
-        get fermo() { return CAMPI.every((c) => Math.abs(m[c].vel) < 0.010) && scossa < 0.01; },
+        get fermo() { return CAMPI.every((c) => Math.abs(m[c].vel) < (arrivata === null ? 0.010 : 0.035)) && scossa < 0.01; },
         get fuoco() { return m.dist.v + m.fuoco.v; },
         get apertura() { return m.apertura.v; },
         get centro() { return { x: (riquadro.x0 + riquadro.x1) / 4 + 0.5, y: (riquadro.y0 + riquadro.y1) / 4 + 0.5 }; }

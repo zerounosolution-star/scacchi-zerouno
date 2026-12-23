@@ -44,7 +44,7 @@ import { setupSchermi, vaiAlMenu, vaiAllaPartita } from './ui/schermi.js';
 import { setupAllenatore, avviaAllenatore } from './ui/allenatore.js';
 import { setupRegole } from './ui/regole.js';
 import { setupMessaggi } from './ui/messaggi.js';
-import { pickRandomZeroUnoVideo, loadZeroUnoVideoInModal, concludiPartita, closeGameOverModal } from './ui/gameover.js';
+import { prossimoVideo, loadZeroUnoVideoInModal, concludiPartita, closeGameOverModal } from './ui/gameover.js';
 import { startNewAiGame, startNewLocalGame, resumeSavedMatch, faiMuovereIlComputerSeTocca, livelloValido } from './game/modes.js';
 import { titoloNeutro, MOTIVI } from './game/esito.js';
 import {
@@ -322,12 +322,11 @@ export function setupEventListeners() {
         tornaAlMenu();
     });
     su('modalReviewBoardBtn', closeGameOverModal);
-    su('closeGameOverModalBtn', closeGameOverModal);
     su('challengeFriendBtn', () => {
         closeGameOverModal();
         apriCondividi();
     });
-    su('nextRandomVideoBtn', () => loadZeroUnoVideoInModal(pickRandomZeroUnoVideo()));
+    su('nextRandomVideoBtn', () => loadZeroUnoVideoInModal(prossimoVideo()));
 
     // Uscire da una partita con una persona
     su('leaveCancelBtn', () => chiudiFoglio('leaveSheet'));
