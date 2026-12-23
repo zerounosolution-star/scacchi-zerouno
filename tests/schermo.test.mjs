@@ -52,7 +52,9 @@ test("schermo: nel capo della pagina restano tre tasti, e uno solo durante la pa
     const bottoni = [...testa.matchAll(/<button\b[^>]*id="([^"]+)"/g)].map((m) => m[1]);
     // Le voci della finestrella (dal 4.12.2026 anche «Le regole», dal 19.12 i messaggi, dal 22.12 il 3D) non contano
     const fuoriDalPannello = bottoni.filter((id) => !['soundToggleBtn', 'messagesToggleBtn', 'fullscreenBtn', 'rulesMenuBtn', 'treToggleBtn'].includes(id));
-    assert.deepEqual(fuoriDalPannello.sort(), ['menuBtn', 'settingsBtn', 'shareAppBtn'], 'nel capo della pagina e cambiato un bottone');
+    // «Riduci» (23.12.2026) c'e' solo a schermo intero, dove «Condividi» se ne va: i tasti restano tre
+    assert.deepEqual(fuoriDalPannello.sort(), ['menuBtn', 'riduciBtn', 'settingsBtn', 'shareAppBtn'], 'nel capo della pagina e cambiato un bottone');
+    assert.match(testa, /id="riduciBtn"[^>]*class="[^"]*zu-solo-intero/, '«Riduci» deve esserci solo a schermo intero');
     assert.match(testa, /id="menuBtn"[^>]*class="[^"]*zu-solo-partita/, 'il tasto Menu deve esserci solo durante la partita');
 });
 
@@ -104,7 +106,7 @@ test("schermo: le voci dicono come stanno, non cosa fanno", () => {
     assert.match(main, /Suoni accesi.*Suoni spenti/, 'i suoni non dicono se sono accesi');
     assert.match(main, /aria-pressed/, 'il bottone dei suoni non dice il suo stato');
     const fullscreen = leggi('src/ui/fullscreen.js');
-    assert.match(fullscreen, /Esci da schermo intero/, 'lo schermo intero non dice come si esce');
+    assert.match(fullscreen, /Esci dallo schermo intero/, 'lo schermo intero non dice come si esce');
 });
 
 test("schermo: i colori del pallino della rete stanno nella palette", () => {

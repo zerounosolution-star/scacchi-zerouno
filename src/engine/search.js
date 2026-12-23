@@ -23,6 +23,7 @@
  */
 
 import { ZeroUnoChessEngine } from './chess-engine.js';
+import { ScacchieraVeloce, riga, colonna, PEDONE, ALFIERE, TORRE, RE, NERO } from './scacchiera-veloce.js';
 
 /** Valore dei pezzi in centesimi di pedone. */
 export const PIECE_VALUES = { p: 100, n: 320, b: 330, r: 500, q: 900, k: 20000 };
@@ -125,9 +126,6 @@ const TT_UPPER = 2;  // il punteggio vero e' al massimo questo
 /** Oltre questo numero di posizioni in memoria la tavola riparte da zero. */
 const TT_MAX_ENTRIES = 300000;
 
-/** La ricerca muove sempre mosse gia' verificate: salta i controlli. */
-const FAST_MOVE = { fast: true };
-
 /*
  * Mezza ampiezza della finestra di sondaggio alla radice.
  *
@@ -179,11 +177,11 @@ const NULL_MATE_BOUND = MATE_SCORE - 1000;
  * alla stessa profondita': provarla subito fa risparmiare molto.
  */
 function rememberKiller(ctx, ply, move) {
-    if (!ctx.killers) return;
-    const slot = ctx.killers[ply] || (ctx.killers[ply] = []);
-    if (slot[0] && slot[0].from === move.from && slot[0].to === move.to) return;
-    slot.unshift({ from: move.from, to: move.to });
-    slot.length = Math.min(slot.length, KILLERS_PER_PLY);
+    const killers = ctx.killers;
+    const slot = KILLERS_PER_PLY * ply;
+    if (!killers || killers[slot] === pair(move)) return;
+    killers[slot + 1] = killers[slot];
+    killers[slot] = pair(move);
 }
 
 /**
@@ -193,15 +191,7 @@ function rememberKiller(ctx, ply, move) {
  * profondita' alta vale piu' di uno trovato vicino alle foglie.
  */
 function bumpHistory(ctx, move, depth) {
-    if (!ctx.history) return;
-    const key = move.from + move.to;
-    ctx.history.set(key, (ctx.history.get(key) || 0) + depth * depth);
-}
-
-/** Quanto spesso questa mossa ha gia' tagliato, con un tetto. */
-function historyScore(ctx, move) {
-    if (!ctx.history) return 0;
-    return Math.min(ctx.history.get(move.from + move.to) || 0, ORDER_HISTORY_MAX);
+    if (ctx.history) ctx.history[pair(move)] += depth * depth;
 }
 
 /*
@@ -233,7 +223,7 @@ function storeTT(ctx, key, depth, flag, score, move) {
         depth,
         flag,
         score: scoreToTT(score, ctx.ply),
-        move: move ? { from: move.from, to: move.to } : (previous ? previous.move : null)
+        move: move ? pair(move) : (previous ? previous.move : 0)
     });
 }
 
@@ -316,85 +306,39 @@ const MATE_DRIVE_CLOSE = 5;  // per ogni passo guadagnato dal re vincente
  * La valutazione gira a ogni foglia della ricerca: allocare sei array
  * per chiamata costerebbe piu' del calcolo. Il modulo non e' rientrante
  * e gira in un thread solo, quindi si possono riusare.
- */
-const pawnCount = { w: new Int8Array(8), b: new Int8Array(8) };
-const whitePawnMaxRow = new Int8Array(8);  // pedone bianco piu' arretrato
-const blackPawnMinRow = new Int8Array(8);  // pedone nero piu' arretrato
-
-/**
- * Riempie il quadro dei pedoni: quanti per colonna e il piu' avanzato.
- * Serve per doppiati, isolati, passati, colonne aperte e riparo del re.
- */
-function scanPawns(board) {
-    for (let f = 0; f < 8; f++) {
-        pawnCount.w[f] = 0;
-        pawnCount.b[f] = 0;
-        whitePawnMaxRow[f] = -1;
-        blackPawnMinRow[f] = 8;
-    }
-
-    for (let r = 0; r < 8; r++) {
-        const row = board[r];
-        for (let c = 0; c < 8; c++) {
-            const piece = row[c];
-            if (!piece || piece.type !== 'p') continue;
-            if (piece.color === 'w') {
-                pawnCount.w[c]++;
-                if (r > whitePawnMaxRow[c]) whitePawnMaxRow[c] = r;
-            } else {
-                pawnCount.b[c]++;
-                if (r < blackPawnMinRow[c]) blackPawnMinRow[c] = r;
-            }
-        }
-    }
-}
-
-/**
- * Un pedone e' passato quando nessun pedone avversario puo' piu'
- * fermarlo: ne' sulla sua colonna ne' sulle due vicine.
- */
-function isPassedPawn(color, r, c) {
-    const from = c > 0 ? c - 1 : 0;
-    const to = c < 7 ? c + 1 : 7;
-
-    if (color === 'w') {
-        // Un pedone nero davanti (riga minore) lo ferma
-        for (let f = from; f <= to; f++) {
-            if (blackPawnMinRow[f] < r) return false;
-        }
-        return true;
-    }
-
-    for (let f = from; f <= to; f++) {
-        if (whitePawnMaxRow[f] > r) return false;
-    }
-    return true;
-}
-
-/**
- * Un pedone e' collegato quando ha un pedone amico di fianco o a
- * sostegno in diagonale dietro.
  *
- * Due pedoni collegati si difendono fra loro e avanzano insieme; un
- * pedone solo va difeso con i pezzi. E' il rovescio del pedone isolato,
- * che la valutazione punisce gia': qui si premia la catena.
+ * Le colonne sono dieci, non otto: una in piu' per lato, sempre vuota, cosi'
+ * chi guarda le colonne vicine non deve chiedersi se esistono.
  */
-function isConnectedPawn(board, color, r, c) {
-    const behind = color === 'w' ? r + 1 : r - 1;
+const whitePawnFiles = new Int8Array(10);
+const blackPawnFiles = new Int8Array(10);
+const whitePawnMaxRow = new Int8Array(10);  // pedone bianco piu' arretrato
+const blackPawnMinRow = new Int8Array(10);  // pedone nero piu' arretrato
+const occupied = new Uint8Array(64);        // le case con un pezzo, trovate al primo giro
 
-    for (const f of [c - 1, c + 1]) {
-        if (f < 0 || f > 7) continue;
+/** Valore dei pezzi per codice (scacchiera-veloce.js): 1 pedone … 6 re. */
+const VALUE = new Int32Array([
+    0, PIECE_VALUES.p, PIECE_VALUES.n, PIECE_VALUES.b, PIECE_VALUES.r, PIECE_VALUES.q, PIECE_VALUES.k, 0
+]);
 
-        const side = board[r][f];
-        if (side && side.type === 'p' && side.color === color) return true;
-
-        if (behind >= 0 && behind <= 7) {
-            const support = board[behind][f];
-            if (support && support.type === 'p' && support.color === color) return true;
+/** Valore piu' tabella posizionale, gia' sommati, per pezzo e casa. Il re si calcola a parte. */
+const PLACED = new Int32Array(16 * 192);
+/** Le due tabelle del re, lette dal punto di vista di chi lo possiede. */
+const KING_MIDDLE = new Int32Array(16 * 192);
+const KING_END = new Int32Array(16 * 192);
+for (let r = 0; r < 8; r++) {
+    for (let c = 0; c < 8; c++) {
+        const square = (r + 2) * 16 + c + 4;
+        for (const color of [0, NERO]) {
+            // Il Nero legge le stesse tabelle specchiate in verticale
+            const row = color ? 7 - r : r;
+            ['p', 'n', 'b', 'r', 'q'].forEach((type, i) => {
+                PLACED[((i + 1) | color) * 192 + square] = PIECE_VALUES[type] + PST[type][row][c];
+            });
+            KING_MIDDLE[(RE | color) * 192 + square] = PST.kMiddle[row][c];
+            KING_END[(RE | color) * 192 + square] = PST.kEnd[row][c];
         }
     }
-
-    return false;
 }
 
 /** Distanza fra due case in mosse di re. */
@@ -411,15 +355,12 @@ function kingDistance(r1, c1, r2, c2) {
  * Regola di Tarrasch: la torre dietro il passato lo spinge senza
  * intralciarlo e guadagna case mentre avanza; davanti fa il contrario.
  */
-function rookBehindPasser(board, color, r, c) {
-    const step = color === 'w' ? 1 : -1; // dietro un pedone bianco = verso la riga 7
-    for (let rr = r + step; rr >= 0 && rr <= 7; rr += step) {
-        const piece = board[rr][c];
-        if (!piece) continue;
-        if (piece.type === 'r') return piece.color === color ? 1 : -1;
-        return 0;
-    }
-    return 0;
+function rookBehindPasser(g, color, square) {
+    const step = color ? -16 : 16; // dietro un pedone bianco = verso la riga 7
+    let s = square + step;
+    while (g[s] === 0) s += step;
+    if (g[s] === (TORRE | color)) return 1;
+    return g[s] === (TORRE | (color ^ NERO)) ? -1 : 0;
 }
 
 /**
@@ -442,24 +383,14 @@ function distanceFromCentre(r, c) {
  * pedone amico subito davanti. Conta solo a medio gioco: nel finale il
  * re deve uscire, non nascondersi.
  */
-function kingShieldPenalty(board, color, r, c) {
-    const dir = color === 'w' ? -1 : 1;
+function kingShieldPenalty(g, color, square) {
+    const ahead = color ? 16 : -16;
+    const pawn = PEDONE | color;
     let missing = 0;
 
-    for (let f = c - 1; f <= c + 1; f++) {
-        if (f < 0 || f > 7) continue;
-
-        let found = false;
-        for (let step = 1; step <= 2; step++) {
-            const rr = r + dir * step;
-            if (rr < 0 || rr > 7) break;
-            const piece = board[rr][f];
-            if (piece && piece.type === 'p' && piece.color === color) {
-                found = true;
-                break;
-            }
-        }
-        if (!found) missing++;
+    for (let s = square - 1; s <= square + 1; s++) {
+        if (((s & 15) - 4) >>> 0 > 7) continue; // fuori dalla scacchiera, di lato
+        if (g[s + ahead] !== pawn && g[s + 2 * ahead] !== pawn) missing++;
     }
 
     return missing * KING_SHIELD_MISSING;
@@ -469,179 +400,195 @@ function kingShieldPenalty(board, color, r, c) {
  * Valuta la posizione dal punto di vista del Bianco.
  * Positivo: sta meglio il Bianco. Negativo: sta meglio il Nero.
  *
- * @param {ZeroUnoChessEngine} game
- * @param {number} ply  Semimosse dalla radice, per preferire i matti brevi.
+ * Qui non si controlla il matto: per riconoscerlo bisogna generare tutte
+ * le mosse, e questa funzione viene chiamata a ogni foglia della ricerca.
+ * Matto e stallo li riconosce minimax, che la lista ce l'ha gia' in mano.
+ *
+ * @param {ScacchieraVeloce} b
  * @returns {number}
  */
-export function evaluatePosition(game, ply = 0) {
-    /*
-     * Qui non si controlla il matto: in_checkmate() rigenera tutte le
-     * mosse legali, e questa funzione viene chiamata a ogni foglia
-     * della ricerca. Matto e stallo li riconosce minimax, che la lista
-     * delle mosse ce l'ha gia' in mano.
-     */
-    const board = game.board();
+function evaluateBoard(b) {
+    const g = b.g;
 
     /*
      * Un giro solo per tutto quello che serve prima di valutare i pezzi
-     * uno per uno: la fase della partita, chi e' avanti, chi ha pedoni e
-     * dove stanno i due re.
+     * uno per uno: la fase della partita, chi e' avanti, chi ha pedoni, dove
+     * stanno e quali case sono occupate.
      */
-    let heavyMaterial = 0;
     let whiteMaterial = 0;
     let blackMaterial = 0;
     let whitePieces = 0; // pezzi non pedone per colore: serve alla regola del quadrato
     let blackPieces = 0;
     let whitePawns = 0;
     let blackPawns = 0;
-    let whiteKing = null;
-    let blackKing = null;
+    let count = 0;
 
-    for (let r = 0; r < 8; r++) {
+    for (let f = 0; f < 10; f++) {
+        whitePawnFiles[f] = 0;
+        blackPawnFiles[f] = 0;
+        whitePawnMaxRow[f] = -1;
+        blackPawnMinRow[f] = 8;
+    }
+
+    for (let r = 0, start = 36; r < 8; r++, start += 16) {
         for (let c = 0; c < 8; c++) {
-            const p = board[r][c];
-            if (!p) continue;
+            const p = g[start + c];
+            if (p === 0) continue;
+            occupied[count++] = start + c;
 
-            if (p.type === 'k') {
-                if (p.color === 'w') whiteKing = { r, c };
-                else blackKing = { r, c };
-                continue;
-            }
+            const type = p & 7;
+            if (type === RE) continue;
 
-            if (p.type === 'p') {
-                if (p.color === 'w') whitePawns++;
-                else blackPawns++;
+            if (type === PEDONE) {
+                if (p & NERO) {
+                    blackPawns++;
+                    blackPawnFiles[c + 1]++;
+                    if (r < blackPawnMinRow[c + 1]) blackPawnMinRow[c + 1] = r;
+                } else {
+                    whitePawns++;
+                    whitePawnFiles[c + 1]++;
+                    if (r > whitePawnMaxRow[c + 1]) whitePawnMaxRow[c + 1] = r;
+                }
+            } else if (p & NERO) {
+                blackPieces += VALUE[type];
             } else {
-                heavyMaterial += PIECE_VALUES[p.type];
-                if (p.color === 'w') whitePieces += PIECE_VALUES[p.type];
-                else blackPieces += PIECE_VALUES[p.type];
+                whitePieces += VALUE[type];
             }
-
-            if (p.color === 'w') whiteMaterial += PIECE_VALUES[p.type];
-            else blackMaterial += PIECE_VALUES[p.type];
         }
     }
+    whiteMaterial = whitePieces + whitePawns * PIECE_VALUES.p;
+    blackMaterial = blackPieces + blackPawns * PIECE_VALUES.p;
 
     // 1 = medio gioco pieno, 0 = finale pieno, in mezzo si passa per gradi
     const phase = Math.max(0, Math.min(1,
-        (heavyMaterial - PHASE_ENDGAME) / (PHASE_MIDDLEGAME - PHASE_ENDGAME)));
+        (whitePieces + blackPieces - PHASE_ENDGAME) / (PHASE_MIDDLEGAME - PHASE_ENDGAME)));
 
     // 1 = finale pieno: i termini dei passati pesano in proporzione
     const endgame = 1 - phase;
-    const sideToMove = game.turn(); // il tempo nella regola del quadrato
 
-    scanPawns(board);
+    const whiteKingRow = riga(b.reBianco), whiteKingCol = colonna(b.reBianco);
+    const blackKingRow = riga(b.reNero), blackKingCol = colonna(b.reNero);
 
     let score = 0;
     let whiteBishops = 0;
     let blackBishops = 0;
 
-    for (let r = 0; r < 8; r++) {
-        for (let c = 0; c < 8; c++) {
-            const piece = board[r][c];
-            if (!piece) continue;
+    for (let i = 0; i < count; i++) {
+        const square = occupied[i];
+        const p = g[square];
+        const type = p & 7;
+        const color = p & NERO;
+        const isWhite = color === 0;
+        let value;
 
-            const isWhite = piece.color === 'w';
+        if (type === RE) {
+            // Fra riparo e centro si passa per gradi, non di colpo
+            value = PIECE_VALUES.k + Math.round(
+                KING_MIDDLE[p * 192 + square] * phase + KING_END[p * 192 + square] * (1 - phase));
+            // Il riparo conta quanto la partita e' ancora di medio gioco
+            if (phase > 0) value += Math.round(kingShieldPenalty(g, color, square) * phase);
+        } else {
+            value = PLACED[p * 192 + square];
+        }
 
-            // Il Nero legge le stesse tabelle specchiate in verticale
-            const row = isWhite ? r : 7 - r;
+        if (type === PEDONE) {
+            const r = riga(square), c = colonna(square), f = c + 1;
+            const own = isWhite ? whitePawnFiles : blackPawnFiles;
 
-            let positional;
-            if (piece.type === 'k') {
-                // Fra riparo e centro si passa per gradi, non di colpo
-                positional = Math.round(
-                    PST.kMiddle[row][c] * phase + PST.kEnd[row][c] * (1 - phase));
+            if (own[f] > 1) value += DOUBLED_PAWN;
+
+            if (own[f - 1] === 0 && own[f + 1] === 0) {
+                value += ISOLATED_PAWN;
             } else {
-                positional = PST[piece.type][row][c];
+                /*
+                 * Un pedone e' collegato quando ha un pedone amico di fianco o a
+                 * sostegno in diagonale dietro. Due pedoni collegati si difendono
+                 * fra loro e avanzano insieme; un pedone solo va difeso con i pezzi.
+                 * E' il rovescio del pedone isolato: qui si premia la catena.
+                 */
+                const behind = square + (isWhite ? 16 : -16);
+                if (g[square - 1] === p || g[square + 1] === p || g[behind - 1] === p || g[behind + 1] === p) {
+                    value += CONNECTED_PAWN;
+                }
             }
 
-            let value = PIECE_VALUES[piece.type] + positional;
+            /*
+             * Un pedone e' passato quando nessun pedone avversario puo' piu'
+             * fermarlo: ne' sulla sua colonna ne' sulle due vicine.
+             */
+            const passed = isWhite
+                ? blackPawnMinRow[f - 1] >= r && blackPawnMinRow[f] >= r && blackPawnMinRow[f + 1] >= r
+                : whitePawnMaxRow[f - 1] <= r && whitePawnMaxRow[f] <= r && whitePawnMaxRow[f + 1] <= r;
 
-            if (piece.type === 'p') {
-                const own = isWhite ? pawnCount.w : pawnCount.b;
+            if (passed) {
+                // Quante traverse ha gia' percorso, dalla sua casa di partenza
+                const advance = isWhite ? 6 - r : r - 1;
+                const ownKingRow = isWhite ? whiteKingRow : blackKingRow;
+                const ownKingCol = isWhite ? whiteKingCol : blackKingCol;
+                const enemyKingRow = isWhite ? blackKingRow : whiteKingRow;
+                const enemyKingCol = isWhite ? blackKingCol : whiteKingCol;
 
-                if (own[c] > 1) value += DOUBLED_PAWN;
-
-                const left = c > 0 ? own[c - 1] : 0;
-                const right = c < 7 ? own[c + 1] : 0;
-                if (left === 0 && right === 0) value += ISOLATED_PAWN;
-                else if (isConnectedPawn(board, piece.color, r, c)) value += CONNECTED_PAWN;
-
-                if (isPassedPawn(piece.color, r, c)) {
-                    // Quante traverse ha gia' percorso, dalla sua casa di partenza
-                    const advance = isWhite ? 6 - r : r - 1;
-                    const ownKing = isWhite ? whiteKing : blackKing;
-                    const enemyKing = isWhite ? blackKing : whiteKing;
-
-                    if (advance > 0 && advance < PASSED_PAWN.length) {
-                        // A medio gioco un passato e' una promessa, nel finale
-                        // e' il piano della partita: il valore sale con endgame.
-                        let passer = PASSED_PAWN[advance] * (1 + PASSED_ENDGAME_SCALE * endgame);
-
-                        /*
-                         * La corsa si gioca sulla casa davanti al pedone: il
-                         * proprio re vicino lo scorta, quello avversario
-                         * vicino lo blocca. Pesa con l'avanzata, perche' la
-                         * scorta di un passato arretrato non vale il viaggio
-                         * del re, e con endgame: a medio gioco quasi niente.
-                         */
-                        const frontRow = isWhite ? r - 1 : r + 1;
-                        if (ownKing && enemyKing) {
-                            passer += endgame * advance * (
-                                PASSED_ENEMY_KING * kingDistance(enemyKing.r, enemyKing.c, frontRow, c)
-                                - PASSED_OWN_KING * kingDistance(ownKing.r, ownKing.c, frontRow, c));
-                        }
-
-                        // Arrotondamento su valori identici allo specchio: i due
-                        // colori si annullano esatti e il totale resta intero.
-                        value += Math.round(passer);
-
-                        value += ROOK_BEHIND_PASSED * rookBehindPasser(board, piece.color, r, c);
-                    }
+                if (advance > 0 && advance < PASSED_PAWN.length) {
+                    // A medio gioco un passato e' una promessa, nel finale
+                    // e' il piano della partita: il valore sale con endgame.
+                    let passer = PASSED_PAWN[advance] * (1 + PASSED_ENDGAME_SCALE * endgame);
 
                     /*
-                     * Regola del quadrato: se l'avversario non ha pezzi e il
-                     * suo re, contando chi muove, non raggiunge piu' la casa
-                     * di promozione, il pedone promuove da solo. Il premio
-                     * sta sotto donna meno pedone (800), cosi' promuovere
-                     * davvero conviene sempre; e sotto i due passi dalla
-                     * promozione non entra: li' la variante concreta la vede
-                     * la ricerca, e il premio farebbe preferire la promessa
-                     * alla promozione (il test della sottopromozione a
-                     * stallo sorveglia proprio questo).
+                     * La corsa si gioca sulla casa davanti al pedone: il
+                     * proprio re vicino lo scorta, quello avversario
+                     * vicino lo blocca. Pesa con l'avanzata, perche' la
+                     * scorta di un passato arretrato non vale il viaggio
+                     * del re, e con endgame: a medio gioco quasi niente.
                      */
-                    const enemyPieces = isWhite ? blackPieces : whitePieces;
-                    if (enemyPieces === 0 && enemyKing) {
-                        const promoRow = isWhite ? 0 : 7;
-                        // Dalla casa di partenza il pedone parte col doppio passo
-                        const steps = isWhite ? (r === 6 ? 5 : r) : (r === 1 ? 5 : 7 - r);
-                        if (steps >= 2) {
-                            // Chi muove guadagna un tempo nella corsa
-                            const tempo = sideToMove === piece.color ? 1 : 0;
-                            const chase = kingDistance(enemyKing.r, enemyKing.c, promoRow, c);
-                            if (chase > steps - tempo) {
-                                value += PASSED_UNSTOPPABLE_BASE
-                                    + PASSED_UNSTOPPABLE_STEP * (5 - steps);
-                            }
+                    const frontRow = isWhite ? r - 1 : r + 1;
+                    passer += endgame * advance * (
+                        PASSED_ENEMY_KING * kingDistance(enemyKingRow, enemyKingCol, frontRow, c)
+                        - PASSED_OWN_KING * kingDistance(ownKingRow, ownKingCol, frontRow, c));
+
+                    // Arrotondamento su valori identici allo specchio: i due
+                    // colori si annullano esatti e il totale resta intero.
+                    value += Math.round(passer);
+
+                    value += ROOK_BEHIND_PASSED * rookBehindPasser(g, color, square);
+                }
+
+                /*
+                 * Regola del quadrato: se l'avversario non ha pezzi e il
+                 * suo re, contando chi muove, non raggiunge piu' la casa
+                 * di promozione, il pedone promuove da solo. Il premio
+                 * sta sotto donna meno pedone (800), cosi' promuovere
+                 * davvero conviene sempre; e sotto i due passi dalla
+                 * promozione non entra: li' la variante concreta la vede
+                 * la ricerca, e il premio farebbe preferire la promessa
+                 * alla promozione (il test della sottopromozione a
+                 * stallo sorveglia proprio questo).
+                 */
+                if ((isWhite ? blackPieces : whitePieces) === 0) {
+                    const promoRow = isWhite ? 0 : 7;
+                    // Dalla casa di partenza il pedone parte col doppio passo
+                    const steps = isWhite ? (r === 6 ? 5 : r) : (r === 1 ? 5 : 7 - r);
+                    if (steps >= 2) {
+                        // Chi muove guadagna un tempo nella corsa
+                        const tempo = b.turno === color ? 1 : 0;
+                        const chase = kingDistance(enemyKingRow, enemyKingCol, promoRow, c);
+                        if (chase > steps - tempo) {
+                            value += PASSED_UNSTOPPABLE_BASE
+                                + PASSED_UNSTOPPABLE_STEP * (5 - steps);
                         }
                     }
                 }
-            } else if (piece.type === 'r') {
-                const ownPawns = isWhite ? pawnCount.w[c] : pawnCount.b[c];
-                const enemyPawns = isWhite ? pawnCount.b[c] : pawnCount.w[c];
-                if (ownPawns === 0) {
-                    value += enemyPawns === 0 ? ROOK_OPEN_FILE : ROOK_SEMI_OPEN_FILE;
-                }
-            } else if (piece.type === 'b') {
-                if (isWhite) whiteBishops++;
-                else blackBishops++;
-            } else if (piece.type === 'k' && phase > 0) {
-                // Il riparo conta quanto la partita e' ancora di medio gioco
-                value += Math.round(kingShieldPenalty(board, piece.color, r, c) * phase);
             }
-
-            score += isWhite ? value : -value;
+        } else if (type === TORRE) {
+            const f = colonna(square) + 1;
+            if ((isWhite ? whitePawnFiles : blackPawnFiles)[f] === 0) {
+                value += (isWhite ? blackPawnFiles : whitePawnFiles)[f] === 0 ? ROOK_OPEN_FILE : ROOK_SEMI_OPEN_FILE;
+            }
+        } else if (type === ALFIERE) {
+            if (isWhite) whiteBishops++;
+            else blackBishops++;
         }
+
+        score += isWhite ? value : -value;
     }
 
     if (whiteBishops >= 2) score += BISHOP_PAIR;
@@ -653,24 +600,30 @@ export function evaluatePosition(game, ply = 0) {
      * materiale ha gia' deciso la partita e manca solo la tecnica.
      */
     const edge = whiteMaterial - blackMaterial;
-    if (whiteKing && blackKing && Math.abs(edge) >= PIECE_VALUES.r) {
-        const strongIsWhite = edge > 0;
-        const weakPawns = strongIsWhite ? blackPawns : whitePawns;
+    if (Math.abs(edge) >= PIECE_VALUES.r && (edge > 0 ? blackPawns : whitePawns) === 0) {
+        // Distanza fra i re: da 14 (lontanissimi) a 2 (addosso)
+        const between = Math.abs(whiteKingRow - blackKingRow) + Math.abs(whiteKingCol - blackKingCol);
+        const drive = (edge > 0
+            ? distanceFromCentre(blackKingRow, blackKingCol)
+            : distanceFromCentre(whiteKingRow, whiteKingCol)) * MATE_DRIVE_EDGE
+            + (14 - between) * MATE_DRIVE_CLOSE;
 
-        if (weakPawns === 0) {
-            const strong = strongIsWhite ? whiteKing : blackKing;
-            const weak = strongIsWhite ? blackKing : whiteKing;
-
-            // Distanza fra i re: da 14 (lontanissimi) a 2 (addosso)
-            const between = Math.abs(strong.r - weak.r) + Math.abs(strong.c - weak.c);
-            const drive = distanceFromCentre(weak.r, weak.c) * MATE_DRIVE_EDGE
-                + (14 - between) * MATE_DRIVE_CLOSE;
-
-            score += strongIsWhite ? drive : -drive;
-        }
+        score += edge > 0 ? drive : -drive;
     }
 
     return score;
+}
+
+/** La scacchiera su cui si pensa: quella ricevuta, o la copia veloce di una partita. */
+const veloce = (game) => (game instanceof ScacchieraVeloce ? game : ScacchieraVeloce.da(game));
+
+/**
+ * Valuta la posizione di una partita dal punto di vista del Bianco.
+ * @param {ZeroUnoChessEngine|ScacchieraVeloce} game
+ * @returns {number}
+ */
+export function evaluatePosition(game) {
+    return evaluateBoard(veloce(game));
 }
 
 /**
@@ -678,122 +631,138 @@ export function evaluatePosition(game, ply = 0) {
  * regola delle 50 mosse, ripetizione.
  *
  * Lo stallo non e' qui: per riconoscerlo serve la lista delle mosse,
- * che chi chiama genera comunque.
+ * che chi chiama genera comunque. E il matto dato con la centesima semimossa
+ * resta matto (23.12.2026).
  *
- * @param {ZeroUnoChessEngine} game
+ * @param {ScacchieraVeloce} b
  * @returns {boolean}
  */
-function isDrawByRule(game) {
-    return game.insufficient_material()
-        || game.halfMoves >= 100
-        || game.in_threefold_repetition();
+function isDrawByRule(b) {
+    if (b.materialeInsufficiente() || b.ripetuta()) return true;
+    return b.mezze >= 100 && !(b.scacco() && b.genera(moveLists[b.n]) === 0);
 }
 
 /**
  * Dice se in questa posizione il tratto nullo si puo' tentare.
  *
  * Due esclusioni, tutte e due per lo zugzwang:
- * - il lato al tratto ha solo re e pedoni: nei finali di pedoni
- *   l'obbligo di muovere decide le partite, e passare il tratto
- *   "gratis" fa sembrare tenibili posizioni perse;
+ * - il lato al tratto ha solo re e pedoni, o un pezzo solo in piu':
+ *   li' l'obbligo di muovere decide le partite, e passare il tratto
+ *   "gratis" fa sembrare tenibili posizioni perse. Con un pezzo solo si
+ *   controlla dal 23.12.2026: prima il Medio non vedeva un matto in due
+ *   mosse. Costa il 5% di nodi in piu', il 13% nei finali;
  * - la posizione e' quella della spinta al matto (una parte avanti di
  *   almeno una torre, l'altra senza pedoni, stessa condizione di
- *   evaluatePosition): li' la valutazione e' gonfiata apposta per dare
+ *   evaluateBoard): li' la valutazione e' gonfiata apposta per dare
  *   una direzione, e i finali senza pedoni sono la casa di zugzwang e
  *   stallo. Cosi' i due meccanismi non si pestano i piedi.
  */
-function nullMovePruningAllowed(game) {
-    const board = game.board();
-    const side = game.turn();
-
+function nullMovePruningAllowed(b) {
+    const g = b.g;
     let sidePieces = 0;     // pezzi non pedone del lato al tratto
-    let whiteMaterial = 0;
-    let blackMaterial = 0;
+    let edge = 0;           // materiale del Bianco meno quello del Nero
     let whitePawns = 0;
     let blackPawns = 0;
 
-    for (let r = 0; r < 8; r++) {
-        for (let c = 0; c < 8; c++) {
-            const p = board[r][c];
-            if (!p || p.type === 'k') continue;
+    for (let r = 0, start = 36; r < 8; r++, start += 16) {
+        for (let s = start; s < start + 8; s++) {
+            const p = g[s];
+            const type = p & 7;
+            if (p === 0 || type === RE) continue;
 
-            if (p.type === 'p') {
-                if (p.color === 'w') whitePawns++;
-                else blackPawns++;
-            } else if (p.color === side) {
+            if (type === PEDONE) {
+                if (p & NERO) blackPawns++;
+                else whitePawns++;
+            } else if ((p & NERO) === b.turno) {
                 sidePieces++;
             }
-
-            if (p.color === 'w') whiteMaterial += PIECE_VALUES[p.type];
-            else blackMaterial += PIECE_VALUES[p.type];
+            edge += p & NERO ? -VALUE[type] : VALUE[type];
         }
     }
 
-    if (sidePieces === 0) return false;
+    if (sidePieces <= 1) return false;
 
     // Il gate della spinta al matto, identico a quello della valutazione
-    const edge = whiteMaterial - blackMaterial;
-    if (Math.abs(edge) >= PIECE_VALUES.r) {
-        const weakPawns = edge > 0 ? blackPawns : whitePawns;
-        if (weakPawns === 0) return false;
-    }
+    return Math.abs(edge) < PIECE_VALUES.r || (edge > 0 ? blackPawns : whitePawns) !== 0;
+}
 
-    return true;
+/*
+ * Un elenco di mosse e di punteggi per ogni livello, creati una volta sola: mentre
+ * scende, la ricerca non lascia dietro di se' niente da buttare.
+ */
+const moveLists = Array.from({ length: 128 }, () => new Int32Array(256));
+const moveScores = Array.from({ length: 128 }, () => new Int32Array(256));
+
+/** Partenza e arrivo di una mossa, senza il resto: cosi' le ricordano tavola, killer e storia. */
+const pair = (m) => m & 0xFFFF;
+
+/**
+ * Da' un punteggio alle mosse per far scattare prima la potatura.
+ * MVV-LVA: cattura il pezzo piu' prezioso con il pezzo meno prezioso.
+ *
+ * @param {Int32Array} g        la scacchiera
+ * @param {Int32Array} moves
+ * @param {Int32Array} scores   dove scrivere i punteggi
+ * @param {number} count
+ * @param {number} ttMove       mossa ricordata dalla tavola, 0 se non c'e'
+ * @param {object|null} ctx     Serve per killer e storia: senza, si ordina
+ *                              solo per tavola, catture e promozioni.
+ * @param {number} ply          Profondita' del nodo, per le mosse killer.
+ */
+function scoreMoves(g, moves, scores, count, ttMove = 0, ctx = null, ply = 0) {
+    const killers = (ctx && ctx.killers) || null;
+    const history = (ctx && ctx.history) || null;
+
+    for (let i = 0; i < count; i++) {
+        const m = moves[i];
+        const key = pair(m);
+        let priority = 0;
+
+        if (key === ttMove) {
+            priority = ORDER_TT_MOVE;
+        } else {
+            const captured = (m >> 16) & 7;
+            if (captured) priority += ORDER_CAPTURE + VALUE[captured] - VALUE[g[m & 255] & 7];
+            if ((m >> 20) & 7) priority += ORDER_PROMOTION;
+
+            // Mossa tranquilla: valgono i ricordi delle ricerche precedenti
+            if (priority === 0 && killers) {
+                if (killers[2 * ply] === key) priority = ORDER_KILLER_FIRST;
+                else if (killers[2 * ply + 1] === key) priority = ORDER_KILLER_SECOND;
+            }
+            if (priority === 0 && history) priority = Math.min(history[key], ORDER_HISTORY_MAX);
+        }
+        scores[i] = priority;
+    }
 }
 
 /**
- * Ordina le mosse per far scattare prima la potatura.
- * MVV-LVA: cattura il pezzo piu' prezioso con il pezzo meno prezioso.
- *
- * @param {Array<object>} moves
- * @param {{from: string, to: string}|null} ttMove  Mossa ricordata dalla tavola.
- * @param {object|null} ctx   Serve per killer e storia: senza, si ordina
- *                            solo per tavola, catture e promozioni.
- * @param {number} ply        Profondita' del nodo, per le mosse killer.
- * @returns {Array<object>}
+ * Porta al posto i la mossa migliore fra quelle che restano; a pari punteggio
+ * vale l'ordine di partenza. Quasi sempre bastano le prime: ordinarle tutte
+ * prima di cominciare era lavoro buttato.
  */
-function orderMoves(moves, ttMove = null, ctx = null, ply = 0) {
-    const killers = (ctx && ctx.killers && ctx.killers[ply]) || null;
-
-    return moves
-        .map((m) => {
-            let priority = 0;
-
-            if (ttMove && m.from === ttMove.from && m.to === ttMove.to) {
-                priority = ORDER_TT_MOVE;
-            } else {
-                if (m.captured) {
-                    priority += ORDER_CAPTURE
-                        + (PIECE_VALUES[m.captured] || 0)
-                        - (PIECE_VALUES[m.piece] || 0);
-                }
-                if (m.flags && m.flags.includes('p')) priority += ORDER_PROMOTION;
-
-                // Mossa tranquilla: valgono i ricordi delle ricerche precedenti
-                if (priority === 0 && killers) {
-                    if (killers[0] && killers[0].from === m.from && killers[0].to === m.to) {
-                        priority = ORDER_KILLER_FIRST;
-                    } else if (killers[1] && killers[1].from === m.from && killers[1].to === m.to) {
-                        priority = ORDER_KILLER_SECOND;
-                    }
-                }
-                if (priority === 0 && ctx) priority = historyScore(ctx, m);
-            }
-
-            return { move: m, priority };
-        })
-        .sort((a, b) => b.priority - a.priority)
-        .map((entry) => entry.move);
+function nextMove(moves, scores, i, count) {
+    let best = i;
+    for (let k = i + 1; k < count; k++) if (scores[k] > scores[best]) best = k;
+    const move = moves[best];
+    const score = scores[best];
+    for (let k = best; k > i; k--) {
+        moves[k] = moves[k - 1];
+        scores[k] = scores[k - 1];
+    }
+    moves[i] = move;
+    scores[i] = score;
+    return move;
 }
 
 /**
  * Ricerca di quiescenza: prosegue solo sulle catture, per non valutare
  * una posizione a meta' di uno scambio.
  */
-function quiescence(game, alpha, beta, isMaximizing, pliesLeft, ply, ctx) {
+function quiescence(b, alpha, beta, pliesLeft, ctx) {
     ctx.nodes++;
 
-    const standPat = evaluatePosition(game, ply);
+    const standPat = evaluateBoard(b);
     if (pliesLeft <= 0) return standPat;
 
     if (ctx.deadline && (ctx.nodes & 255) === 0 && Date.now() > ctx.deadline) {
@@ -801,6 +770,7 @@ function quiescence(game, alpha, beta, isMaximizing, pliesLeft, ply, ctx) {
         return standPat;
     }
 
+    const isMaximizing = b.turno === 0;
     if (isMaximizing) {
         if (standPat >= beta) return beta;
         if (standPat > alpha) alpha = standPat;
@@ -809,12 +779,16 @@ function quiescence(game, alpha, beta, isMaximizing, pliesLeft, ply, ctx) {
         if (standPat < beta) beta = standPat;
     }
 
-    const captures = orderMoves(game.moves({ verbose: true }).filter((m) => m.captured));
+    const moves = moveLists[b.n];
+    const scores = moveScores[b.n];
+    const count = b.genera(moves, true);
+    scoreMoves(b.g, moves, scores, count);
 
-    for (const m of captures) {
-        game.move(m, FAST_MOVE);
-        const value = quiescence(game, alpha, beta, !isMaximizing, pliesLeft - 1, ply + 1, ctx);
-        game.undo();
+    for (let i = 0; i < count; i++) {
+        const m = nextMove(moves, scores, i, count);
+        b.muovi(m);
+        const value = quiescence(b, alpha, beta, pliesLeft - 1, ctx);
+        b.togli(m);
 
         if (isMaximizing) {
             if (value > alpha) alpha = value;
@@ -830,15 +804,19 @@ function quiescence(game, alpha, beta, isMaximizing, pliesLeft, ply, ctx) {
 /**
  * Minimax con potatura alfa-beta.
  *
- * @param {ZeroUnoChessEngine} game
+ * @param {ZeroUnoChessEngine|ScacchieraVeloce} game
  * @param {number} depth            Livelli ancora da esplorare.
  * @param {number} alpha
  * @param {number} beta
  * @param {boolean} isMaximizing    true quando tocca al Bianco.
- * @param {object} ctx              { deadline, quiescencePlies, ply, nodes }
+ * @param {object} ctx              { deadline, quiescencePlies, ply, nodes, exact }
  * @returns {number}
  */
 export function minimax(game, depth, alpha, beta, isMaximizing, ctx) {
+    return search(veloce(game), depth, alpha, beta, ctx);
+}
+
+function search(b, depth, alpha, beta, ctx) {
     ctx.nodes++;
 
     /*
@@ -847,12 +825,13 @@ export function minimax(game, depth, alpha, beta, isMaximizing, ctx) {
      * ripetizione dipende dalla partita giocata, non dalla sola
      * posizione.
      */
-    if (isDrawByRule(game)) return 0;
+    if (isDrawByRule(b)) return 0;
 
+    const isMaximizing = b.turno === 0;
     const alphaOriginal = alpha;
     const betaOriginal = beta;
-    const key = game.positionKey();
-    let ttMove = null;
+    const key = b.impronta();
+    let ttMove = 0;
 
     const entry = ctx.tt.get(key);
     if (entry) {
@@ -865,26 +844,27 @@ export function minimax(game, depth, alpha, beta, isMaximizing, ctx) {
         }
     }
 
-    if (depth === 0) {
-        return quiescence(game, alpha, beta, isMaximizing, ctx.quiescencePlies, ctx.ply, ctx);
-    }
+    if (depth === 0) return quiescence(b, alpha, beta, ctx.quiescencePlies, ctx);
 
     // Ogni tanto controlla il tempo: fermarsi e' meglio che far aspettare.
     if (ctx.deadline && (ctx.nodes & 1023) === 0 && Date.now() > ctx.deadline) {
         ctx.timedOut = true;
-        return evaluatePosition(game, ctx.ply);
+        return evaluateBoard(b);
     }
 
-    const moves = orderMoves(game.moves({ verbose: true }), ttMove, ctx, ctx.ply);
+    const moves = moveLists[b.n];
+    const scores = moveScores[b.n];
+    const count = b.genera(moves);
+    const inCheck = b.inScacco;
 
     /*
      * Niente mosse legali: o e' matto, o e' stallo. Si riconosce qui,
-     * dove la lista delle mosse e' gia' pronta, invece di chiedere
-     * in_checkmate() e far rigenerare tutto da capo.
+     * dove la lista delle mosse e' gia' pronta, invece di far
+     * rigenerare tutto da capo.
      */
-    if (moves.length === 0) {
-        if (!game.in_check()) return 0;
-        return game.turn() === 'w' ? -(MATE_SCORE - ctx.ply) : (MATE_SCORE - ctx.ply);
+    if (count === 0) {
+        if (!inCheck) return 0;
+        return isMaximizing ? -(MATE_SCORE - ctx.ply) : (MATE_SCORE - ctx.ply);
     }
 
     /*
@@ -900,35 +880,33 @@ export function minimax(game, depth, alpha, beta, isMaximizing, ctx) {
      * piena come prima.
      * Le guardie stanno in ordine di costo, dalla piu' economica.
      */
-    if (depth >= NULL_MOVE_MIN_DEPTH && ctx.nullBanPly !== ctx.ply) {
+    if (depth >= NULL_MOVE_MIN_DEPTH && ctx.nullBanPly !== ctx.ply && !ctx.exact) {
         // Il taglio restituisce il limite della finestra: se quel
         // limite e' infinito o parla di matto, niente tratto nullo.
         const cutLimit = isMaximizing ? beta : alpha;
 
-        if (Math.abs(cutLimit) < NULL_MATE_BOUND
-            && !game.in_check()
-            && nullMovePruningAllowed(game)) {
+        if (Math.abs(cutLimit) < NULL_MATE_BOUND && !inCheck && nullMovePruningAllowed(b)) {
             /*
              * Il tentativo ha senso solo se la valutazione ferma sta
              * gia' oltre la finestra: altrimenti la ricerca ridotta
              * sarebbe tempo perso quasi certo.
              */
-            const standPat = evaluatePosition(game, ctx.ply);
+            const standPat = evaluateBoard(b);
             const alreadyOutside = isMaximizing ? standPat >= beta : standPat <= alpha;
 
             if (alreadyOutside) {
-                const snapshot = game.makeNullMove();
+                b.passa();
                 const previousBan = ctx.nullBanPly;
                 ctx.ply++;
                 // Il figlio diretto non puo' rispondere con un altro
                 // nullo: due tratti passati di fila non provano niente.
                 ctx.nullBanPly = ctx.ply;
                 const value = isMaximizing
-                    ? minimax(game, depth - 1 - NULL_MOVE_REDUCTION, beta - 1, beta, false, ctx)
-                    : minimax(game, depth - 1 - NULL_MOVE_REDUCTION, alpha, alpha + 1, true, ctx);
+                    ? search(b, depth - 1 - NULL_MOVE_REDUCTION, beta - 1, beta, ctx)
+                    : search(b, depth - 1 - NULL_MOVE_REDUCTION, alpha, alpha + 1, ctx);
                 ctx.nullBanPly = previousBan;
                 ctx.ply--;
-                game.undoNullMove(snapshot);
+                b.riprendi();
 
                 /*
                  * Fail-hard: si restituisce il limite della finestra,
@@ -946,15 +924,18 @@ export function minimax(game, depth, alpha, beta, isMaximizing, ctx) {
         }
     }
 
-    let best = isMaximizing ? -Infinity : Infinity;
-    let bestMoveHere = null;
+    scoreMoves(b.g, moves, scores, count, ttMove, ctx, ctx.ply);
 
-    for (const m of moves) {
-        game.move(m, FAST_MOVE);
+    let best = isMaximizing ? -Infinity : Infinity;
+    let bestMoveHere = 0;
+
+    for (let i = 0; i < count; i++) {
+        const m = nextMove(moves, scores, i, count);
+        b.muovi(m);
         ctx.ply++;
-        const value = minimax(game, depth - 1, alpha, beta, !isMaximizing, ctx);
+        const value = search(b, depth - 1, alpha, beta, ctx);
         ctx.ply--;
-        game.undo();
+        b.togli(m);
 
         if (isMaximizing) {
             if (value > best) { best = value; bestMoveHere = m; }
@@ -969,7 +950,7 @@ export function minimax(game, depth, alpha, beta, isMaximizing, ctx) {
              * si ricordano solo le mosse tranquille, che altrimenti
              * finirebbero in fondo alla lista.
              */
-            if (!m.captured) {
+            if (!((m >> 16) & 15)) {
                 rememberKiller(ctx, ctx.ply, m);
                 bumpHistory(ctx, m, depth);
             }
@@ -995,9 +976,26 @@ export function minimax(game, depth, alpha, beta, isMaximizing, ctx) {
 /** Impostazioni di ricerca per ciascun livello di difficolta'. */
 export const LEVELS = {
     1: { label: 'Principiante', maxDepth: 1, quiescencePlies: 0, timeBudgetMs: 150, blunderChance: 0.35 },
-    2: { label: 'Club', maxDepth: 4, quiescencePlies: 2, timeBudgetMs: 900, blunderChance: 0 },
-    3: { label: 'Maestro', maxDepth: 8, quiescencePlies: 2, timeBudgetMs: 2200, blunderChance: 0 }
+    /*
+     * Fino al 23.12.2026 i tetti erano 900 e 2200 ms. Sulla scacchiera veloce il Medio
+     * finisce quasi sempre in meno di 100, e al Difficile ne bastano 800 per guardare
+     * piu' lontano di prima.
+     *
+     * exact: niente tratto nullo, le quattro semimosse si guardano tutte. A questa
+     * profondita' il taglio finiva dritto nelle catture, e un matto in due mosse
+     * restava nascosto a chi stava gia' stravincendo. Con questo livello guarda anche
+     * l'allenatore: se dice che il matto c'era, deve averlo visto.
+     */
+    2: { label: 'Club', maxDepth: 4, quiescencePlies: 2, timeBudgetMs: 500, blunderChance: 0, exact: true },
+    3: { label: 'Maestro', maxDepth: 8, quiescencePlies: 2, timeBudgetMs: 800, blunderChance: 0 }
 };
+
+/**
+ * Un giro interrotto dal tempo si butta: tutto quello che ha speso e' solo attesa.
+ * Se l'ultimo giro e' costato x, il prossimo costa almeno una volta e mezza tanto
+ * (di solito il triplo): se non ci sta, si risponde subito, con la stessa mossa.
+ */
+const NEXT_ROUND_COST = 1.5;
 
 /**
  * Sceglie la mossa per la posizione data.
@@ -1014,42 +1012,53 @@ export function chooseMove(fen, level = 2, options = {}) {
     const settings = LEVELS[level] || LEVELS[2];
     const timeBudgetMs = options.timeBudgetMs ?? settings.timeBudgetMs;
 
+    // La posizione la legge il motore delle regole: se per lui non sta in piedi, non si pensa
     const game = new ZeroUnoChessEngine();
     if (!game.load(fen)) return null;
 
     // La partita giocata finora: cosi' la ripetizione vale come patta
     if (options.positionHistory) game.seedPositionCounts(options.positionHistory);
 
-    const legalMoves = game.moves({ verbose: true });
-    if (legalMoves.length === 0) return null;
+    const b = ScacchieraVeloce.da(game);
+    const legalMoves = new Int32Array(256);
+    const legalScores = new Int32Array(256);
+    const legalCount = b.genera(legalMoves);
+    if (legalCount === 0) return null;
 
     const startedAt = Date.now();
     const deadline = startedAt + timeBudgetMs;
     /*
-     * Profondita' minima (solo l'allenatore la chiede): i giri fino a li'
-     * hanno fino a quattro volte il tempo, perche' una ricerca «piu' a fondo»
-     * che si ferma alla profondita' di prima non vede niente di nuovo
-     * (revisione 4.12.2026).
+     * Profondita' minima (la chiede engine/ai.js): i giri fino a li' hanno
+     * fino a quattro volte il tempo. Per l'allenatore, perche' una ricerca
+     * «piu' a fondo» che si ferma alla profondita' di prima non vede niente
+     * di nuovo (revisione 4.12.2026). Per il computer, perche' su un telefono
+     * occupato in altro il tempo passa anche senza pensare, e uscivano mosse
+     * giocate alla cieca (23.12.2026).
      */
     const minDepth = Math.min(options.minDepth || 0, settings.maxDepth);
-    const isMaximizing = game.turn() === 'w';
+    const isMaximizing = b.turno === 0;
+
+    const answer = (move, score, depth, nodes) => {
+        let { from, to, promotion } = ScacchieraVeloce.scrivi(move);
+        // L'ultima parola e' del motore delle regole: una mossa che lui rifiutasse
+        // lascerebbe la partita ferma, con il computer che non muove piu'
+        const permesse = game.moves();
+        if (!permesse.some((m) => m.from === from && m.to === to && m.promotion === promotion)) ({ from, to, promotion } = permesse[0]);
+        return { from, to, promotion: promotion || 'q', score, depth, nodes, elapsedMs: Date.now() - startedAt };
+    };
 
     // Livello 1: gioca d'istinto, e ogni tanto sbaglia apposta.
     if (level === 1 && Math.random() < settings.blunderChance) {
-        const random = legalMoves[Math.floor(Math.random() * legalMoves.length)];
-        return {
-            from: random.from,
-            to: random.to,
-            promotion: random.promotion || 'q',
-            score: 0,
-            depth: 0,
-            nodes: 0,
-            elapsedMs: Date.now() - startedAt
-        };
+        return answer(legalMoves[Math.floor(Math.random() * legalCount)], 0, 0, 0);
     }
 
     let bestMove = legalMoves[0];
     let bestScore = isMaximizing ? -Infinity : Infinity;
+
+    // Prima le catture che rendono di piu' e le promozioni, poi le altre
+    scoreMoves(b.g, legalMoves, legalScores, legalCount);
+    const ordered = [];
+    for (let i = 0; i < legalCount; i++) ordered.push(nextMove(legalMoves, legalScores, i, legalCount));
 
     /*
      * Tavola, killer e storia vivono per tutta la scelta della mossa: il
@@ -1057,16 +1066,18 @@ export function chooseMove(fen, level = 2, options = {}) {
      * profondita' 3.
      */
     const tt = new Map();
-    const killers = [];
-    const history = new Map();
+    const killers = new Int32Array(KILLERS_PER_PLY * moveLists.length);
+    const history = new Int32Array(65536);
     let reachedDepth = 0;
     let totalNodes = 0;
 
     // Approfondimento progressivo: ogni giro scende di un livello.
     for (let depth = 1; depth <= settings.maxDepth; depth++) {
+        const roundStartedAt = Date.now();
         const ctx = {
             deadline: depth <= minDepth ? startedAt + 4 * timeBudgetMs : deadline,
             quiescencePlies: settings.quiescencePlies,
+            exact: Boolean(settings.exact),
             ply: 0,
             nodes: 0,
             timedOut: false,
@@ -1076,14 +1087,13 @@ export function chooseMove(fen, level = 2, options = {}) {
             history
         };
 
-        let roundBest = null;
+        let roundBest = 0;
         let roundScore = isMaximizing ? -Infinity : Infinity;
         const equallyGood = [];
 
         // La mossa migliore del giro precedente si prova per prima.
-        const ordered = orderMoves(legalMoves);
-        const first = ordered.findIndex((m) => m.from === bestMove.from && m.to === bestMove.to);
-        if (first > 0) ordered.unshift(ordered.splice(first, 1)[0]);
+        const first = ordered.findIndex((m) => pair(m) === pair(bestMove));
+        const thisRound = first > 0 ? [ordered[first], ...ordered.slice(0, first), ...ordered.slice(first + 1)] : ordered;
 
         /*
          * Alla radice nessun limite deve mai passare per un punteggio:
@@ -1103,27 +1113,25 @@ export function chooseMove(fen, level = 2, options = {}) {
          * vero, come prima: cambia solo quanto costa scartare le
          * mosse peggiori.
          */
-        for (const m of ordered) {
-            game.move(m, FAST_MOVE);
+        for (const m of thisRound) {
+            b.muovi(m);
             ctx.ply++;
             let score;
-            if (roundBest === null) {
+            if (roundBest === 0) {
                 // La prima mossa del giro: finestra piena, punteggio esatto.
-                score = minimax(game, depth - 1, -Infinity, Infinity, !isMaximizing, ctx);
+                score = search(b, depth - 1, -Infinity, Infinity, ctx);
             } else {
-                score = minimax(game, depth - 1,
-                    roundScore - ROOT_SCOUT_MARGIN, roundScore + ROOT_SCOUT_MARGIN,
-                    !isMaximizing, ctx);
+                score = search(b, depth - 1, roundScore - ROOT_SCOUT_MARGIN, roundScore + ROOT_SCOUT_MARGIN, ctx);
                 // Il sondaggio dice "forse migliore": solo il punteggio
                 // pieno puo' entrare nel confronto. Col tempo scaduto il
                 // giro verra' comunque buttato: inutile ricercare.
                 const maybeBetter = isMaximizing ? score > roundScore : score < roundScore;
                 if (maybeBetter && !ctx.timedOut) {
-                    score = minimax(game, depth - 1, -Infinity, Infinity, !isMaximizing, ctx);
+                    score = search(b, depth - 1, -Infinity, Infinity, ctx);
                 }
             }
             ctx.ply--;
-            game.undo();
+            b.togli(m);
 
             if (ctx.timedOut) break;
 
@@ -1156,15 +1164,11 @@ export function chooseMove(fen, level = 2, options = {}) {
 
         // Matto trovato: inutile cercare oltre.
         if (Math.abs(bestScore) >= MATE_SCORE - 100) break;
+
+        // Il giro dopo non farebbe in tempo a finire: inutile cominciarlo.
+        const now = Date.now();
+        if (depth >= minDepth && now + NEXT_ROUND_COST * (now - roundStartedAt) > deadline) break;
     }
 
-    return {
-        from: bestMove.from,
-        to: bestMove.to,
-        promotion: bestMove.promotion || 'q',
-        score: bestScore,
-        depth: reachedDepth,
-        nodes: totalNodes,
-        elapsedMs: Date.now() - startedAt
-    };
+    return answer(bestMove, bestScore, reachedDepth, totalNodes);
 }

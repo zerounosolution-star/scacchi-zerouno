@@ -110,7 +110,21 @@ export function getSquareFromClientCoords(clientX, clientY) {
     return `${displayFiles[vCol]}${displayRanks[vRow]}`;
 }
 
+/**
+ * La scelta fra Donna, Torre, Alfiere e Cavallo vale solo per la posizione in
+ * cui si e' aperta. Se intanto la partita finisce, ne comincia un'altra, si
+ * annulla una mossa o si torna al menu, la domanda se ne va: restava aperta
+ * sopra il menu e sopra la partita nuova (23.12.2026).
+ */
+export function chiudiSceltaVecchia() {
+    const scelta = state.pendingPromotionMove;
+    if (!scelta || (scelta.fen === chess.fen() && state.vista !== 'menu' && !state.matchEnded)) return;
+    state.pendingPromotionMove = null;
+    document.getElementById('promotionOverlay').classList.add('hidden');
+}
+
 export function renderBoard() {
+    chiudiSceltaVecchia();
     /*
      * Mentre si rivede una mossa passata la scacchiera legge il motore
      * della revisione. La partita vera continua per conto suo: gli

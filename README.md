@@ -120,6 +120,7 @@ spegne «Tocca a te», l'orologio che correva e la riga sotto il titolo.
 │   │   └── videos.js           Video del canale YouTube
 │   ├── engine/
 │   │   ├── chess-engine.js     Motore scacchistico, regole FIDE complete
+│   │   ├── scacchiera-veloce.js  La scacchiera su cui pensa il computer
 │   │   ├── search.js           Ricerca della mossa (puro, testabile)
 │   │   ├── notation.js         Legge la mossa scritta (puro, testabile)
 │   │   ├── ai.worker.js        La ricerca in un thread separato
@@ -135,6 +136,7 @@ spegne «Tocca a te», l'orologio che correva e la riga sotto il titolo.
 │   │   ├── allenatore.js       L'allenatore sullo schermo: consigli, aiuto, «Riprova»
 │   │   ├── regole.js           Il foglio delle regole e i suoi disegni
 │   │   ├── messaggi.js         I messaggi sullo schermo: bottone, pannello, fumetto
+│   │   ├── fullscreen.js       Schermo intero: quando comincia, quando finisce
 │   │   └── gameover.js         Fine partita e video del canale
 │   ├── game/
 │   │   ├── modes.js            Avvio delle modalita' di gioco
@@ -164,6 +166,8 @@ spegne «Tocca a te», l'orologio che correva e la riga sotto il titolo.
     ├── senza-google.test.mjs   Test che il gioco si apra senza Google: caratteri in casa, Firebase che manca o ritorna
     ├── messaggi.test.mjs       Test della conversazione: ordine, ritardi, rete che cade, chi esce
     ├── messaggi-schermo.test.mjs  Test dei messaggi sullo schermo e del filo col modulo online
+    ├── schermo-intero.test.mjs  Test dello schermo intero: tasto, F11, Esc, i browser che non lo sanno fare
+    ├── promozione.test.mjs     Test della scelta del pezzo, che vale solo per la posizione in cui si apre
     ├── aiuti/                  Un Firebase finto e una pagina finta, per provare fuori dal browser
     └── regole.test.mjs         Test che gioco e regole del database vadano d'accordo
 ```
@@ -435,13 +439,16 @@ sulle catture e approfondimento progressivo con tetto di tempo.
 | Livello | Profondita' massima | Tempo per mossa |
 |---|---|---|
 | 1 — Principiante | 1 | 0,15 s, con errori voluti |
-| 2 — Club | 4 | 0,9 s |
-| 3 — Maestro | 6 | 2,2 s |
+| 2 — Club | 4 | 0,5 s (di solito meno di un decimo) |
+| 3 — Maestro | 8 | 0,8 s |
 
 La profondita' effettiva dipende da quanto riesce a scendere nel tempo
 concesso: la ricerca tiene sempre la mossa migliore dell'ultimo livello
-completato. Su un portatile normale esamina circa 111.000 posizioni al
-secondo, e in mediogioco arriva a profondita' 4 o 5.
+completato. Dal 23.12.2026 pensa su una scacchiera fatta di soli numeri
+([`scacchiera-veloce.js`](src/engine/scacchiera-veloce.js)): sullo stesso
+computer passa da 47.000 a circa 400.000 posizioni al secondo, sceglie le
+stesse mosse di prima e in mediogioco arriva a profondita' 6 o 7. Comincia
+a pensare appena chi gioca ha mosso, mentre il pezzo sta ancora arrivando.
 
 La stessa posizione raggiunta per ordini di mosse diversi non si ricalcola:
 una tavola di trasposizione tiene da parte quello che ha gia' trovato, e la

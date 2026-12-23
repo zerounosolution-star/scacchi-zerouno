@@ -697,6 +697,46 @@ test('computer: con quattro messaggi in attesa le frasi si spengono', async () =
     assert.deepEqual([bottoni().length, bottoni().every((f) => f.disabled)], [11, true]);
 });
 
+/** Si entra o si esce dallo schermo intero, come fa src/ui/fullscreen.js. */
+function schermoIntero(si) {
+    const { dataset } = pagina.documento.documentElement;
+    if (si) dataset.intero = '1'; else delete dataset.intero;
+    pagina.finestra.succede('zu:schermo-intero');
+}
+
+test('schermo intero sul computer: i messaggi stanno dietro il tasto, e mandata una frase si richiudono', async () => {
+    await apri({ largo: 1536 });
+    const lui = await siede();
+    await lui.scrive('ciao');
+    schermoIntero(true);
+    assert.deepEqual([stato(), visibile('messaggioArrivato')], ['si', false], 'quello gia\' letto non torna come nuovo');
+    await lui.scrive('buonapartita');
+    assert.deepEqual([visibile('messaggioArrivato'), el('messaggiNuovi').textContent], [true, '1'], 'a schermo intero l\'elenco non si vede: chi gioca non saprebbe che gli hanno scritto');
+    dito(el('messaggiBtn'));
+    assert.deepEqual([stato(), visibile('messaggioArrivato'), visibile('messaggiNuovi')], ['aperti', false, false]);
+    assert.deepEqual(righe(), ['Luca: |Ciao!|', 'Luca: |Buona partita!|']);
+    await passano(1000);
+    await manda('grazie');
+    assert.deepEqual([stato(), el('messaggiBtnTesto').textContent, lui.miei.length], ['si', 'Inviato', 1], 'il pannello aperto copre i comandi');
+});
+
+test('schermo intero sul computer: entrando e uscendo il pannello non resta a meta\'', async () => {
+    await apri({ largo: 1536 });
+    await siede();
+    schermoIntero(true);
+    dito(el('messaggiBtn'));
+    assert.equal(stato(), 'aperti');
+    schermoIntero(false);
+    // Nella finestra il pannello e' sempre in vista: «aperti» e' solo il modo del telefono
+    assert.deepEqual([stato(), el('messaggiBtn').getAttribute('aria-expanded')], ['si', 'false']);
+    await manda('grazie');
+    assert.equal(el('messaggiBtnTesto').textContent, 'Messaggi');
+    // Fuori da una partita con una persona non c'e' niente da spostare
+    await apri({ largo: 1536 });
+    schermoIntero(true);
+    assert.equal(stato(), '');
+});
+
 test('messaggi spenti: vale subito e per le prossime partite, e l\'altro lo vede', async () => {
     await apri();
     const lui = await siede();

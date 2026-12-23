@@ -103,12 +103,14 @@ export function assegna(pezzi, dopo, ultima = {}) {
  * I posti a lato per i pezzi presi: due file, a destra di chi li ha presi.
  * @param {boolean} [stretto]  sul telefono in piedi il bordo dello schermo li taglierebbe
  *        a meta': si posano piu' in la'. L'elenco dei presi sta gia' accanto al nome.
+ * @param {boolean} [dalFondo]  a schermo intero, vicino a chi guarda e alla sua destra ci sono i
+ *        comandi: le file cominciano dal lato lontano, vengono avanti e sono piu' corte
  */
-export function postoPreso(colore, n, stretto = false) {
+export function postoPreso(colore, n, stretto = false, dalFondo = false) {
     // I neri presi stanno dalla parte del Bianco (a destra, vicino a lui), e viceversa
     const verso = colore === 'b' ? 1 : -1;
-    const fila = Math.floor(n / 8), i = n % 8;
-    return { x: verso * (5.12 + (stretto ? 1.5 : 0) + fila * 0.72), z: verso * (2.75 - i * 0.70) };
+    const lunga = dalFondo ? 6 : 8, fila = Math.floor(n / lunga), i = n % lunga;
+    return { x: verso * (5.12 + (stretto ? 1.5 : 0) + fila * 0.72), z: verso * (dalFondo ? i * 0.70 - 2.75 : 2.75 - i * 0.70) };
 }
 
 /** Quanto vale un pezzo: decide quanto cinema merita la sua presa. */

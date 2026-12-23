@@ -7,7 +7,10 @@ Documento di riferimento per chi mette le mani nel codice.
 1. **`index.html` contiene solo markup.** Nessun `<style>` e nessun `<script>`
    con codice dentro la pagina.
 2. **Un solo motore di verita' per le regole.** Nessun altro modulo decide se
-   una mossa e' legale: lo decide `src/engine/chess-engine.js`.
+   una mossa e' legale: lo decide `src/engine/chess-engine.js`. Il computer
+   pensa su una copia piu' veloce (`src/engine/scacchiera-veloce.js`), ma la
+   mossa che sceglie la controlla lui. Che le due dicano sempre la stessa cosa
+   lo prova `tests/motore.test.mjs`.
 3. **Lo stato condiviso sta in un solo posto.** `src/core/state.js` esporta
    l'oggetto `state`. I moduli ES esportano riferimenti in sola lettura,
    quindi una variabile che cambia va letta e scritta come `state.campo`.
@@ -125,6 +128,8 @@ config/app.config.js        non dipende da nessuno
 data/*.js                   non dipendono da nessuno
 engine/chess-engine.js      non dipende da nessuno   ← puro, testabile
         ▲
+engine/scacchiera-veloce.js ┤ (puro: la stessa partita in numeri, per pensare)
+        ▲                   │
 engine/search.js ───────────┤ (puro: gira anche nel worker)
 engine/notation.js ─────────┤ (puro: legge la mossa scritta)
         ▲
@@ -420,6 +425,37 @@ diritto. `engine/ai.js` guarda l'orologio dell'AI, spalma il tempo rimasto
 su una ventina di mosse, aggiunge quasi tutto l'incremento e non tocca mai
 l'ultimo secondo. Serve a non perdere per il tempo una partita vinta.
 
+**La scacchiera veloce (23.12.2026).** Il titolare: «il motore del gioco non
+deve avere nessuna falla e nessun ritardo». Il motore delle regole e' fatto per
+essere letto: ogni pezzo e' un oggetto, ogni casa una parola. Per pensare costava
+troppo. `scacchiera-veloce.js` tiene la stessa partita in una fila di numeri, con
+lo stesso ordine delle mosse e la stessa impronta. Misurato, sullo stesso computer:
+da 47.000 a 370.000-440.000 nodi al secondo. A profondita' fissa la ricerca nuova e
+quella di prima hanno dato la stessa mossa, lo stesso punteggio e lo stesso numero
+di nodi in 913 confronti su 913 (le due modifiche qui sotto sono venute dopo).
+
+- **L'attesa.** Il tetto del Maestro scende da 2200 a 800 ms, e guarda piu'
+  lontano di prima: profondita' 6,6 in media contro 5,4. Un giro che non farebbe in
+  tempo a finire non si comincia (`NEXT_ROUND_COST`). `pensaIntanto()` fa partire la
+  ricerca appena chi gioca ha mosso: `makeAiMove` trova la risposta gia' pronta.
+  Con una mossa sola possibile non si cerca niente. Dalla mossa alla risposta, in
+  Chrome con il computer carico: Maestro da 3,2 a 0,75 secondi, Club da 0,9 a 0,4.
+- **La cecita' sotto carico.** Se il telefono e' occupato in altro, il tempo passa
+  anche senza pensare: uscivano mosse a profondita' 1, che lasciavano il matto in
+  una mossa. `ALMENO`, in `engine/ai.js`, dice quanto si guarda in ogni caso.
+- **Il lavoratore muto.** Se il browser lo chiude senza dirlo, il computer non
+  muoveva piu'. Dopo un po' di silenzio se ne fa uno nuovo, e quella mossa la
+  trova la pagina.
+- **Il tratto nullo.** Il Club non lo usa piu' (`exact`): a quella profondita'
+  nascondeva un matto in due mosse a chi stava gia' stravincendo. Il Maestro non lo
+  usa con un pezzo solo. In 69 partite, 152 posizioni con un matto in una o due
+  mosse: trovato 152 volte su 152 da tutti e due i livelli.
+
+Nello stesso giro sono state corrette le regole: la terza ripetizione arrivava una
+volta in ritardo se la posizione nasceva da un pedone di due passi; il matto dato
+con la centesima semimossa valeva patta; una posizione scritta male si caricava lo
+stesso. Il conto delle mosse torna su 24 posizioni di riferimento.
+
 ## Modello dei dati online
 
 Una partita e' un documento Firestore in:
@@ -683,6 +719,52 @@ riduce (`fitto`), o i bordi farebbero gli scalini.
 a meno che la casa coperta abbia piu' senso (`quantoSenso`): una casa dove si puo'
 andare vale piu' di un pezzo, un pezzo che si puo' muovere piu' di uno bloccato.
 
+## Lo schermo intero
+
+Dalla v50 (23.12.2026), richiesta del titolare: «voglio la possibilita' quando faccio
+schermo intero che occupa tutto lo schermo del gioco». Prima sparivano solo le barre del
+browser: restavano la testata e il pannello di destra, e la scacchiera cresceva di poco.
+
+`ui/fullscreen.js` scrive `<html data-intero="1">` e manda `zu:schermo-intero`. Tutto il
+resto sta nella sezione 15 di `styles.css`, che senza quell'attributo non vale (lo prova
+`tests/schermo-intero.test.mjs`). Ci si arriva col tasto delle impostazioni, con F11 (alla
+pagina lo dice solo `display-mode`), e dove il browser non lo sa fare: li' il gioco si
+prende la pagina e le barre restano.
+
+- **Schermo largo: tre colonne.** I giocatori a sinistra, la scacchiera in mezzo, i comandi
+  in basso a destra. Le due colonne ai lati sono larghe uguali, anche col foro della
+  fotocamera da una parte: la scacchiera resta in centro.
+- **Telefono in piedi:** i nomi sopra e sotto, i comandi in una riga. In 3D la tela sta
+  dietro a tutto.
+- **La camera sa dove sono i comandi.** `misura(r, s, tutto)` riempie la colonna di mezzo; i
+  pezzi presi da chi guarda cominciano dal lato lontano (`postoPreso(…, dalFondo)`), o
+  finirebbero sotto i pulsanti.
+- **Gli orologi non si spostano mai a partita cominciata.** Con lo schermo largo i pezzi presi
+  stanno oltre l'orologio (in 3D solo accanto alla scacchiera), non sotto il nome; e «Tocca a
+  te», uno di fronte all'altro, tiene il suo posto anche quando tocca all'altro.
+- **Uno di fronte all'altro:** la fascia di chi sta in alto e' girata di mezzo giro, quindi
+  anche i suoi margini: vede il suo nome vicino a se', come chi sta in basso vede il proprio.
+- **I messaggi si comportano come sul telefono:** dietro un tasto, e mandata una frase si
+  richiudono (`sulComputer()` in `ui/messaggi.js`).
+- **La lista delle mosse non c'e'**, tranne mentre se ne rivede una: da li' si torna alla
+  partita, e i comandi aspettano.
+- **L'allenatore.** Col telefono di lato sta a sinistra, sotto il nome del computer: a destra
+  spingerebbe i comandi fuori dallo schermo. In piedi il suo riquadro e' alto sempre uguale,
+  perche' se crescesse con la frase la scacchiera si sposterebbe a ogni mossa. Sui telefoni
+  corti (e sull'iPhone in Safari, che tiene le sue barre) cede il proprio nome e «Tocca a te».
+- **Le misure** sono nel banco di prova, `prove/intero/`: 27 schermi, senza niente fuori,
+  niente sopra niente e niente che scorre. Resta fuori misura un caso solo: l'iPhone SE dentro
+  Safari con l'allenatore e l'orologio insieme, dove la pagina scorre di 35 punti.
+
+La home ha un velo scuro dietro le parole (`.zu-app::before`): quando la camera si avvicina la
+scacchiera ci passa sotto, e «Tocca a te.» finiva sulle case chiare. A schermo intero la
+testata del menu non ha piu' il suo fondo: lo sostituisce una sfumatura (`.zu-testata::before`)
+che scende sotto di lei, di piu' nella home (`--sfuma`).
+
+**La scelta del pezzo vale per una posizione sola (v50).** `chiudiSceltaVecchia()` in
+`ui/board.js`: se la partita finisce, ne comincia un'altra o si torna al menu, la domanda
+«Donna, Torre, Alfiere o Cavallo?» se ne va. Prima restava aperta sopra il menu.
+
 ## Dove intervenire
 
 | Serve | File |
@@ -691,6 +773,7 @@ andare vale piu' di un pezzo, un pezzo che si puo' muovere piu' di uno bloccato.
 | Attivare il multiplayer | `firebase.config.js` nella radice, copiato da `firebase.config.ESEMPIO.js` (fuori da git) |
 | Rendere l'AI piu' forte | `src/engine/search.js` (tabella `LEVELS`, valutazione) |
 | Cambiare i tempi di riflessione | `src/engine/search.js`, campo `timeBudgetMs` |
+| Cambiare una regola del gioco | `src/engine/chess-engine.js` **e** `src/engine/scacchiera-veloce.js`: `tests/motore.test.mjs` li confronta |
 | Cambiare una pagina del menu, o aggiungerne una | `index.html` (`data-pagina` dentro `#vistaMenu`), `TASTO` e `BARRA` in `src/ui/schermi.js`, `RIPRESA_DI` in `src/tre/avvio.js` per l'inquadratura. `tests/menu.test.mjs` confronta i tre elenchi |
 | Cambiare il numero di versione | `CACHE_VERSION` in `sw.js` **e** «Versione …» nella pagina Info (`npm test` li confronta) |
 | Aggiungere un tema di scacchiera | `src/css/styles.css` + `index.html` (menu a tendina) |

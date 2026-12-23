@@ -118,7 +118,7 @@ export function montaPagina({ largo = 390, dita = largo < 900, dentro = {}, senz
     const memoria = new Map();
     const documento = new Elemento('document');
     Object.assign(documento, {
-        body: corpo, activeElement: corpo, hidden: false,
+        body: corpo, documentElement: new Elemento('html'), activeElement: corpo, hidden: false,
         getElementById: (id) => elementi.get(id) ?? null,
         contains: (e) => elementi.has(e.id),
         createElement: (tag) => new Elemento(tag)
@@ -126,6 +126,7 @@ export function montaPagina({ largo = 390, dita = largo < 900, dentro = {}, senz
     Object.assign(finestra, {
         innerWidth: largo, scrollY: 0,
         scrollTo: (x, y) => { finestra.scrollY = y; },
+        dispatchEvent: (evento) => finestra.succede(evento.type, { detail: evento.detail }),
         matchMedia: (domanda) => ({ matches: domanda === '(pointer: coarse)' ? dita : finestra.innerWidth >= Number((domanda.match(/min-width:\s*(\d+)px/) || [])[1]) })
     });
     globalThis.document = documento;

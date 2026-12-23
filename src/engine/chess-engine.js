@@ -36,6 +36,9 @@ export function coordsToSq(r, c) {
  */
 const PROMOTION_PIECES = ['q', 'r', 'b', 'n'];
 
+/** Una posizione scritta bene: otto righe di otto case, solo pezzi veri, pedoni mai sulla prima o sull'ultima. */
+const RIGA_FEN = /^[1-8pnbrqkPNBRQK]{1,8}$/;
+
 const KNIGHT_JUMPS = [[-2, -1], [-2, 1], [-1, -2], [-1, 2], [1, -2], [1, 2], [2, -1], [2, 1]];
 const ORTHO_DIRS = [[-1, 0], [1, 0], [0, -1], [0, 1]];
 const DIAG_DIRS = [[-1, -1], [-1, 1], [1, -1], [1, 1]];
@@ -56,9 +59,10 @@ const DIAG_DIRS = [[-1, -1], [-1, 1], [1, -1], [1, 1]];
  * puo' passare al Web Worker.
  */
 const ZOBRIST_PIECE_INDEX = { p: 0, n: 1, b: 2, r: 3, q: 4, k: 5 };
-const ZOBRIST_TURN = 12 * 64;
-const ZOBRIST_CASTLING = ZOBRIST_TURN + 1;
-const ZOBRIST_EP = ZOBRIST_CASTLING + 4;
+// Le legge anche la scacchiera su cui pensa il computer (scacchiera-veloce.js): le due impronte devono essere uguali
+export const ZOBRIST_TURN = 12 * 64;
+export const ZOBRIST_CASTLING = ZOBRIST_TURN + 1;
+export const ZOBRIST_EP = ZOBRIST_CASTLING + 4;
 const ZOBRIST_SLOTS = ZOBRIST_EP + 8;
 
 /**
@@ -66,7 +70,7 @@ const ZOBRIST_SLOTS = ZOBRIST_EP + 8;
  * 53 bit, il piu' grande intero che un numero JavaScript rappresenta
  * senza perdere cifre.
  */
-const ZOBRIST = (() => {
+export const ZOBRIST = (() => {
     let seed = 0x9E3779B9 >>> 0;
     const next = () => {
         // xorshift32: sequenza fissa, nessuna dipendenza da Math.random
@@ -162,17 +166,38 @@ export class ZeroUnoChessEngine {
         if (this.castling.bK) { hi ^= ZOBRIST.hi[ZOBRIST_CASTLING + 2]; lo ^= ZOBRIST.lo[ZOBRIST_CASTLING + 2]; }
         if (this.castling.bQ) { hi ^= ZOBRIST.hi[ZOBRIST_CASTLING + 3]; lo ^= ZOBRIST.lo[ZOBRIST_CASTLING + 3]; }
 
-        if (this.enPassantSq) {
+        if (this.enPassantPossibile()) {
             const file = this.enPassantSq.charCodeAt(0) - 97;
-            if (file >= 0 && file < 8) {
-                hi ^= ZOBRIST.hi[ZOBRIST_EP + file];
-                lo ^= ZOBRIST.lo[ZOBRIST_EP + file];
-            }
+            hi ^= ZOBRIST.hi[ZOBRIST_EP + file];
+            lo ^= ZOBRIST.lo[ZOBRIST_EP + file];
         }
 
         // 21 bit alti + 32 bassi = 53 bit: resta un intero esatto
         this.positionHash = (hi & 0x1FFFFF) * 4294967296 + (lo >>> 0);
         return this.positionHash;
+    }
+
+    /**
+     * La presa al varco si puo' fare davvero?
+     *
+     * Per le regole due posizioni sono diverse solo se cambia quello che si puo'
+     * giocare (FIDE 9.2.3). Dopo un doppio passo la casa al varco c'e' sempre, la
+     * presa quasi mai: contandola lo stesso, la patta per ripetizione arrivava una
+     * volta in ritardo (trovato il 23.12.2026 confrontando due motori).
+     *
+     * @returns {boolean}
+     */
+    enPassantPossibile() {
+        if (!this.enPassantSq) return false;
+        const { r, c } = sqToCoords(this.enPassantSq);
+        const riga = this.activeTurn === 'w' ? r + 1 : r - 1;
+        for (const colonna of [c - 1, c + 1]) {
+            if (!inBounds(riga, colonna)) continue;
+            const pedone = this.boardGrid[riga][colonna];
+            if (!pedone || pedone.type !== 'p' || pedone.color !== this.activeTurn) continue;
+            if (this.isMoveLegal({ from: coordsToSq(riga, colonna), to: this.enPassantSq, flags: 'e' })) return true;
+        }
+        return false;
     }
 
     /** Registra la posizione corrente nel conteggio delle ripetizioni. */
@@ -723,6 +748,8 @@ export class ZeroUnoChessEngine {
             const legalForSquare = this.moves({ square: fromSq, verbose: true });
             matched = legalForSquare.find(m => m.to === toSq);
             if (!matched) return null;
+            // Un pedone non diventa re ne' resta pedone, nemmeno se lo chiede una partita salvata male
+            if (matched.promotion && !PROMOTION_PIECES.includes(promotionType)) return null;
         }
 
         // Salva stato precedente per undo(): solo le caselle toccate,
@@ -950,7 +977,8 @@ export class ZeroUnoChessEngine {
     in_draw() {
         return this.in_stalemate()
             || this.insufficient_material()
-            || this.halfMoves >= 100
+            // Se la centesima semimossa da' matto, vale il matto (FIDE 9.6.2)
+            || (this.halfMoves >= 100 && !this.in_checkmate())
             || this.in_threefold_repetition();
     }
 
@@ -1011,7 +1039,10 @@ export class ZeroUnoChessEngine {
         try {
             const tokens = fenString.trim().split(/\s+/);
             const boardPart = tokens[0].split('/');
-            if (boardPart.length !== 8) return false;
+            // Una posizione scritta male non si carica: puo' arrivare da una stanza toccata da altri
+            if (boardPart.length !== 8 || !boardPart.every((riga) => RIGA_FEN.test(riga))) return false;
+            if (/[pP]/.test(boardPart[0] + boardPart[7])) return false;
+            for (const re of ['K', 'k']) if (tokens[0].split(re).length !== 2) return false;
 
             const newGrid = Array.from({ length: 8 }, () => Array(8).fill(null));
             for (let r = 0; r < 8; r++) {
@@ -1025,6 +1056,7 @@ export class ZeroUnoChessEngine {
                         c++;
                     }
                 }
+                if (c !== 8) return false;
             }
             this.boardGrid = newGrid;
             this.activeTurn = tokens[1] === 'b' ? 'b' : 'w';
@@ -1035,9 +1067,9 @@ export class ZeroUnoChessEngine {
                 bK: cRights.includes('k'),
                 bQ: cRights.includes('q')
             };
-            this.enPassantSq = tokens[3] && tokens[3] !== '-' ? tokens[3] : null;
-            this.halfMoves = parseInt(tokens[4] || '0', 10);
-            this.fullMoves = parseInt(tokens[5] || '1', 10);
+            this.enPassantSq = /^[a-h][36]$/.test(tokens[3] || '') ? tokens[3] : null;
+            this.halfMoves = parseInt(tokens[4], 10) || 0;
+            this.fullMoves = parseInt(tokens[5], 10) || 1;
 
             // La posizione caricata e' un nuovo inizio: la storia delle
             // mosse precedenti non le appartiene piu'.

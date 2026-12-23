@@ -16,6 +16,14 @@ import { timeControlById } from '../config/app.config.js';
 import { executeMove } from '../ui/input.js';
 import { chooseMove, LEVELS } from './search.js';
 
+/**
+ * Quanto guarda avanti il computer in ogni caso, anche se il tempo e' gia' passato:
+ * tre semimosse il Medio, quattro il Difficile. Di solito gli bastano pochi millesimi
+ * di secondo; ma se il telefono e' occupato in altro il tempo finisce prima che abbia
+ * pensato, e lasciava dare matto in una mossa (23.12.2026). Il Facile resta com'e'.
+ */
+const ALMENO = { 2: 3, 3: 4 };
+
 /** Tetto di tempo di sicurezza quando si cerca senza worker. */
 const FALLBACK_TIME_BUDGET_MS = 400;
 
@@ -117,20 +125,42 @@ function lavoratore(canale) {
     return canale.worker;
 }
 
+/**
+ * Quanto si aspetta un lavoratore muto prima di farne a meno: la ricerca piu' lunga
+ * e' quattro volte il suo tempo, piu' un margine per un telefono lento.
+ */
+const SILENZIO_MS = 4000;
+
 /** Una ricerca su un canale: nel suo lavoratore, o nel thread principale se non c'e'. */
 async function cerca(canale, fen, level, positionHistory, timeBudgetMs, minDepth = 0) {
     const activeWorker = lavoratore(canale);
 
     if (activeWorker) {
         const id = ++canale.contatore;
+        let sveglia = null;
         try {
             return await new Promise((resolve, reject) => {
                 canale.inAttesa.set(id, { resolve, reject });
                 activeWorker.postMessage({ id, fen, level, positionHistory, timeBudgetMs, minDepth });
+                /*
+                 * Un telefono puo' chiudere il lavoratore mentre la pagina dorme, e senza
+                 * dirlo a nessuno: il computer non muoveva piu' (23.12.2026). Se tace
+                 * troppo se ne fa uno nuovo, e questa mossa la trova il piano B.
+                 */
+                sveglia = setTimeout(() => {
+                    if (canale.worker === activeWorker) {
+                        activeWorker.terminate();
+                        canale.worker = null;
+                    }
+                    reject(new Error('il lavoratore non risponde'));
+                }, 4 * (timeBudgetMs || LEVELS[2].timeBudgetMs) + SILENZIO_MS);
             });
         } catch (err) {
             // Il worker ha fallito: si prosegue nel thread principale
             console.warn('Ricerca nel worker fallita, uso il thread principale:', err.message);
+        } finally {
+            clearTimeout(sveglia);
+            canale.inAttesa.delete(id);
         }
     }
 
@@ -150,7 +180,7 @@ async function cerca(canale, fen, level, positionHistory, timeBudgetMs, minDepth
  * @returns {Promise<{from: string, to: string, promotion: string}|null>}
  */
 export async function requestBestMove(fen, level, positionHistory = null, timeBudgetMs = null) {
-    return cerca(canaleComputer, fen, level, positionHistory, timeBudgetMs);
+    return cerca(canaleComputer, fen, level, positionHistory, timeBudgetMs, ALMENO[level] || 0);
 }
 
 /** Livello con cui l'allenatore guarda la posizione: quello del computer Medio. */
@@ -178,6 +208,43 @@ const LIVELLO_ALLENATORE = 2;
  */
 export async function analizzaPosizione(fen, { positionHistory = null, timeBudgetMs = 700, livello = LIVELLO_ALLENATORE, minDepth = 0 } = {}) {
     return cerca(canaleAllenatore, fen, livello, positionHistory, timeBudgetMs, minDepth);
+}
+
+/** Tocca al computer, in una partita contro di lui? */
+function toccaAlComputer() {
+    const controIlComputer = state.gameMode === 'ai' || state.gameMode === 'world-challenger';
+    return controIlComputer && !state.matchEnded && chess.turn() !== state.playerColor;
+}
+
+/** La mossa del computer per la posizione di adesso. */
+function cercaLaMossa(fen, level) {
+    // Una mossa sola: non c'e' niente da pensare
+    const mosse = chess.moves();
+    if (mosse.length === 1) return Promise.resolve(mosse[0]);
+    return requestBestMove(fen, level, chess.positionCountEntries(), thinkingBudgetMs(level));
+}
+
+/** La ricerca cominciata prima che al computer toccasse muovere. */
+let anticipo = null;
+
+/**
+ * Il computer comincia a pensare subito, appena chi gioca ha mosso (23.12.2026).
+ *
+ * Il pezzo deve avere il tempo di arrivare, e l'allenatore quello di guardare la
+ * mossa: fino ad allora il computer non muove. Prima, pero', cominciava a pensare
+ * solo dopo, e le due attese si sommavano. Se la posizione cambia (Riprova,
+ * Annulla, partita nuova) quello che ha pensato non serve e si butta.
+ */
+export function pensaIntanto() {
+    anticipo = null;
+    if (!toccaAlComputer() || chess.game_over()) return;
+    // Senza lavoratore si pensa nella pagina, e la si fermerebbe mentre il pezzo sta ancora arrivando
+    if (!lavoratore(canaleComputer)) return;
+    const fen = chess.fen();
+    const level = LEVELS[state.aiDifficulty] ? state.aiDifficulty : 2;
+    const ricerca = cercaLaMossa(fen, level);
+    ricerca.catch(() => {}); // l'errore lo racconta makeAiMove, se la mossa serve ancora
+    anticipo = { fen, level, partita: state.partita, ricerca };
 }
 
 /**
@@ -215,9 +282,14 @@ export async function makeAiMove(partita = state.partita) {
     // La posizione su cui pensa: una ricerca vecchia non conta (ui/allenatore.js)
     state.aiThinkingFen = fen;
 
+    const gia = anticipo;
+    anticipo = null;
+
     let move = null;
     try {
-        move = await requestBestMove(fen, level, chess.positionCountEntries(), thinkingBudgetMs(level));
+        move = await (gia && gia.fen === fen && gia.level === level && gia.partita === partita
+            ? gia.ricerca
+            : cercaLaMossa(fen, level));
     } catch (err) {
         console.error('Errore nella ricerca della mossa:', err);
     } finally {

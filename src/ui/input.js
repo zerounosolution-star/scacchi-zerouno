@@ -12,7 +12,7 @@ import { playChessSound } from '../core/sound.js';
 import { showToast, canHumanControlCurrentTurn } from '../core/utils.js';
 import { conOcchio, getSquareFromClientCoords, renderBoard } from './board.js';
 import { applyClockIncrement } from './panels.js';
-import { makeAiMove } from '../engine/ai.js';
+import { makeAiMove, pensaIntanto } from '../engine/ai.js';
 import { saveMatch } from '../core/persistence.js';
 import { checkAndHandleGameOver } from './gameover.js';
 import { syncOnlineMove } from '../online/firestore.js';
@@ -272,7 +272,7 @@ export function triggerMoveOrPromotion(fromSq, toSq, moveObj) {
 }
 
 export function openPromotionModal(fromSq, toSq, color) {
-    state.pendingPromotionMove = { from: fromSq, to: toSq };
+    state.pendingPromotionMove = { from: fromSq, to: toSq, fen: chess.fen() };
     const overlay = document.getElementById('promotionOverlay');
     const choicesContainer = document.getElementById('promotionChoices');
     choicesContainer.innerHTML = '';
@@ -360,6 +360,9 @@ export async function executeMove(fromSq, toSq, promotionPiece = 'q') {
 
     const controIlComputer = state.gameMode === 'ai' || state.gameMode === 'world-challenger';
     if (!controIlComputer || state.matchEnded) return;
+
+    // Il computer comincia a pensare adesso: muovera' quando il pezzo e' arrivato
+    pensaIntanto();
 
     // L'allenatore guarda la mossa; se tocca al computer, decide lui quando farlo muovere
     if (osservatoreMosse) {

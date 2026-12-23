@@ -13,7 +13,7 @@
 import { chess, state } from '../core/state.js';
 import { showToast, getStoredNickname } from '../core/utils.js';
 import { renderBoard } from '../ui/board.js';
-import { makeAiMove } from '../engine/ai.js';
+import { makeAiMove, pensaIntanto } from '../engine/ai.js';
 import { updatePlayerCardsUI, startMatchTimers, renderTimersUI, syncTimeControlSelects } from '../ui/panels.js';
 import { timeControlById } from '../config/app.config.js';
 import { cleanupActiveOnlineMatch } from '../online/firestore.js';
@@ -86,6 +86,7 @@ export function faiMuovereIlComputerSeTocca(ritardo = 350) {
     const controIlComputer = state.gameMode === 'ai' || state.gameMode === 'world-challenger';
     if (!controIlComputer || state.matchEnded) return;
     if (chess.turn() === state.playerColor) return;
+    pensaIntanto();
     const partita = state.partita;
     setTimeout(() => makeAiMove(partita), ritardo);
 }

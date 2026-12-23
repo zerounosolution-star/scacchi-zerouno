@@ -128,6 +128,19 @@ test('3D: i pezzi presi hanno un posto ciascuno, fuori dalla scacchiera', () => 
     assert.equal(visti.size, 32);
 });
 
+test("3D: a schermo intero i pezzi presi lasciano libero l'angolo dei comandi", () => {
+    // Chi guarda ha il suo lato in basso: a destra e vicino a lui ci sono i comandi, a sinistra nome e orologio
+    for (const colore of ['w', 'b']) {
+        const verso = colore === 'b' ? 1 : -1, posti = Array.from({ length: 16 }, (_, i) => postoPreso(colore, i, false, true));
+        assert.equal(new Set(posti.map((p) => p.x.toFixed(2) + ',' + p.z.toFixed(2))).size, 16, 'due pezzi presi nello stesso posto');
+        for (const p of posti) {
+            assert.ok(p.x * verso > 4.8, 'un pezzo preso sta sulla scacchiera, o dal lato sbagliato');
+            assert.ok(p.z * verso < 1, 'un pezzo preso finisce sotto i comandi: ' + JSON.stringify(p));
+        }
+        assert.ok(posti[0].z * verso < posti[5].z * verso, 'si comincia dal lato lontano');
+    }
+});
+
 test("3D: la partita del menu e' L'Immortale, e finisce col matto", () => {
     const q = preparaImmortale();
     assert.equal(q.length, 46);
@@ -351,7 +364,7 @@ test('3D: dove un pezzo si vede si prende, anche sotto la riga del nome e con la
 });
 
 test('3D: sul computer il piede non sale sulla scacchiera', () => {
-    const stile = testo('src/css/styles.css'), largo = stile.slice(stile.lastIndexOf('@media (min-width: 900px)'));
+    const intero = testo('src/css/styles.css'), stile = intero.slice(0, intero.indexOf('15. SCHERMO INTERO')), largo = stile.slice(stile.lastIndexOf('@media (min-width: 900px)'));
     assert.ok(!/\[data-tre="1"\] #tre \{[^}]*position: fixed/.test(stile), 'una scena ferma sullo schermo si fa coprire da quello che scorre');
     assert.match(largo, /\[data-tre="1"\] #tre \{ inset: 0; height: 100%; \}/);
     assert.match(largo, /\.zu-app \{ position: relative;/, 'la scena sta dentro la pagina, e scorre con lei');

@@ -46,7 +46,7 @@ const PENSA_DOPO_MS = 600;
  * vedeva, la posizione di prima si guarda di nuovo, piu' a fondo, prima di
  * dare il giudizio: succede di rado, e vale l'attesa (revisione 4.12.2026).
  */
-const PENSA_A_FONDO_MS = 2000;
+const PENSA_A_FONDO_MS = 800;
 const LIVELLO_A_FONDO = 3;
 
 /** Dopo la mossa, il computer non risponde prima di cosi': il pezzo deve arrivare. */

@@ -15,6 +15,7 @@ import { playChessSound } from '../core/sound.js';
 import { titoloEsito, tonoEsito, MOTIVI } from '../game/esito.js';
 import { apriFoglio, chiudiFoglio } from './fogli.js';
 import { refreshBoardControls } from './comandi.js';
+import { chiudiSceltaVecchia } from './board.js';
 
 /**
  * Con la scacchiera in 3D il re cade prima che si apra il foglio (src/tre/avvio.js,
@@ -100,6 +101,8 @@ export function concludiPartita({ vincitore = null, motivo = MOTIVI.patta } = {}
     clearSavedMatch();
 
     state.matchEnded = true;
+    // Il tempo puo' finire mentre si sceglie fra Donna e Torre: a partita finita non si promuove piu'
+    chiudiSceltaVecchia();
     // Una domanda rimasta aperta («Abbandoni?») non vale piu', e i suoi due bottoni se ne vanno
     for (const id of ['endSheet', 'leaveSheet']) chiudiFoglio(id);
     refreshBoardControls();

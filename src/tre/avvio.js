@@ -114,6 +114,7 @@ function leggi() {
 }
 
 const nelMenu = () => document.body.dataset.vista === 'menu';
+const schermoIntero = () => document.documentElement.dataset.intero === '1';
 
 function aggiorna() {
     if (!scena || !scegliVeduta()) return;
@@ -171,15 +172,19 @@ function misura() {
         // La scacchiera sta nella parte libera: accanto al pannello, o sopra. E sempre sopra la barra
         const pannello = document.getElementById('vistaMenu').getBoundingClientRect(), pagina = document.querySelector('#vistaMenu [data-pagina]:not([hidden])').getBoundingClientRect();
         const barra = document.getElementById('barraMenu').getBoundingClientRect(), fondo = Math.min(r.bottom, barra.top - 4);
-        s = pannello.left > r.left + r.width * 0.3 ? { left: r.left, right: pannello.left, top: r.top, bottom: fondo }
+        // A schermo intero la scena passa anche sotto la testata, la scacchiera no
+        const cima = Math.max(r.top, document.querySelector('.zu-testata').getBoundingClientRect().bottom);
+        s = pannello.left > r.left + r.width * 0.3 ? { left: r.left, right: pannello.left, top: cima, bottom: fondo }
             // Nella home il pannello comincia piu' in su delle parole: e' il velo che le fa leggere
-            : { left: r.left, right: r.right, top: r.top, bottom: Math.max(r.top + 80, Math.min(fondo, Math.max(pannello.top, pagina.top))) };
+            : { left: r.left, right: r.right, top: cima, bottom: Math.max(cima + 80, Math.min(fondo, Math.max(pannello.top, pagina.top))) };
     } else {
         // I nomi stanno agli angoli e la scacchiera in prospettiva si stringe in alto: puo' salire fra loro
-        const w = document.getElementById('boardWrapper').getBoundingClientRect(), m = largo ? 6 : 2;
-        s = { left: w.left + m, right: w.right - m, top: Math.max(r.top + 12, w.top - (largo ? 34 : 6)), bottom: Math.min(r.bottom - 2, w.bottom + (largo ? 14 : 0)) };
+        const w = document.getElementById('boardWrapper').getBoundingClientRect();
+        // A schermo intero la scacchiera arriva ai bordi: serve l'aria per la croce del re, e per il fianco della cornice
+        const aria = schermoIntero() ? r.height : 0, m = Math.max(largo ? 6 : 2, schermoIntero() ? w.width * 0.012 : 0);
+        s = { left: w.left + m, right: w.right - m, top: Math.max(r.top + Math.max(12, aria * 0.029), w.top - (largo ? 34 : schermoIntero() ? 1 : 6)), bottom: Math.min(r.bottom - Math.max(2, aria * 0.02), w.bottom + (largo ? 14 : 0)) };
     }
-    scena.misura(r, s);
+    scena.misura(r, s, schermoIntero() && r.width > r.height);
 }
 
 /* ------------------------------------------------------------------ */
@@ -202,9 +207,9 @@ function setupPuntatore(stanza) {
     const inPartita = () => scena && document.documentElement.dataset.tre === '1' && !nelMenu();
 
     stanza.addEventListener('pointerdown', (e) => {
-        // Sul computer la scena riempie la finestra: si gira anche dal legno vuoto. I comandi restano comandi
+        // Sul computer, e a schermo intero, la scena riempie tutto: si gira anche dal legno vuoto. I comandi restano comandi
         if (!inPartita() || e.target.closest('.zu-menu, .zu-partita, .zu-piede, a, input')) return;
-        if (!e.target.closest('#boardWrapper') && !window.matchMedia('(min-width: 900px)').matches) return;
+        if (!e.target.closest('#boardWrapper') && !schermoIntero() && !window.matchMedia('(min-width: 900px)').matches) return;
         scena.suono.sveglia(); scena.sveglia();
         if (finaleAperto) { finaleAperto(); return; }
         if (e.target.closest('#promotionOverlay, #matchmakingOverlay, button')) return;
@@ -296,6 +301,9 @@ async function accendi() {
         osservatore.observe(document.getElementById('chessboard'), { subtree: true, attributes: true, attributeFilter: ['class', 'data-piece-key', 'data-square'] });
         osservatore.observe(document.body, { attributes: true, attributeFilter: ['data-vista', 'data-pagina', 'data-faccia'] });
         osservatore.observe(document.documentElement, { attributes: true, attributeFilter: ['data-board-theme'] });
+        // Entrando e uscendo dallo schermo intero la scacchiera cambia posto, non sempre misura
+        misuratoreIntero = new MutationObserver(misura);
+        misuratoreIntero.observe(document.documentElement, { attributes: true, attributeFilter: ['data-intero'] });
         misuratore = new ResizeObserver(misura);
         for (const el of [tela, document.getElementById('boardWrapper'), document.getElementById('vistaMenu')]) misuratore.observe(el);
 
@@ -313,12 +321,13 @@ async function accendi() {
     return arrivo;
 }
 
-let misuratore = null;
+let misuratore = null, misuratoreIntero = null;
 
 function spegni() {
     giro++;
     fermaSfilata(); sfilata = null;
-    if (osservatore) osservatore.disconnect(); if (misuratore) misuratore.disconnect(); osservatore = misuratore = null;
+    for (const chi of [osservatore, misuratore, misuratoreIntero]) if (chi) chi.disconnect();
+    osservatore = misuratore = misuratoreIntero = null;
     delete document.documentElement.dataset.tre;
     setOcchio(null); setRegistaSuoni(null); setFinaleDiScena(null);
     if (finaleAperto) finaleAperto();

@@ -6,8 +6,8 @@
  * orologi scorrono, i bottoni rispondono.
  *
  * Riceve { id, fen, level, timeBudgetMs, positionHistory, minDepth } e
- * risponde con { id, move } oppure { id, error }. minDepth lo manda solo
- * l'allenatore, quando guarda piu' a fondo.
+ * risponde con { id, move } oppure { id, error }. minDepth e' quanto guardare
+ * avanti in ogni caso, anche a tempo finito.
  */
 
 import { chooseMove } from './search.js';

@@ -104,7 +104,8 @@ let dove = null;
 const troppoPresto = (evento, da = spostato) => evento.detail > 0 && performance.now() - da < DITO_MS;
 
 const el = (id) => document.getElementById(id);
-const sulComputer = () => Boolean(window.matchMedia && window.matchMedia('(min-width: 900px)').matches);
+/** Dove i messaggi stanno sempre aperti accanto alla scacchiera. A schermo intero no: li' lo spazio e' tutto suo (23.12.2026). */
+const sulComputer = () => document.documentElement.dataset.intero !== '1' && Boolean(window.matchMedia && window.matchMedia('(min-width: 900px)').matches);
 const aperto = () => document.body.dataset.messaggi === 'aperti';
 
 /** Vero se l'elenco si vede: quello che arriva si legge gia' li'. */
@@ -561,6 +562,14 @@ export function setupMessaggi() {
         largo = window.innerWidth;
         scorriAgliUltimi();
         guardaSeSiMuovono();
+    });
+
+    // Entrando e uscendo dallo schermo intero i messaggi cambiano posto: si riparte dal pannello chiuso
+    window.addEventListener('zu:schermo-intero', () => {
+        chiudiPannello();
+        if (!conversazione) return;
+        disegna();
+        scorriAgliUltimi();
     });
 
     // La partita e' finita, e subito dopo si apre il foglio dell'esito: copre tutto, i messaggi continuano

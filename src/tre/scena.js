@@ -154,14 +154,22 @@ export async function creaScena({ tela, suoniAccesi, calmo, livello: voluto, cam
         };
     }
 
+    /** Il posto di un pezzo preso. A schermo intero quelli presi da chi guarda partono dal lato lontano, lontano dai comandi. */
+    const posaDi = (p) => postoPreso(p.colore, p.lato, stretto, intero && p.colore === (daNero ? 'w' : 'b'));
+    function rimettiALato(quali = pezzi) {
+        for (const p of quali) if (p.lato !== undefined && !p.anima) { const d = posaDi(p); p.mesh.position.x = d.x; p.mesh.position.z = d.z; }
+        tavolo.contatti.aggiorna(pezzi); renderer.shadowMap.needsUpdate = true;
+    }
+
     /** Il pezzo preso va a lato, al suo posto nella fila. */
     function mettiALato(p, { ritardo = 0, dura = 0.85, suona = true, colpo = null } = {}) {
         const n = pezzi.filter((q) => q !== p && q.casa === null && q.colore === p.colore && q.lato !== undefined).map((q) => q.lato);
         let i = 0; while (n.includes(i)) i++;
         p.casa = null; p.lato = i; p.suMeta = 0; p.accesoMeta = 0;
-        const d = postoPreso(p.colore, i, stretto);
+        const d = posaDi(p);
         muovi(p, { x: d.x, y: tavolo.suolo, z: d.z }, {
-            dura, ritardo, arco: 1.15, tuffo: 2.2, giro: p.giro + (p.colore === 'w' ? 1.4 : -1.4),
+            // Se intanto lo schermo e' cambiato, si posa dov'e' il suo posto adesso
+            dura, ritardo, arco: 1.15, tuffo: 2.2, giro: p.giro + (p.colore === 'w' ? 1.4 : -1.4), poi: () => rimettiALato([p]),
             eventi: [...(colpo ? [[0, colpo]] : []), [0.97, () => { if (suona) suono.suona('aLato', { tipo: p.tipo, pan: panDi(d.x, d.z) }); }]]
         });
     }
@@ -170,7 +178,7 @@ export async function creaScena({ tela, suoniAccesi, calmo, livello: voluto, cam
     /* La lettura: cosa dice la scacchiera vera                            */
     /* ---------------------------------------------------------------- */
 
-    let letta = null, trascinato = null, finita = null;
+    let letta = null, trascinato = null, finita = null, daNero = false, intero = false;
 
     /**
      * @param {object} l
@@ -209,7 +217,9 @@ export async function creaScena({ tela, suoniAccesi, calmo, livello: voluto, cam
 
         luci.finestra(nelMenu ? 0.2 : 0.12); luci.gioco(1);   // anche nel menu: niente ombre a macchie sui pezzi
         if (nelMenu) regia.menu(); else if (!finita) { if (regia.modo === 'menu') suono.suona('sipario'); regia.partita(); }
-        regia.lato(l.basso === 'b' && !nelMenu ? 1 : 0);
+        const nero = l.basso === 'b' && !nelMenu;
+        if (nero !== daNero) { daNero = nero; if (intero) rimettiALato(); }
+        regia.lato(nero ? 1 : 0);
         if (!prima) luci.subito();
         sveglia();
     }
@@ -576,14 +586,14 @@ export async function creaScena({ tela, suoniAccesi, calmo, livello: voluto, cam
         if (lente) lente.misura(w, h, tw, th);
         tavolo.stanza.materiale.uniforms.uAlto.value = h; tavolo.polvere.materiale.uniforms.uAlto.value = h;
     }
-    /** @param {DOMRect} r dove sta la tela  @param {DOMRect} s dove deve stare la scacchiera */
-    function misura(r, s) {
+    /**
+     * @param {DOMRect} r  dove sta la tela
+     * @param {DOMRect} s  dove deve stare la scacchiera
+     * @param {boolean} [tutto]  a schermo intero, con i comandi alla destra della scacchiera
+     */
+    function misura(r, s, tutto = false) {
         if (r.width < 2 || r.height < 2) return;
-        if (stretto !== r.width < r.height) {
-            stretto = !stretto;
-            for (const p of pezzi) if (p.lato !== undefined && !p.anima) { const d = postoPreso(p.colore, p.lato, stretto); p.mesh.position.x = d.x; p.mesh.position.z = d.z; }
-            tavolo.contatti.aggiorna(pezzi); renderer.shadowMap.needsUpdate = true;
-        }
+        if (stretto !== r.width < r.height || intero !== tutto) { stretto = r.width < r.height; intero = tutto; rimettiALato(); }
         if (Math.abs(r.width - largo) > 0.5 || Math.abs(r.height - altoTela) > 0.5) { largo = r.width; altoTela = r.height; applicaMisura(); svuotata = quadri > 0; }
         regia.misura({ x0: (s.left - r.left) / r.width * 2 - 1, x1: (s.right - r.left) / r.width * 2 - 1, y0: 1 - (s.bottom - r.top) / r.height * 2, y1: 1 - (s.top - r.top) / r.height * 2 }, r.width / r.height);
         // Cambiare misura svuota la tela, e chi ci guarda vedrebbe un lampo nero: si ridisegna prima che lo schermo si aggiorni

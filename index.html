@@ -133,7 +133,7 @@
                             <svg class="zu-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/></svg>
                             <span id="treToggleLabel">Scacchiera in 3D</span>
                         </button>
-                        <button id="fullscreenBtn" type="button" class="zu-pop-voce" aria-pressed="false">
+                        <button id="fullscreenBtn" type="button" class="zu-pop-voce">
                             <svg id="fullscreenEnterIcon" class="zu-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8.5V5a1 1 0 011-1h3.5M15.5 4H19a1 1 0 011 1v3.5M20 15.5V19a1 1 0 01-1 1h-3.5M8.5 20H5a1 1 0 01-1-1v-3.5"/></svg>
                             <svg id="fullscreenExitIcon" class="zu-ico hidden" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 4v3.5a1 1 0 01-1 1H4M20 8.5h-3.5a1 1 0 01-1-1V4M15.5 20v-3.5a1 1 0 011-1H20M4 15.5h3.5a1 1 0 011 1V20"/></svg>
                             <span id="fullscreenLabel">Schermo intero</span>
@@ -169,6 +169,12 @@
                         </div>
                     </div>
                 </div>
+
+                <!-- Solo a schermo intero, dove «Condividi» non c'e' (ui/fullscreen.js) -->
+                <button id="riduciBtn" type="button" class="zu-tasto zu-solo-intero" aria-label="Schermo normale: esci dallo schermo intero" title="Esci dallo schermo intero">
+                    <svg class="zu-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 4v3.5a1 1 0 01-1 1H4M20 8.5h-3.5a1 1 0 01-1-1V4M15.5 20v-3.5a1 1 0 011-1H20M4 15.5h3.5a1 1 0 011 1V20"/></svg>
+                    <span class="zu-tasto__etichetta">Schermo normale</span>
+                </button>
             </nav>
         </div>
     </header>
@@ -506,7 +512,7 @@
                 </div>
                 <!-- La licenza dei disegni chiede autore, licenza e modifiche: questa riga non si toglie -->
                 <p class="zu-piede__crediti">
-                    Versione 49. Disegni dei pezzi piatti: Cburnett,
+                    Versione 50. Disegni dei pezzi piatti: Cburnett,
                     <a href="https://commons.wikimedia.org/wiki/Category:SVG_chess_pieces" target="_blank" rel="noopener noreferrer">Wikimedia Commons</a>,
                     licenza
                     <a href="https://creativecommons.org/licenses/by-sa/3.0/deed.it" target="_blank" rel="noopener noreferrer">CC BY-SA 3.0</a>.
@@ -992,6 +998,7 @@
     <link rel="modulepreload" href="src/data/pieces.js">
     <link rel="modulepreload" href="src/data/videos.js">
     <link rel="modulepreload" href="src/engine/chess-engine.js">
+    <link rel="modulepreload" href="src/engine/scacchiera-veloce.js">
     <link rel="modulepreload" href="src/engine/search.js">
     <link rel="modulepreload" href="src/engine/ai.js">
     <link rel="modulepreload" href="src/engine/notation.js">
