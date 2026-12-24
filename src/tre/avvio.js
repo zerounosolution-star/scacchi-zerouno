@@ -11,6 +11,7 @@
  *
  * main.js carica questo file quando il gioco e' gia' pronto; three.js e le forme dei
  * pezzi (circa 900 KB compressi) si scaricano solo da qui, solo se il 3D e' acceso.
+ * Finche' non arrivano, al posto della scena c'e' una sua foto: ui/foto.js.
  */
 
 import { chess, state, dragState, squareElementsMap } from '../core/state.js';
@@ -18,18 +19,20 @@ import { showToast } from '../core/utils.js';
 import { setOcchio } from '../ui/board.js';
 import { setRegistaSuoni } from '../core/sound.js';
 import { setFinaleDiScena } from '../ui/gameover.js';
+import { postoNelMenu, smettiDiAspettare, togliFoto, tornaPiatta } from '../ui/foto.js';
 
 const CHIAVE = 'zerouno_3d';
 const SEGNI = { scelto: '.selected', ultima: '.last-move', mossa: '.valid-move', presa: '.valid-capture', scacco: '.in-check', aiuto: '.segno-aiuto', pericolo: '.segno-pericolo', fuoco: '.keyboard-focus, .drag-hover' };
 const PASSO_MENU_MS = 2600;
 const MENU_SOLO_MS = 4 * 60 * 1000;   // dopo quattro minuti senza nessuno la sfilata del menu si ferma
 /**
- * Ogni pagina del menu ha la sua inquadratura (RIPRESE, in regia.js). La home le gira una dopo l'altra;
+ * Ogni pagina del menu ha la sua inquadratura (RIPRESE, in ui/posa.js). La home le gira una dopo l'altra;
  * Gioca guarda re e donna; Impara dall'alto, dove le mosse si leggono; Info il re chiuso della partita finita 0–1.
  */
 const RIPRESA_DI = { home: null, gioca: 1, computer: 1, amico: 1, impara: 2, info: 4 };
 
 let scena = null, tela = null, arrivo = null, osservatore = null, fallita = false;
+let inVista = null;                 // vero se chi guarda vede la scena, falso se vede la scacchiera piatta, null finche' non e' pronta
 let giro = 0;                       // ogni accensione e ogni spegnimento ha il suo numero: chi arriva tardi lo vede e si ferma
 let sfilata = null;                 // la partita del menu: { quadri, n, orologio, info }
 let paginaMostrata = null, fineAperta = false, faPosto = false;
@@ -56,6 +59,9 @@ export function vuoleIl3D(memoria = localStorage, rete = navigator.connection) {
 
 function ricorda(si) { try { localStorage.setItem(CHIAVE, si ? '1' : '0'); } catch { /* pazienza */ } }
 
+/** Senza scheda video la prossima volta la pagina nasce con la scacchiera piatta (lo legge la testa di index.html). A ogni visita si riprova. */
+function segnaSenza(si) { try { if (si) localStorage.setItem(CHIAVE + '_senza', '1'); else localStorage.removeItem(CHIAVE + '_senza'); } catch { /* pazienza */ } }
+
 /**
  * La prima volta puo' essere colpa di un altro programma aperto: alla prossima visita si riprova.
  * Alla seconda si crede al dispositivo, e la scacchiera piatta resta (22.12.2026: bastava un
@@ -81,13 +87,15 @@ function disegnaTasto() {
 /** Uno di fronte all'altro il telefono sta piatto sul tavolo: li' serve la scacchiera piatta. */
 const siPuo = () => document.body.dataset.faccia !== '1';
 
-/** Mostra la scena o la scacchiera piatta, secondo com'e' la partita adesso. */
+/** Mostra la scena o la scacchiera piatta, secondo com'e' la partita adesso. Finche' la scena non e' pronta decide ui/foto.js. */
 function scegliVeduta() {
-    const si = Boolean(scena) && siPuo();
-    if ((document.documentElement.dataset.tre === '1') === si) return si;
+    if (!scena || tela.dataset.pronta !== '1') return false;
+    const si = siPuo();
+    if (inVista === si) return si;
+    inVista = si;
     if (si) document.documentElement.dataset.tre = '1'; else delete document.documentElement.dataset.tre;
     setOcchio(si ? (x, y) => scena.casaSotto(x, y, quantoSenso) : null);
-    if (scena) scena.mostra(si && !document.hidden);
+    scena.mostra(si && !document.hidden);
     if (si) misura();
     return si;
 }
@@ -120,8 +128,10 @@ const schermoIntero = () => document.documentElement.dataset.intero === '1';
 /** La pagina di fine partita e' aperta (ui/gameover.js). */
 const nellaFine = () => document.body.dataset.fine === '1';
 
-function aggiorna() {
-    if (!scena || !scegliVeduta()) return;
+function aggiorna() { if (scegliVeduta()) racconta(); }
+
+/** Porta nella scena quello che c'e' adesso: una pagina del menu, o la partita. */
+function racconta() {
     // Si apre o si chiude la pagina della fine. Anche per andare nel menu: la' la scena deve tornare a muoversi
     if (nellaFine() !== fineAperta) { fineAperta = nellaFine(); faPosto = false; scena.sipario(fineAperta); if (!nelMenu()) misura(); }
     if (nelMenu()) {
@@ -152,8 +162,8 @@ function mostraQuadro() {
 function avviaSfilata() {
     if (!sfilata) return;
     if (!sfilata.orologio) {
-        // Con «meno movimento» si vede una posizione sola, ferma, a meta' partita
-        sfilata.n = calmo() ? 22 : 0;
+        // Si comincia dalla posizione che c'e' nella foto dell'apertura. Con «meno movimento» si resta li'
+        sfilata.n = 0;
         if (!calmo()) sfilata.orologio = setInterval(() => {
             if (document.hidden) return;
             if (performance.now() - ultimoGesto > MENU_SOLO_MS) { scena.mostra(false); return; }
@@ -178,16 +188,8 @@ function misura() {
     let s;
     const fine = (nellaFine() || faPosto) && !nelMenu();
     if (fine) s = postoDelFinale(r);
-    else if (nelMenu()) {
-        // La scacchiera sta nella parte libera: accanto al pannello, o sopra. E sempre sopra la barra
-        const pannello = document.getElementById('vistaMenu').getBoundingClientRect(), pagina = document.querySelector('#vistaMenu [data-pagina]:not([hidden])').getBoundingClientRect();
-        const barra = document.getElementById('barraMenu').getBoundingClientRect(), fondo = Math.min(r.bottom, barra.top - 4);
-        // A schermo intero la scena passa anche sotto la testata, la scacchiera no
-        const cima = Math.max(r.top, document.querySelector('.zu-testata').getBoundingClientRect().bottom);
-        s = pannello.left > r.left + r.width * 0.3 ? { left: r.left, right: pannello.left, top: cima, bottom: fondo }
-            // Nella home il pannello comincia piu' in su delle parole: e' il velo che le fa leggere
-            : { left: r.left, right: r.right, top: cima, bottom: Math.max(cima + 80, Math.min(fondo, Math.max(pannello.top, pagina.top))) };
-    } else {
+    else if (nelMenu()) s = postoNelMenu(r);
+    else {
         // I nomi stanno agli angoli e la scacchiera in prospettiva si stringe in alto: puo' salire fra loro
         const w = document.getElementById('boardWrapper').getBoundingClientRect();
         // A schermo intero la scacchiera arriva ai bordi: serve l'aria per la croce del re, e per il fianco della cornice
@@ -234,7 +236,7 @@ function quantoSenso(casa) {
 
 function setupPuntatore(stanza) {
     const dita = new Map(); let gira = null, apertura = 0, chiesto = false, tocco = 0;
-    const inPartita = () => scena && document.documentElement.dataset.tre === '1' && !nelMenu();
+    const inPartita = () => inVista && !nelMenu();
 
     stanza.addEventListener('pointerdown', (e) => {
         // Sul computer, e a schermo intero, la scena riempie tutto: si gira anche dal legno vuoto. I comandi restano comandi
@@ -248,7 +250,7 @@ function setupPuntatore(stanza) {
         if (dita.size === 2) { const [a, b] = [...dita.values()]; apertura = Math.hypot(a.x - b.x, a.y - b.y); gira = null; }
     });
     window.addEventListener('pointermove', (e) => {
-        if (!scena || document.documentElement.dataset.tre !== '1') return;
+        if (!inVista) return;
         puntatore = { x: e.clientX, y: e.clientY, mouse: e.pointerType === 'mouse' };
         if (nelMenu()) return;
         if (dita.has(e.pointerId)) dita.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -302,9 +304,9 @@ async function accendi() {
     fallita = false;
     const mio = ++giro;
     arrivo = (async () => {
-        const tavolo = document.querySelector('.zu-tavolo');
         tela = document.createElement('canvas'); tela.id = 'tre'; tela.setAttribute('aria-hidden', 'true');
-        tavolo.prepend(tela);
+        // Sopra la foto dell'apertura: ci entra in dissolvenza
+        document.getElementById('treFoto').after(tela);
         const [{ creaScena }, { preparaImmortale, finaleZeroAUno }] = await Promise.all([import('./scena.js'), import('./immortale.js')]);
         if (mio !== giro) return null;
         const forzato = new URLSearchParams(location.search).get('livello3d');
@@ -319,13 +321,17 @@ async function accendi() {
 
         // Prima si disegna tutto di nascosto, poi si mostra: niente scatti in vista
         tela.dataset.pronta = '';
-        document.documentElement.dataset.tre = siPuo() ? '1' : '';
-        if (!siPuo()) delete document.documentElement.dataset.tre; else { setOcchio((x, y) => scena.casaSotto(x, y, quantoSenso)); misura(); }
-        aggiorna();
+        scena.mostra(false);
+        misura(); racconta();
         await scena.scalda();
         if (mio !== giro) return null;
+        segnaSenza(false);
+        // Intanto puo' essere cominciata una partita: si rilegge tutto. La partita del menu parte adesso
         tela.dataset.pronta = '1';
-        scena.mostra(!document.hidden && siPuo());
+        smettiDiAspettare(); fermaSfilata(); aggiorna();
+        // La foto resta sotto finche' la scena non l'ha coperta
+        const copri = () => { if (mio !== giro) return; if (inVista && scena.regia.taglio > 0.01) requestAnimationFrame(copri); else togliFoto(); };
+        copri();
 
         osservatore = new MutationObserver(aggiorna);
         osservatore.observe(document.getElementById('chessboard'), { subtree: true, attributes: true, attributeFilter: ['class', 'data-piece-key', 'data-square'] });
@@ -338,12 +344,13 @@ async function accendi() {
         for (const el of [tela, document.getElementById('boardWrapper'), document.getElementById('vistaMenu')]) misuratore.observe(el);
 
         // I suoni del gioco li fa la scena, quando il legno tocca il legno. I messaggi restano come sono
-        setRegistaSuoni((tipo) => document.documentElement.dataset.tre === '1' && tipo !== 'messaggio' && scena.suono.stato === 'running');
+        setRegistaSuoni((tipo) => inVista && tipo !== 'messaggio' && scena.suono.stato === 'running');
         setFinaleDiScena(finale, () => { if (scena) scena.guarda(); });
         return scena;
     })().catch((err) => {
         if (mio !== giro) return null;
         console.warn('Scacchiera in 3D non disponibile:', err.message);
+        if (/scheda video|WebGL/i.test(err.message)) segnaSenza(true);
         spegni(); fallita = true;
         return null;
     }).finally(disegnaTasto);
@@ -358,7 +365,7 @@ function spegni() {
     fermaSfilata(); sfilata = null;
     for (const chi of [osservatore, misuratore, misuratoreIntero]) if (chi) chi.disconnect();
     osservatore = misuratore = misuratoreIntero = null;
-    delete document.documentElement.dataset.tre;
+    delete document.documentElement.dataset.tre; togliFoto(); inVista = null;
     setOcchio(null); setRegistaSuoni(null); setFinaleDiScena(null);
     if (finaleAperto) finaleAperto();
     const vecchia = scena; scena = null; arrivo = null;
@@ -372,7 +379,7 @@ function spegni() {
  * @returns {boolean} vero se la pagina la apre la scena, piu' tardi
  */
 function finale({ vincitore, tono }, apri) {
-    if (!scena || document.documentElement.dataset.tre !== '1' || nelMenu()) return false;
+    if (!inVista || nelMenu()) return false;
     // L'ultima mossa e' appena stata disegnata: si legge adesso, prima di mettere in scena la fine
     aggiorna();
     const quanto = scena.fine({ vincitore, esito: tono === 'vinto' ? 'vinta' : tono === 'perso' ? 'persa' : 'pari' });
@@ -386,7 +393,7 @@ function finale({ vincitore, tono }, apri) {
 
 export function setupTre() {
     const btn = document.getElementById('treToggleBtn'), wrapper = document.getElementById('boardWrapper');
-    if (!btn || !wrapper || !window.WebGL2RenderingContext) return;
+    if (!btn || !wrapper || !window.WebGL2RenderingContext) { tornaPiatta(); return; }
     btn.classList.remove('hidden');
     btn.addEventListener('click', () => {
         if (arrivo) { spegni(); ricorda(false); disegnaTasto(); } else { ricorda(true); accendi().then((s) => { if (!s && fallita) showToast('Non riesco ad accendere la scacchiera in 3D: resta quella piatta.'); }); }
@@ -399,17 +406,17 @@ export function setupTre() {
     document.querySelector('.zu-posto--basso').append(raddrizza);
 
     setupPuntatore(document.querySelector('.zu-app'));
-    document.addEventListener('visibilitychange', () => { if (scena) scena.mostra(!document.hidden && document.documentElement.dataset.tre === '1'); });
+    document.addEventListener('visibilitychange', () => { if (scena) scena.mostra(!document.hidden && Boolean(inVista)); });
     window.addEventListener('resize', misura);
     // Il primo tocco qualunque sveglia l'audio: i browser non lo permettono prima
     document.addEventListener('pointerdown', () => { if (scena) scena.suono.sveglia(); }, { capture: true });
     for (const gesto of ['pointerdown', 'pointermove', 'keydown']) document.addEventListener(gesto, () => {
         const fermi = performance.now() - ultimoGesto > MENU_SOLO_MS; ultimoGesto = performance.now();
-        if (fermi && scena) scena.mostra(!document.hidden && document.documentElement.dataset.tre === '1');
+        if (fermi && inVista) scena.mostra(!document.hidden);
     }, { capture: true, passive: true });
 
     disegnaTasto();
-    if (vuoleIl3D()) accendi();
+    if (vuoleIl3D()) accendi(); else tornaPiatta();
     // Per le prove
     window.__tre = { get scena() { return scena; }, accendi, spegni };
 }

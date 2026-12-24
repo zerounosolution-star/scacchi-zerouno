@@ -92,11 +92,12 @@ spegne «Tocca a te», l'orologio che correva e la riga sotto il titolo.
 
 ```
 .
-├── index.html                  Solo markup: nessun CSS e nessun JavaScript inline
+├── index.html                  Solo markup, e poche righe per l'apertura: se il 3D ci sara', e la foto per chi torna
 ├── manifest.webmanifest        Installazione come applicazione (PWA)
 ├── sw.js                       Service worker: la pagina funziona senza rete
 ├── package.json                Script di avvio e di test
 ├── firebase.json               Hosting e percorso delle regole Firestore
+├── assets/apertura/            Le tre foto della scacchiera che si vedono finche' il 3D non e' pronto
 ├── assets/caratteri/           I caratteri, copie identiche agli originali, con le loro licenze
 ├── assets/icons/               Icone dell'applicazione
 ├── assets/vendor/              Tone.js, copia identica all'originale, con la sua licenza
@@ -137,6 +138,8 @@ spegne «Tocca a te», l'orologio che correva e la riga sotto il titolo.
 │   │   ├── regole.js           Il foglio delle regole e i suoi disegni
 │   │   ├── messaggi.js         I messaggi sullo schermo: bottone, pannello, fumetto
 │   │   ├── fullscreen.js       Schermo intero: quando comincia, quando finisce
+│   │   ├── foto.js             La foto dell'apertura, finche' la scena in 3D non e' pronta
+│   │   ├── posa.js             Il conto delle inquadrature del menu (puro, testabile)
 │   │   └── gameover.js         Fine partita e video del canale
 │   ├── game/
 │   │   ├── modes.js            Avvio delle modalita' di gioco
@@ -159,6 +162,7 @@ spegne «Tocca a te», l'orologio che correva e la riga sotto il titolo.
     ├── online.test.mjs         Test del gioco online e guardie di sicurezza
     ├── indue.test.mjs          Test del gioco in due: rotazione, invito, linguetta, crediti
     ├── pagina.test.mjs         Test della pagina: niente programmi esterni, un solo foglio di stile
+    ├── apertura.test.mjs       Test della foto dell'apertura: cade sulla scacchiera vera, e l'attesa finisce sempre
     ├── menu.test.mjs           Test del menu, del sostegno, della condivisione e della ricerca nel mondo
     ├── allenatore.test.mjs     Test dell'allenatore, con posizioni vere e il motore del gioco
     ├── imparare.test.mjs       Test delle regole, del pannello dell'allenatore e del gioco di fronte

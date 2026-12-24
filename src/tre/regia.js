@@ -11,8 +11,8 @@
  */
 
 import * as THREE from '../../assets/vendor/three-0.169.0.module.min.js';
+import { GRADI, RIPRESE, inquadra, posaDelMenu } from '../ui/posa.js';
 
-const GRADI = Math.PI / 180;
 const CAMPI = ['az', 'el', 'dist', 'tx', 'ty', 'tz', 'fov', 'sx', 'sy', 'fuoco', 'apertura'];
 
 /** Una molla senza rimbalzo: parte piano, arriva piano. */
@@ -23,71 +23,20 @@ function molla(m, meta, tempo, dt) {
     m.v = meta + (d + t) * e;
 }
 
-/**
- * La distanza e lo spostamento che fanno stare la scacchiera dentro un riquadro.
- *
- * @param {number} az  da dove si guarda, in radianti (0 = dal Bianco)
- * @param {number} el  quanto si sta in alto
- * @param {number} fov  apertura verticale, in gradi
- * @param {number} aspetto  larghezza / altezza della tela
- * @param {{x0:number,x1:number,y0:number,y1:number}} s  il riquadro, da -1 a 1
- */
-export function inquadra(az, el, fov, aspetto, s) {
-    const t = Math.tan(fov * GRADI / 2), ce = Math.cos(el), se = Math.sin(el), ca = Math.cos(az), sa = Math.sin(az);
-    const verso = [sa * ce, se, ca * ce], destra = [ca, 0, -sa], su = [-sa * se, ce, -ca * se];
-    const punti = [];
-    for (const x of [-4.58, 4.58]) for (const z of [-4.58, 4.58]) punti.push([x, -0.1, z]);
-    for (const x of [-3.8, 3.8]) for (const z of [-3.7, 3.7]) punti.push([x, 1.35, z]);
-    let dist = 18, r = null;
-    for (let i = 0; i < 9; i++) {
-        let x0 = 9, x1 = -9, y0 = 9, y1 = -9;
-        for (const p of punti) {
-            const z = dist - (p[0] * verso[0] + (p[1] - 0.2) * verso[1] + p[2] * verso[2]);
-            const x = (p[0] * destra[0] + p[2] * destra[2]) / (z * t * aspetto);
-            const y = (p[0] * su[0] + (p[1] - 0.2) * su[1] + p[2] * su[2]) / (z * t);
-            x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
-        }
-        r = { dist, sx: (s.x0 + s.x1) / 2 - (x0 + x1) / 2, sy: (s.y0 + s.y1) / 2 - (y0 + y1) / 2 };
-        const k = Math.max((x1 - x0) / (s.x1 - s.x0), (y1 - y0) / (s.y1 - s.y0));
-        if (Math.abs(k - 1) < 0.002) break;
-        dist *= 1 + (k - 1) * 0.92;
-    }
-    return r;
-}
-
-/**
- * Le inquadrature del menu, sempre in movimento lento. u va da 0 a 1.
- * Tutte da sopra e tutte a fuoco: il titolare, 22.12.2026, sulla versione bassa e sfocata:
- * «non e' per niente chiaro qua». Il fuori fuoco resta solo sul re che cade.
- */
-const RIPRESE = [
-    // Il campo largo, da sopra: si legge tutta la partita
-    { dura: 11, posa: (u) => ({ az: (-24 + 20 * u) * GRADI, el: (50 + 5 * u) * GRADI, dist: 17.6 - 1.0 * u, tx: 0, ty: 0.2, tz: 0, fov: 30, fuoco: 0, apertura: 0 }) },
-    // Il re e la donna del Bianco, da vicino
-    { dura: 9, posa: (u) => ({ az: (30 - 14 * u) * GRADI, el: (34 + 4 * u) * GRADI, dist: 10.2 - 0.8 * u, tx: 0.3 - 0.4 * u, ty: 0.5, tz: 2.3, fov: 28, fuoco: 0, apertura: 0 }) },
-    // Dall'alto, a piombo, che gira piano: il disegno della partita
-    { dura: 9, posa: (u) => ({ az: (8 + 18 * u) * GRADI, el: (74 - 6 * u) * GRADI, dist: 17 - 1.0 * u, tx: 0, ty: 0, tz: 0, fov: 30, fuoco: 0, apertura: 0 }) },
-    // Il re nero, da vicino
-    { dura: 9, posa: (u) => ({ az: (16 - 26 * u) * GRADI, el: (36 + 3 * u) * GRADI, dist: 10.0 - 0.9 * u, tx: 0.3, ty: 0.5, tz: -2.0, fov: 28, fuoco: 0, apertura: 0 }) },
-    // La pagina Info: il re bianco in c1, e i pezzi neri che l'hanno chiuso
-    { dura: 12, posa: (u) => ({ az: (-34 + 18 * u) * GRADI, el: (38 + 4 * u) * GRADI, dist: 10.2 - 0.7 * u, tx: -1.2, ty: 0.4, tz: 2.1, fov: 28, fuoco: 0, apertura: 0 }) }
-];
-/** Le prime quattro girano nella home; le altre pagine ne hanno una, e restano su quella. */
+/** Delle riprese del menu (ui/posa.js) le prime quattro girano nella home; le altre pagine ne hanno una, e restano su quella. */
 const GIRO = 4;
-/** Quelle larghe tengono la scacchiera intera; le altre guardano da vicino. */
-const LARGHE = [0, 2];
-/** Da vicino si vedono almeno tante case, in largo e in alto: nel posto stretto di un telefono i pezzi riempivano tutto. */
-const DA_VICINO = { larga: 5.2, alta: 4.3 };
-/** Lo stesso per il re a terra, nella pagina della fine: lui, e chi gli sta vicino. */
+/** Quanto ci mette la scena a uscire dal buio, in secondi. */
+const ENTRATA = 0.8;
+/** Il re a terra, nella pagina della fine: si vedono almeno tante case, lui e chi gli sta vicino. */
 const RE_A_TERRA = { larga: 4.2, alta: 3.3 };
-/** Oltre questa distanza la scacchiera intera e' un francobollo, e poco piu' in la' finisce la scena (camera.far) e resta il nero. */
-const TROPPO_LONTANA = 68;
 
 export function creaRegia({ camera, calmo }) {
     const m = {}; for (const c of CAMPI) m[c] = { v: 0, vel: 0 };
     const posa = { az: 0, el: 50 * GRADI, dist: 18, tx: 0, ty: 0.2, tz: 0, fov: 30, sx: 0, sy: 0, fuoco: 0, apertura: 0 };
     let riquadro = { x0: -0.9, x1: 0.9, y0: -0.9, y1: 0.9 }, aspetto = 1.6, stretto = false;
-    let modo = 'menu', lato = 0, tempoMolla = 0.55, ripresa = 0, oraRipresa = 0, pronto = false, taglio = 0, apre = true;
+    let modo = 'menu', lato = 0, tempoMolla = 0.55, ripresa = 0, pronto = false, taglio = 1, apre = true;
+    // La prima volta la camera aspetta: finche' la scena entra, sotto c'e' la foto dell'apertura (ui/foto.js), presa da qui
+    let oraRipresa = -ENTRATA, entraDa = -ENTRATA;
     let ferma = null;                                // la ripresa della pagina aperta; null nella home, dove girano tutte
     let spinta = null;                               // { x, z, quanto, resta, giu }
     const mano = { az: 0, el: 0, zoom: 1 };          // quello che ha girato chi gioca
@@ -104,22 +53,11 @@ export function creaRegia({ camera, calmo }) {
 
     function calcola(tempo, dt) {
         if (modo === 'menu') {
-            const quale = calmo() ? ferma || 0 : ripresa, r = RIPRESE[quale];
-            // Dove l'inquadratura non cambia, va e torna piano; nella home si va fino in fondo e si taglia
-            const u = calmo() ? 0.6 : ferma === null ? Math.min(1, oraRipresa / r.dura) : 0.5 - 0.5 * Math.cos(Math.PI * oraRipresa / r.dura);
-            Object.assign(posa, r.posa(u));
-            posa.sx = (riquadro.x0 + riquadro.x1) / 2; posa.sy = (riquadro.y0 + riquadro.y1) / 2;
-            const larga = (riquadro.x1 - riquadro.x0) * aspetto, alta = riquadro.y1 - riquadro.y0;
-            if (LARGHE.includes(quale)) {
-                // Intera nel suo posto, su qualunque schermo. Dove il posto e' alto si guarda piu' dall'alto, e lo riempie
-                if (quale === 0) posa.el += THREE.MathUtils.clamp(THREE.MathUtils.mapLinear(larga / alta, 1.25, 0.75, 0, 12), 0, 12) * GRADI;
-                const k = inquadra(posa.az, posa.el, posa.fov, aspetto, riquadro);
-                if (k.dist < TROPPO_LONTANA) { posa.dist = k.dist * (1.07 - 0.05 * u); posa.sx = k.sx; posa.sy = k.sy; return; }
-                // Sui telefoni piccoli resta una striscia sottile: li' si guardano re e donna da vicino
-                Object.assign(posa, RIPRESE[1].posa(u));
-            }
-            const t = Math.tan(posa.fov * GRADI / 2) * posa.dist;
-            posa.dist *= Math.max(1, DA_VICINO.larga / (larga * t), DA_VICINO.alta / (alta * t));
+            const quale = calmo() ? ferma || 0 : ripresa, dura = RIPRESE[quale].dura, ora = Math.max(0, oraRipresa);
+            // Dove l'inquadratura non cambia, va e torna piano; nella home si va fino in fondo e si taglia.
+            // Con «meno movimento» la camera e' ferma: nella home dove comincia, com'e' nella foto dell'apertura
+            const u = calmo() ? (quale ? 0.6 : 0) : ferma === null ? Math.min(1, ora / dura) : 0.5 - 0.5 * Math.cos(Math.PI * ora / dura);
+            Object.assign(posa, posaDelMenu(quale, u, aspetto, riquadro));
             return;
         }
         quadro = quadro || posto();
@@ -219,7 +157,7 @@ export function creaRegia({ camera, calmo }) {
         /** Girata davvero, non solo ingrandita. */
         get storta() { return Math.abs(mano.az) > 0.02 || Math.abs(mano.el) > 0.02; },
         /** Per le prove: va a una ripresa del menu. */
-        __salta(i) { ferma = null; ripresa = i % GIRO; oraRipresa = 0; pronto = 'taglia'; apre = true; },
+        __salta(i) { ferma = null; ripresa = i % GIRO; oraRipresa = entraDa = 0; pronto = 'taglia'; apre = true; },
         /** Durante una partita: quanto e' buio fra un'inquadratura e l'altra del menu (0..1). */
         get taglio() { return taglio; },
         passo(dt, tempo) {
@@ -227,8 +165,8 @@ export function creaRegia({ camera, calmo }) {
                 oraRipresa += dt;
                 const dura = RIPRESE[ripresa].dura;
                 // Il buio fra una ripresa e l'altra c'e' solo dove si gira da soli: nelle altre pagine la camera viaggia, e si vede
-                taglio = Math.max(ferma === null ? THREE.MathUtils.smoothstep(oraRipresa, dura - 0.7, dura) : 0, apre ? 1 - THREE.MathUtils.smoothstep(oraRipresa, 0, 0.8) : 0, apre ? 0 : taglio - dt * 2.5);
-                if (ferma === null && oraRipresa >= dura) { ripresa = (ripresa + 1) % GIRO; oraRipresa = 0; pronto = 'taglia'; apre = true; }
+                taglio = Math.max(ferma === null ? THREE.MathUtils.smoothstep(oraRipresa, dura - 0.7, dura) : 0, apre ? 1 - THREE.MathUtils.smoothstep(oraRipresa, entraDa, entraDa + ENTRATA) : 0, apre ? 0 : taglio - dt * 2.5);
+                if (ferma === null && oraRipresa >= dura) { ripresa = (ripresa + 1) % GIRO; oraRipresa = entraDa = 0; pronto = 'taglia'; apre = true; }
             } else taglio = Math.max(0, taglio - dt * 2.5);
             calcola(tempo, dt);
             // Si gira sempre per la strada piu' corta
@@ -253,7 +191,8 @@ export function creaRegia({ camera, calmo }) {
             camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
             camera.updateMatrixWorld();
         },
-        get fermo() { return CAMPI.every((c) => Math.abs(m[c].vel) < (arrivata === null ? 0.010 : 0.035)) && scossa < 0.01; },
+        /** Finche' si schiarisce non e' ferma: senza, chi gioca subito vedrebbe la scena mezza trasparente (provato il 23.12.2026). */
+        get fermo() { return taglio === 0 && CAMPI.every((c) => Math.abs(m[c].vel) < (arrivata === null ? 0.010 : 0.035)) && scossa < 0.01; },
         get fuoco() { return m.dist.v + m.fuoco.v; },
         get apertura() { return m.apertura.v; },
         get centro() { return { x: (riquadro.x0 + riquadro.x1) / 4 + 0.5, y: (riquadro.y0 + riquadro.y1) / 4 + 0.5 }; }

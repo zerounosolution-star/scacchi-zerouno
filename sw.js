@@ -25,7 +25,7 @@
  * la versione vecchia fino alla scadenza della cache del browser.
  */
 
-const CACHE_VERSION = 'v52';
+const CACHE_VERSION = 'v53';
 const CACHE_NAME = `scacchi-zerouno-${CACHE_VERSION}`;
 
 /** File indispensabili per giocare senza rete. */
@@ -77,6 +77,8 @@ const APP_SHELL = [
     './src/ui/condividi.js',
     './src/ui/attesa.js',
     './src/ui/schermi.js',
+    './src/ui/posa.js',
+    './src/ui/foto.js',
     './src/game/autoflip.js',
     './src/game/allenatore.js',
     './src/ui/allenatore.js',

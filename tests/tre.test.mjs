@@ -24,7 +24,8 @@ import { fileURLToPath } from 'node:url';
 import { ZeroUnoChessEngine } from '../src/engine/chess-engine.js';
 import { assegna, centro, casaIn, postoPreso } from '../src/tre/mosse.js';
 import { preparaImmortale, finaleZeroAUno } from '../src/tre/immortale.js';
-import { inquadra, creaRegia } from '../src/tre/regia.js';
+import { inquadra } from '../src/ui/posa.js';
+import { creaRegia } from '../src/tre/regia.js';
 import * as THREE from '../assets/vendor/three-0.169.0.module.min.js';
 import { preparaSito } from '../strumenti/prepara-sito.mjs';
 
@@ -317,11 +318,11 @@ test('3D: il pezzo cerchiato d\'oro non finisce fuori fuoco', () => {
 });
 
 test('3D: da fermi la scacchiera e\' alla misura dello schermo, nel menu e\' tutta a fuoco', () => {
-    const scena = readFileSync(join(radice, 'src/tre/scena.js'), 'utf8'), regia = readFileSync(join(radice, 'src/tre/regia.js'), 'utf8');
+    const scena = readFileSync(join(radice, 'src/tre/scena.js'), 'utf8'), posa = readFileSync(join(radice, 'src/ui/posa.js'), 'utf8');
     assert.match(scena, /k = nitida \|\| !lente \? 1 :/, 'da fermi si disegna per intero, non in piccolo');
     assert.match(scena, /if \(nitida\) \{ passata = 0; stampa\(ora\); return; \}/, 'e piu\' volte, per i bordi');
     assert.match(scena, /if \(nitida && gira\) \{ cancelAnimationFrame/, 'un tocco durante il fermo immagine non si perde');
-    const riprese = regia.slice(regia.indexOf('const RIPRESE'), regia.indexOf('export function creaRegia'));
+    const riprese = posa.slice(posa.indexOf('const RIPRESE'), posa.indexOf('const LARGHE'));
     const aperture = [...riprese.matchAll(/apertura: ([\d.]+)/g)].map((m) => Number(m[1])), alzate = [...riprese.matchAll(/el: \((\d+)/g)].map((m) => Number(m[1]));
     assert.deepEqual(aperture, [0, 0, 0, 0, 0], 'nessuna vista del menu e\' sfocata');
     assert.ok(alzate.length === 5 && alzate.every((e) => e >= 30), 'e nessuna e\' rasoterra');

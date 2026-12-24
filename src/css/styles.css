@@ -2490,9 +2490,10 @@ body[data-allenatore="1"] .zu-allenatore { display: block; }
 
 /* ============================================================================
    LA SCACCHIERA IN 3D (22.12.2026)
-   Vale solo con <html data-tre="1">, che mette src/tre/avvio.js quando la scena
-   e' pronta. La scacchiera piatta resta al suo posto, trasparente: riceve i
-   tocchi, la tastiera e i lettori di schermo. Sopra c'e' la tela, dietro ai comandi.
+   Vale solo con <html data-tre="1">. Lo scrive la testa di index.html quando la
+   scena sta per arrivare, e src/tre/avvio.js quando e' pronta. La scacchiera piatta
+   resta al suo posto, trasparente: riceve i tocchi, la tastiera e i lettori di
+   schermo. Sopra c'e' la tela, dietro ai comandi.
    ========================================================================= */
 
 [data-tre="1"] { --fondo: 10, 7, 5; }
@@ -2508,6 +2509,20 @@ body[data-allenatore="1"] .zu-allenatore { display: block; }
     background: #0A0705;
 }
 #tre:not([data-pronta="1"]) { visibility: hidden; }
+
+/* La foto dell'apertura (ui/foto.js): sta nella home, sotto la tela, finche' la scena non l'ha coperta.
+   Il bordo della foto sfuma in questo fondo: dove finisce non si vede */
+#treFoto { display: none; }
+[data-arriva="1"] body[data-vista="menu"][data-pagina="home"] #treFoto {
+    display: block;
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    overflow: hidden;
+    pointer-events: none;
+}
+/* Compare di colpo: mentre la scena si prepara lo schermo non si ridisegna, e a meta' di una dissolvenza restava scura per un secondo */
+#treFoto img { position: absolute; left: 0; top: 0; max-width: none; transform-origin: 0 0; }
 
 [data-tre="1"] .zu-tavolo { position: relative; background: #0A0705; }
 [data-tre="1"] .zu-posto { position: relative; z-index: 2; }

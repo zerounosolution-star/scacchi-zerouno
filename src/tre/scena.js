@@ -14,6 +14,7 @@ import { creaLuci } from './luci.js';
 import { creaRegia } from './regia.js';
 import { creaLente, PASSATE } from './lente.js';
 import { creaSuono } from './suono.js';
+import { riquadroIn } from '../ui/posa.js';
 
 const RAGGIO = { P: 0.27, N: 0.33, B: 0.31, R: 0.33, Q: 0.36, K: 0.37 };
 const PEZZI_MASSIMI = 40;
@@ -450,7 +451,7 @@ export async function creaScena({ tela, suoniAccesi, calmo, livello: voluto, cam
     /* ---------------------------------------------------------------- */
 
     const attese = [];
-    let gioco = 0;                                   // 1 mentre si gioca: immagine pulita. 0 nel menu e nel finale: cinema
+    let gioco = 1;                                   // 1 nel menu e mentre si gioca: immagine pulita. 0 nel finale: cinema
     const fra = (secondi, cosa) => attese.push({ quando: tempo + secondi, cosa });
     let gira = 0, inCorso = false, ultimo = 0, sveglioFino = 0, scala = 1, lenti = 0, conto = 0, somma = 0, vista = true, spenta = false, quadri = 0, ultimaMisura = 60, veloci = 0, tetto = 2, provaDopo = 0;
     const esposizione = { get value() { return renderer.toneMappingExposure; }, set value(v) { renderer.toneMappingExposure = v; } };
@@ -616,7 +617,7 @@ export async function creaScena({ tela, suoniAccesi, calmo, livello: voluto, cam
         if (r.width < 2 || r.height < 2) return;
         if (stretto !== r.width < r.height || intero !== tutto) { stretto = r.width < r.height; intero = tutto; rimettiALato(); }
         if (Math.abs(r.width - largo) > 0.5 || Math.abs(r.height - altoTela) > 0.5) { largo = r.width; altoTela = r.height; applicaMisura(); svuotata = quadri > 0; }
-        regia.misura({ x0: (s.left - r.left) / r.width * 2 - 1, x1: (s.right - r.left) / r.width * 2 - 1, y0: 1 - (s.bottom - r.top) / r.height * 2, y1: 1 - (s.top - r.top) / r.height * 2 }, r.width / r.height, pagina);
+        regia.misura(riquadroIn(r, s), r.width / r.height, pagina);
         // Cambiare misura svuota la tela, e chi ci guarda vedrebbe un lampo nero: si ridisegna prima che lo schermo si aggiorni
         if (svuotata && !spenta) { svuotata = false; passo(0); disegna(); }
         sveglia();

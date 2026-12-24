@@ -646,9 +646,37 @@ video, se un file non arriva o se il dispositivo e' lento, si vede quella piatta
 | `avvio.js` | legge la scacchiera vera, accende e spegne, dice quale casa si e' toccata |
 | `scena.js` | muove i pezzi, tiene il tempo, misura se il dispositivo ce la fa |
 | `regia.js` / `luci.js` / `suono.js` | la camera, la luce che scende durante la partita, i suoni |
+| `ui/posa.js` | il conto delle inquadrature del menu, senza three.js: lo usano la regia e la foto |
+| `ui/foto.js` | la foto che si vede finche' la scena non e' pronta |
 | `lente.js` | quello che succede fra il disegno e lo schermo |
 | `pezzi.js` / `tavolo.js` | i legni, i segni sulle case |
 | `strumenti/tre/pezzi.py` | costruisce le forme con Blender: resta a casa |
+
+**La foto dell'apertura (v53).** La scena e' pronta qualche secondo dopo il gioco: prima, a ogni
+apertura, si vedeva la scacchiera piatta (il titolare, 23.12.2026: «perche' appena apro esce la foto
+della vecchia scacchiera»). Ora la testa di `index.html` decide subito, con la regola di
+`vuoleIl3D()`, se la scena ci sara': scrive `data-tre` e `data-arriva` su `<html>`, e la pagina nasce
+col posto della scena. Li' `ui/foto.js` mette una foto della scena vera. Sono tre
+(`assets/apertura/`), e se ne scarica una: quella presa quasi dalla stessa altezza. `sovrapponi()`, in
+`ui/posa.js`, la storce perche' il suo tavolo cada esattamente su quello che sta per comparire, su
+qualunque schermo. La scena le entra sopra in 0,8 secondi, con la camera ferma, e poi la partita parte.
+
+- **Chi torna la ritrova insieme alla pagina.** `foto.js` si ricorda quale foto, e dove, per quello
+  schermo (`zerouno_3d_foto`); le righe accanto a `#treFoto` la rimettono li' mentre la pagina nasce.
+  Aspettando il modulo, su un telefono lento restava il buio anche un secondo: a quel punto il gioco
+  sta gia' partendo, e nient'altro va avanti. Per lo stesso motivo la foto non entra in dissolvenza:
+  mentre la scena si prepara lo schermo non si ridisegna, e la foto restava a meta', scura.
+- **L'attesa finisce sempre.** Senza scheda video, senza rete, se un file manca: `tornaPiatta()`. Chi
+  comincia subito a giocare aspetta al massimo un secondo e mezzo da quando puo' muovere, poi ha la
+  scacchiera piatta, e la scena entra quando puo'. Uno di fronte all'altro e' piatta da subito.
+- **Dove la scheda video manca** lo si ricorda (`zerouno_3d_senza`), e la volta dopo si nasce piatti.
+- **La foto si carica con `fetch`**, non con un'immagine: quella farebbe aspettare `window.onload`, da
+  cui parte il gioco. Non e' in `APP_SHELL`: entra in dispensa la prima volta che serve.
+- **I colori sono quelli di «Avorio & Noce»**: la scelta di chi gioca non resta da una visita
+  all'altra. Se un giorno restera', serviranno le foto anche degli altri due.
+- **Se cambiano la prima ripresa, i pezzi, il tavolo o le luci, le foto vanno rifatte.** Lo fa
+  `prove/apre/scatta.mjs` nel laboratorio del banco di prova; `foto-contro-scena.mjs`, li' accanto,
+  dice se cadono ancora al posto giusto, e `casi-apre.mjs` prova l'apertura in tutti i casi.
 
 **Dopo il matto si riguarda (v44).** Chiuso il foglio, `scena.guarda()` riporta la
 camera sopra, la luce piena e tutto a fuoco; il re resta a terra. La chiama

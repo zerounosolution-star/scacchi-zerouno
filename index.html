@@ -4,6 +4,23 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
+    <!--
+        La scacchiera in 3D arriva qualche secondo dopo il gioco. Se ci sara', la pagina
+        nasce gia' col suo posto, e li' va una foto (ui/foto.js): prima, a ogni apertura,
+        si vedeva la scacchiera piatta (titolare, 23.12.2026). La regola e' quella di
+        vuoleIl3D() in tre/avvio.js: le tiene uguali tests/apertura.test.mjs.
+    -->
+    <script>
+        (function (pagina, rete) {
+            try {
+                var scelto = localStorage.getItem('zerouno_3d');
+                if (scelto === '0' || localStorage.getItem('zerouno_3d_senza')) return;
+            } catch (e) { /* memoria chiusa: vale la regola qui sotto */ }
+            if (!window.WebGL2RenderingContext || (scelto !== '1' && rete && rete.saveData)) return;
+            pagina.dataset.tre = pagina.dataset.arriva = '1';
+        })(document.documentElement, navigator.connection);
+    </script>
+
     <title>Scacchi contro il computer o in due | Scacchi ZeroUno</title>
     <meta name="description" content="Gioca gratis agli scacchi di ZeroUno Solution, senza registrazione: contro il computer o in due, sullo stesso schermo o online con un amico.">
     <meta name="theme-color" content="#1C1B18">
@@ -66,6 +83,9 @@
         c'e' piu': niente da costruire, niente da scaricare a ogni rilascio.
     -->
     <link rel="stylesheet" href="src/css/styles.css">
+    <!-- La foto dell'apertura va messa prima che il gioco occupi il telefono: i suoi due file partono da qui -->
+    <link rel="modulepreload" href="src/ui/posa.js">
+    <link rel="modulepreload" href="src/ui/foto.js">
     <!--
         Scheda del gioco per i motori di ricerca: lega Scacchi ZeroUno
         all'azienda (proposta di SEO del 28.11.2026). Niente voti ne' prezzi
@@ -198,6 +218,26 @@
 
         <!-- ================= IL TAVOLO ================= -->
         <section class="zu-tavolo" aria-label="Scacchiera">
+            <!--
+                La foto che si vede finche' la scena in 3D non e' pronta. La mette ui/foto.js; ma
+                chi torna la ritrova insieme alla pagina, perche' lui si e' ricordato quale, e dove,
+                su questo schermo. Aspettandolo, un telefono lento restava al buio anche un secondo.
+            -->
+            <div id="treFoto" aria-hidden="true"></div>
+            <script>
+                (function (pagina, strato) {
+                    try { var foto = JSON.parse(localStorage.getItem('zerouno_3d_foto')); } catch (e) { return; }
+                    if (!foto || pagina.dataset.arriva !== '1' || foto.schermo !== innerWidth + 'x' + innerHeight) return;
+                    var arriva = fetch(foto.file).then(function (r) { return r.ok ? r.blob() : Promise.reject(r.status); }).then(function (dati) {
+                        var figura = new Image();
+                        figura.decoding = 'sync'; figura.src = URL.createObjectURL(dati); figura.style.cssText = foto.come;
+                        if (pagina.dataset.arriva === '1') strato.append(figura);
+                        return figura;
+                    });
+                    arriva.catch(function () { /* resta il buio, poi la scena */ });
+                    window.__foto = [foto.file, arriva];
+                })(document.documentElement, document.getElementById('treFoto'));
+            </script>
 
             <!-- Chi siede in alto -->
             <div class="zu-posto zu-posto--alto">
@@ -512,7 +552,7 @@
                 </div>
                 <!-- La licenza dei disegni chiede autore, licenza e modifiche: questa riga non si toglie -->
                 <p class="zu-piede__crediti">
-                    Versione 52. Disegni dei pezzi piatti: Cburnett,
+                    Versione 53. Disegni dei pezzi piatti: Cburnett,
                     <a href="https://commons.wikimedia.org/wiki/Category:SVG_chess_pieces" target="_blank" rel="noopener noreferrer">Wikimedia Commons</a>,
                     licenza
                     <a href="https://creativecommons.org/licenses/by-sa/3.0/deed.it" target="_blank" rel="noopener noreferrer">CC BY-SA 3.0</a>.
@@ -651,6 +691,9 @@
         <button type="button" class="zu-barra__tasto" data-vai="impara"><svg class="zu-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6.9C10.4 5.5 7.9 4.9 4 5.1v13c3.9-.2 6.4.4 8 1.8 1.6-1.4 4.1-2 8-1.8v-13c-3.9-.2-6.4.4-8 1.8z"/><path d="M12 6.9v13"/></svg><span>Impara</span></button>
         <button type="button" class="zu-barra__tasto" data-vai="info"><svg class="zu-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.6"/><path d="M12 11.3v4.9M12 7.8v.1"/></svg><span>Info</span></button>
     </nav>
+
+    <!-- Quello che le serve per trovare il suo posto e' tutto qui sopra. `async`: non aspetta il gioco, e il gioco non aspetta lei -->
+    <script type="module" src="src/ui/foto.js" async></script>
 
     <!-- ================= PIEDE ================= -->
     <footer class="zu-piede">
