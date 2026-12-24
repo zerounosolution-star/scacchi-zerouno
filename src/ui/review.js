@@ -92,10 +92,22 @@ export function exitReview() {
     renderBoard();
 }
 
-/** Attacca il bottone "Torna alla partita". */
+/** Vero sul telefono e nelle finestre strette, dove «Torna alla partita» sta dentro «Mosse» (styles.css, sezioni 15 e 17). */
+const alTelefono = () => document.documentElement.dataset.diLato === '1' || Boolean(window.matchMedia && window.matchMedia('(max-width: 899.98px)').matches);
+
+/** Attacca il bottone "Torna alla partita", e il pannello delle mosse. */
 export function setupReviewControls() {
     const button = document.getElementById('exitReviewBtn');
     if (!button || button.dataset.bound === '1') return;
     button.dataset.bound = '1';
     button.addEventListener('click', () => exitReview());
+
+    const mosse = document.getElementById('pannelloMosse'), elenco = document.getElementById('moveHistoryContainer');
+    if (!mosse) return;
+    mosse.addEventListener('toggle', () => {
+        // Chiuso, l'elenco non ha un fondo a cui scorrere: aprendolo si vedrebbero le prime mosse, non le ultime
+        if (mosse.open && !state.review && elenco) elenco.scrollTop = elenco.scrollHeight;
+        // Chi le chiude mentre ne rivede una resterebbe davanti a una scacchiera ferma, senza il tasto per uscirne
+        if (!mosse.open && alTelefono()) exitReview();
+    });
 }

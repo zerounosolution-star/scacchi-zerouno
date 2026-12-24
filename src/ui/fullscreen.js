@@ -14,9 +14,23 @@
  * - F11 sul computer: la pagina non riceve un evento suo, lo dice display-mode;
  * - lo stesso tasto dove il browser non lo sa fare (Safari su iPhone, le app che aprono i
  *   link dentro di se'): il gioco si prende tutta la pagina. Prima li' il tasto spariva.
+ *
+ * Il telefono di lato (24.12.2026). Con le barre del browser restano 330 punti in altezza:
+ * si vedeva mezza scacchiera, coi comandi sotto il bordo. Mentre si gioca prende da solo la
+ * stessa impaginazione. Il tasto pero' dice ancora «Schermo intero»: le barre ci sono.
  */
 
 const PAGINA = 'width=device-width, initial-scale=1.0';
+
+/**
+ * Il telefono, o una finestra stretta, piu' largo che alto. Fa a meta' con la sezione 17 di
+ * styles.css, che e' «in piedi»: nessuna misura sta in tutte e due, o la pagina si mescola.
+ */
+export const DI_LATO = [
+    '(orientation: landscape) and (min-width: 560px) and (max-width: 899.98px)',
+    '(orientation: landscape) and (min-width: 560px) and (max-width: 959.98px) and (max-height: 520px)',
+    '(max-width: 559.98px) and (min-aspect-ratio: 3001/2000)'
+].join(', ');
 
 export function setupFullscreen() {
     const btn = document.getElementById('fullscreenBtn');
@@ -25,6 +39,9 @@ export function setupFullscreen() {
 
     const radice = document.documentElement;
     const finestra = window.matchMedia ? window.matchMedia('(display-mode: fullscreen)') : null;
+    const lato = window.matchMedia ? window.matchMedia(DI_LATO) : null;
+    // Com'era l'ultima volta, senza contare il telefono di lato
+    let vero = false;
     // Senza l'aiuto del browser
     let aMano = false;
     // Da F11 esce solo chi gioca: qui si puo' solo tornare all'impaginazione di sempre
@@ -33,27 +50,40 @@ export function setupFullscreen() {
     function intero() {
         const chi = document.fullscreenElement;
         // Un video a schermo intero (il foglio di fine partita) non cambia quello che c'e' sotto
-        if (chi && chi !== radice) return radice.dataset.intero === '1';
+        if (chi && chi !== radice) return vero;
         return Boolean(chi) || aMano || Boolean(finestra && finestra.matches && !lasciato);
     }
 
+    /** Solo mentre si gioca: il menu di lato ci sta. */
+    function diLato() {
+        if (!lato || document.body.dataset.vista !== 'partita') return false;
+        // La tastiera del telefono puo' schiacciare la pagina finche' sembra di lato: chi sta scrivendo resta dov'e'
+        const scrive = document.activeElement && /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName);
+        return scrive ? radice.dataset.diLato === '1' : lato.matches;
+    }
+
     function aggiorna() {
-        const attivo = intero(), cambiato = attivo !== (radice.dataset.intero === '1');
+        vero = intero();
+        const giaCosi = radice.dataset.intero === '1', girato = diLato(), attivo = vero || girato;
         if (attivo) radice.dataset.intero = '1';
         else delete radice.dataset.intero;
+        if (girato) radice.dataset.diLato = '1';
+        else delete radice.dataset.diLato;
         // Dove c'e' il foro della fotocamera lo schermo e' intero solo se la pagina ci passa sotto
-        const vista = document.querySelector('meta[name="viewport"]');
-        if (vista) vista.setAttribute('content', attivo ? `${PAGINA}, viewport-fit=cover` : PAGINA);
+        const vista = document.querySelector('meta[name="viewport"]'), pagina = vero ? `${PAGINA}, viewport-fit=cover` : PAGINA;
+        if (vista && vista.getAttribute('content') !== pagina) vista.setAttribute('content', pagina);
 
         // Cambia la voce, quindi niente aria-pressed: «Esci dallo schermo intero, premuto» si contraddice
-        btn.title = attivo ? 'Esci dallo schermo intero' : 'Schermo intero';
+        btn.title = vero ? 'Esci dallo schermo intero' : 'Schermo intero';
         const etichetta = document.getElementById('fullscreenLabel');
-        if (etichetta) etichetta.textContent = attivo ? 'Esci dallo schermo intero' : 'Schermo intero';
+        if (etichetta) etichetta.textContent = vero ? 'Esci dallo schermo intero' : 'Schermo intero';
         const entra = document.getElementById('fullscreenEnterIcon');
         const esci = document.getElementById('fullscreenExitIcon');
-        if (entra) entra.classList.toggle('hidden', attivo);
-        if (esci) esci.classList.toggle('hidden', !attivo);
-        if (cambiato) window.dispatchEvent(new CustomEvent('zu:schermo-intero'));
+        if (entra) entra.classList.toggle('hidden', vero);
+        if (esci) esci.classList.toggle('hidden', !vero);
+        // Di lato non c'e' niente da cui uscire
+        if (riduci) riduci.hidden = !vero;
+        if (attivo !== giaCosi) window.dispatchEvent(new CustomEvent('zu:schermo-intero'));
     }
 
     function daSoli() {
@@ -92,6 +122,12 @@ export function setupFullscreen() {
             if (!finestra.matches) lasciato = false;
             aggiorna();
         });
+    }
+    if (lato && lato.addEventListener) {
+        lato.addEventListener('change', aggiorna);
+        document.addEventListener('focusout', () => { if (lato.matches !== (radice.dataset.diLato === '1')) setTimeout(aggiorna, 0); });
+        // Dal menu alla partita, e ritorno (ui/schermi.js)
+        if (window.MutationObserver) new MutationObserver(aggiorna).observe(document.body, { attributes: true, attributeFilter: ['data-vista'] });
     }
     aggiorna();
 }

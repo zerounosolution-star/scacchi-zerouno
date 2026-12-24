@@ -292,7 +292,16 @@ function mostraRaddrizza() {
     if (!raddrizza) return;
     raddrizza.hidden = !(scena && !nelMenu() && scena.regia.girata);
     // Chi ha solo ingrandito ha gia' la scacchiera dritta
-    if (!raddrizza.hidden) raddrizza.textContent = scena.regia.storta ? 'Raddrizza la scacchiera' : 'Vedi tutta la scacchiera';
+    if (!raddrizza.hidden) scriviRaddrizza(scena.regia.storta ? 'Raddrizza' : 'Vedi tutta');
+}
+
+/** Sul telefono in piedi si vedono solo le prime parole: la riga e' corta (styles.css, sezione 17). */
+function scriviRaddrizza(parole) {
+    if (raddrizza.dataset.dice === parole) return;
+    raddrizza.dataset.dice = parole;
+    const scritta = document.createElement('span'), resto = document.createElement('span');
+    resto.className = 'zu-lunga'; resto.textContent = ' la scacchiera';
+    scritta.append(parole, resto); raddrizza.replaceChildren(scritta);
 }
 
 /* ------------------------------------------------------------------ */
@@ -400,7 +409,8 @@ export function setupTre() {
     });
 
     raddrizza = document.createElement('button');
-    raddrizza.type = 'button'; raddrizza.id = 'treRaddrizza'; raddrizza.className = 'zu-btn zu-btn--secondario'; raddrizza.textContent = 'Raddrizza la scacchiera'; raddrizza.hidden = true;
+    raddrizza.type = 'button'; raddrizza.id = 'treRaddrizza'; raddrizza.className = 'zu-btn zu-btn--secondario'; raddrizza.hidden = true;
+    scriviRaddrizza('Raddrizza');
     raddrizza.addEventListener('click', () => { if (scena) { scena.regia.rimetti(); scena.sveglia(); } raddrizza.hidden = true; });
     // Sta sulla riga del proprio nome, non sopra i pezzi
     document.querySelector('.zu-posto--basso').append(raddrizza);

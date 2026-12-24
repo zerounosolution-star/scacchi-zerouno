@@ -20,7 +20,9 @@ import { cleanupActiveOnlineMatch } from '../online/firestore.js';
 import { readSavedMatch, replayMoves, clearSavedMatch } from '../core/persistence.js';
 import { checkAndHandleGameOver } from '../ui/gameover.js';
 import { exitReview } from '../ui/review.js';
+import { apriMessaggi } from '../ui/messaggi.js';
 import { orientationForLocalTurn } from './autoflip.js';
+import { postaDelComputer } from './risposte.js';
 
 /** I tre livelli del computer, come li legge chi gioca. */
 export const LEVEL_NAMES = Object.freeze({ 1: 'Facile', 2: 'Medio', 3: 'Difficile' });
@@ -81,6 +83,11 @@ function nuovaScacchiera(gameMode) {
     state.segniAllenatore = { aiuto: [], pericolo: [] };
 }
 
+/** Sul telefono si scrive anche al computer, e lui risponde (24.12.2026). La conversazione di prima l'ha gia' chiusa cleanupActiveOnlineMatch(). */
+function siParlaColComputer() {
+    apriMessaggi({ nome: 'Computer', posta: postaDelComputer(() => !state.matchEnded && chess.turn() !== state.playerColor), computer: true });
+}
+
 /** Se tocca al computer, muove. Lo chiama chi chiude il foglio del sostegno. */
 export function faiMuovereIlComputerSeTocca(ritardo = 350) {
     const controIlComputer = state.gameMode === 'ai' || state.gameMode === 'world-challenger';
@@ -117,6 +124,7 @@ export function startNewAiGame({ aspetta = false, allenatore = false, senzaOrolo
     else updatePlayerCardsUI(computer, etichettaTu());
 
     document.getElementById('gameModePill').textContent = pillComputer();
+    siParlaColComputer();
     startMatchTimers();
     renderBoard();
 
@@ -217,6 +225,7 @@ export function resumeSavedMatch() {
         if (state.playerColor === 'w') updatePlayerCardsUI(etichettaTu(), computer);
         else updatePlayerCardsUI(computer, etichettaTu());
         document.getElementById('gameModePill').textContent = pillComputer();
+        siParlaColComputer();
     }
 
     startMatchTimers();

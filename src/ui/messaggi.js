@@ -6,8 +6,8 @@
  * Un pezzo di pagina solo (#messaggi), in due posti:
  *
  * - sul computer sta a destra, sopra «Mosse», sempre aperto;
- * - sul telefono resta chiuso. Accanto a «Tocca a te» c'e' il bottone
- *   «Messaggi», e il pannello si apre IN BASSO, dove sta il pollice, senza
+ * - sul telefono resta chiuso. Il bottone «Messaggi» e' uno dei comandi, nella
+ *   barra in basso, e il pannello si apre li', dove sta il pollice, senza
  *   coprire la scacchiera. Toccata una frase si chiude da solo, e si torna a
  *   giocare.
  *
@@ -16,7 +16,8 @@
  *
  * Il bottone c'e' solo quando serve: online, con i messaggi accesi da tutte e
  * due le parti («ci sono tanti bottoni che ti distraggono», il titolare,
- * 27.11.2026). Chi guarda una partita altrui non lo vede.
+ * 27.11.2026). Chi guarda una partita altrui non lo vede. Dal 24.12.2026 sul
+ * telefono c'e' anche contro il computer, che risponde da solo (game/risposte.js).
  *
  * Le parole sono sempre nostre; il nome no, l'ha scelto un'altra persona: si
  * mostra come testo, mai come HTML.
@@ -49,7 +50,7 @@ const CHIAVE_SPENTI = 'zerouno_messaggi';
 /** Vero quando la pagina ha il posto per i messaggi: subito dopo un aggiornamento puo' essere quella di prima. */
 let pagina = false;
 
-/** Con chi si gioca adesso: { posta, nome }, o null. */
+/** Con chi si gioca adesso: { posta, nome, computer }, o null. */
 let tavolo = null;
 let conversazione = null;
 
@@ -106,6 +107,9 @@ const troppoPresto = (evento, da = spostato) => evento.detail > 0 && performance
 const el = (id) => document.getElementById(id);
 /** Dove i messaggi stanno sempre aperti accanto alla scacchiera. A schermo intero no: li' lo spazio e' tutto suo (23.12.2026). */
 const sulComputer = () => document.documentElement.dataset.intero !== '1' && Boolean(window.matchMedia && window.matchMedia('(min-width: 900px)').matches);
+/** Contro il computer solo sul telefono, anche di lato (ui/fullscreen.js): accanto alla scacchiera larga sarebbe un riquadro in piu', sempre aperto. */
+const quiNo = () => Boolean(tavolo && tavolo.computer) && document.documentElement.dataset.diLato !== '1'
+    && Boolean(window.matchMedia && window.matchMedia('(min-width: 900px)').matches);
 const aperto = () => document.body.dataset.messaggi === 'aperti';
 
 /** Vero se l'elenco si vede: quello che arriva si legge gia' li'. */
@@ -163,11 +167,11 @@ function nomeScelto() {
     return !nome || nome === NOME_NASCOSTO || nomeAutomatico(nome) ? null : nome;
 }
 
-const chiScrive = () => nomeScelto() || 'L\'avversario';
+const chiScrive = () => (tavolo && tavolo.computer ? 'Il computer' : nomeScelto() || 'L\'avversario');
 
 /** Le scritte della conversazione che comincia. */
 function preparaPannello() {
-    el('messaggiTitolo').textContent = `Messaggi con ${nomeScelto() || 'l\'avversario'}`;
+    el('messaggiTitolo').textContent = `Messaggi con ${tavolo.computer ? 'il computer' : nomeScelto() || 'l\'avversario'}`;
     el('messaggiElenco').replaceChildren();
 }
 
@@ -288,7 +292,7 @@ function disegna() {
     // Si vede finche' si puo' scrivere, o finche' c'e' qualcosa da rileggere. E se l'altro smette
     // mentre si sceglie una frase: sparire senza una parola sembrerebbe un guasto
     const smesso = Boolean(conversazione && conversazione.smesso());
-    const serve = pronta || messaggi.length > 0 || (smesso && aperto());
+    const serve = !quiNo() && (pronta || messaggi.length > 0 || (smesso && aperto()));
     if (!serve) chiudiPannello();
     document.body.dataset.messaggi = serve ? (aperto() ? 'aperti' : 'si') : '';
     // Lo fa gia' il foglio di stile. Questo e' per chi, subito dopo una pubblicazione, ha ancora quello di prima
@@ -328,11 +332,12 @@ function disegna() {
     mostra('messaggiNuovi', daLeggere > 0);
     el('messaggiBtn').setAttribute('aria-label', daLeggere ? `Messaggi, da leggere: ${daLeggere}` : 'Messaggi');
 
-    // A partita finita con l'altro ancora li': salutarlo, invece di invitare un amico
-    mostra('modalScriviBtn', pronta);
-    mostra('challengeFriendBtn', !pronta);
+    // A partita finita con l'altro ancora li': salutarlo, invece di invitare un amico. Il computer non ci resta male
+    const saluta = pronta && !tavolo.computer;
+    mostra('modalScriviBtn', saluta);
+    mostra('challengeFriendBtn', !saluta);
     // Nella barra c'e' scritto «Saluta»; chi, lo sente chi usa un lettore di schermo
-    if (pronta) el('modalScriviBtn').setAttribute('aria-label', `Saluta ${nomeScelto() || 'l\'avversario'}`);
+    if (saluta) el('modalScriviBtn').setAttribute('aria-label', `Saluta ${nomeScelto() || 'l\'avversario'}`);
 
     dilloSulBottone();
 }
@@ -489,11 +494,13 @@ function ferma() {
 
 /**
  * Due persone al tavolo: da qui si possono scrivere. Lo chiama
- * online/firestore.js quando l'avversario c'e'.
+ * online/firestore.js quando l'avversario c'e', e game/modes.js quando
+ * l'avversario e' il computer.
  *
  * @param {object} nuovo
- * @param {string} nuovo.nome   il nome dell'altro, gia' ripulito
- * @param {object} nuovo.posta  chi porta i messaggi (vedi creaConversazione)
+ * @param {string} nuovo.nome         il nome dell'altro, gia' ripulito
+ * @param {object} nuovo.posta        chi porta i messaggi (vedi creaConversazione)
+ * @param {boolean} [nuovo.computer]  dall'altra parte c'e' il computer
  */
 export function apriMessaggi(nuovo) {
     if (!pagina) return;
@@ -557,6 +564,8 @@ export function setupMessaggi() {
     window.addEventListener('resize', () => {
         if (window.innerWidth === largo) return;
         largo = window.innerWidth;
+        // Contro il computer il bottone c'e' solo dove lo schermo e' stretto
+        if (conversazione) disegna();
         scorriAgliUltimi();
         guardaSeSiMuovono();
     });

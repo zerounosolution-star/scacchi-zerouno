@@ -43,7 +43,7 @@ import { continuaRicerca, modoAttesa } from './ui/attesa.js';
 import { setupSchermi, vaiAlMenu, vaiAllaPartita } from './ui/schermi.js';
 import { setupAllenatore, avviaAllenatore } from './ui/allenatore.js';
 import { setupRegole } from './ui/regole.js';
-import { setupMessaggi } from './ui/messaggi.js';
+import { setupMessaggi, chiudiMessaggi } from './ui/messaggi.js';
 import { prossimoVideo, loadZeroUnoVideoInModal, concludiPartita, closeGameOverModal } from './ui/gameover.js';
 import { startNewAiGame, startNewLocalGame, resumeSavedMatch, faiMuovereIlComputerSeTocca, livelloValido } from './game/modes.js';
 import { titoloNeutro, MOTIVI } from './game/esito.js';
@@ -136,6 +136,8 @@ function tornaAlMenu() {
         return;
     }
     if (state.gameMode === 'online') cleanupActiveOnlineMatch();
+    // Col computer si riparla quando si riprende la partita
+    chiudiMessaggi();
 
     // La partita contro il computer o in due resta salvata: l'orologio si ferma
     if (state.timerInterval) clearInterval(state.timerInterval);
@@ -228,12 +230,20 @@ export function setupEventListeners() {
         });
     }
 
-    // In alto, durante la partita
+    // In alto, durante la partita. Sul telefono in piedi e' «Home», nella barra in basso
     su('menuBtn', tornaAlMenu);
+    su('comandoHomeBtn', tornaAlMenu);
 
     // Sotto la scacchiera. Girarla sta in un posto solo: src/ui/orientation.js
     su('flipBoardBtn', flipBoard);
-    su('newGameQuickBtn', giocaAncora);
+    // Sul telefono sta accanto ad «Annulla»: un dito fuori posto buttava via la partita, e anche quella salvata (24.12.2026)
+    su('newGameQuickBtn', () => {
+        if (state.matchEnded || chess.history().length === 0) {
+            giocaAncora();
+            return;
+        }
+        chiediSeFinire({ titolo: 'Ricominci da capo?', testo: 'La partita di adesso si cancella.', si: 'Ricomincia', fai: giocaAncora });
+    });
 
     su('undoMoveBtn', () => {
         if (state.gameMode === 'online') {

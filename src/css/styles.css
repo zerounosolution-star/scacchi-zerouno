@@ -473,6 +473,10 @@ body[data-vista="menu"] .zu-solo-partita { display: none !important; }
 .zu-pop__campo { padding: 8px 8px 10px; }
 /* Il filetto che separa i comandi di tutti i giorni da quelli che si scelgono una volta */
 .zu-pop__nota { margin: -4px 0 8px; font-size: 12px; line-height: 1.4; color: var(--text-3); }
+/* Sullo schermo basso scorre lei: la testata sta ferma, e col telefono di lato le ultime voci non si raggiungevano (24.12.2026) */
+@media (max-width: 899.98px), (max-height: 560px) {
+    .zu-pop { max-height: calc(100dvh - var(--testata) - 16px); overflow: hidden auto; overscroll-behavior: contain; }
+}
 .zu-pop-riga--stacco { border-top: 1px solid var(--line); margin-top: 6px; padding-top: 14px; }
 .zu-pop-voce {
     display: flex;
@@ -1033,6 +1037,9 @@ body[data-vista="partita"] .zu-barra { display: none; }
     transition: color 0.16s ease, background-color 0.16s ease, border-color 0.16s ease;
 }
 .zu-comando:hover { color: var(--text); background: var(--surface-2); border-color: var(--line-2); }
+/* «Home» sta solo nella barra del telefono (sezione 17): altrove c'e' «Menu» in alto */
+.zu-comando-casa,
+.zu-corta { display: none; }
 .zu-comando--attenzione:hover { color: var(--danger); border-color: rgba(224, 122, 110, 0.45); background: var(--danger-soft); }
 
 /* La mossa scritta: solo dove c'e' una tastiera, dentro «Mosse» */
@@ -1596,12 +1603,6 @@ body[data-vista="menu"] .zu-update-banner { top: calc(var(--testata) + 8px); bot
     body[data-vista="menu"] .zu-installa__azioni { padding-left: 52px; }
 }
 
-/* Durante la partita in alto ci sono tre tasti: l'icona del marchio lascia
-   il posto al nome, che cosi' non va a capo */
-@media (max-width: 429.98px) {
-    body[data-vista="partita"] .zu-marchio__icona { display: none; }
-}
-
 /* «Condividi» scritto, non solo un'icona: e' la porta che non si trovava.
    Al suo posto sparisce l'icona del marchio, in tutte e due le vedute, cosi'
    il nome non salta passando dal menu alla partita. Sotto i 360 px non c'e'
@@ -1613,14 +1614,14 @@ body[data-vista="menu"] .zu-update-banner { top: calc(var(--testata) + 8px); bot
     #shareAppBtn .zu-tasto__etichetta { display: inline; }
 }
 
-/* In partita c'e' anche il tasto del menu: sotto i 412 px, con «Condividi»
-   scritto, «ZeroUno Solution» andava a capo e il titolo saliva di 8 px
-   (misurato a 360, 375 e 393; a 412 sta su una riga). Li' «Condividi» torna
-   icona: resta scritto nel menu, dove si decide di invitare. */
+/* Mentre si aspetta un avversario in alto c'e' anche «Menu» (sezione 17): sotto i
+   412 px, con «Condividi» scritto, «ZeroUno Solution» andava a capo e il titolo
+   saliva di 8 px (misurato a 360, 375 e 393; a 412 sta su una riga). Li'
+   «Condividi» torna icona. */
 @media (max-width: 411.98px) {
-    body[data-vista="partita"] #shareAppBtn { padding: 0; }
-    body[data-vista="partita"] #shareAppBtn .zu-ico { display: block; }
-    body[data-vista="partita"] #shareAppBtn .zu-tasto__etichetta { display: none; }
+    body[data-attesa] #shareAppBtn { padding: 0; }
+    body[data-attesa] #shareAppBtn .zu-ico { display: block; }
+    body[data-attesa] #shareAppBtn .zu-tasto__etichetta { display: none; }
 }
 
 @media (max-width: 359.98px) {
@@ -2263,8 +2264,9 @@ body[data-allenatore="1"] .zu-allenatore { display: block; }
 
 /* ============================================================================
    14. I MESSAGGI FRA I DUE GIOCATORI (19.12.2026)
-   Si vedono solo online, quando l'altro li riceve: lo dice <body data-messaggi>,
-   che scrive ui/messaggi.js ('' niente, 'si' ci sono, 'aperti' sul telefono).
+   Si vedono online, quando l'altro li riceve, e dal 24.12.2026 sul telefono anche
+   contro il computer: lo dice <body data-messaggi>, che scrive ui/messaggi.js
+   ('' niente, 'si' ci sono, 'aperti' sul telefono). Il bottone e' uno dei comandi.
    ========================================================================= */
 
 .zu-messaggi, .zu-messaggi-btn, .zu-fumetto { display: none; }
@@ -2327,40 +2329,25 @@ body[data-allenatore="1"] .zu-allenatore { display: block; }
 /* --- Sul telefono: un bottone, e il pannello in basso ------------------- */
 
 @media (max-width: 899.98px) {
-    /* La riga e' alta quanto il bottone gia' dall'inizio: quando compare,
-       Patta e Abbandona non si spostano sotto il dito */
-    body[data-online="1"] .zu-stato { align-items: center; min-height: 48px; padding: 2px 0 2px 4px; }
-    body[data-online="1"] #turnIndicatorDot { margin-top: 0; }
-    /* Col testo ingrandito il bottone va sotto, non sopra la scritta */
-    body[data-online="1"] .zu-stato__testi { min-width: min-content; }
-
-    body:is([data-messaggi="si"], [data-messaggi="aperti"]) .zu-messaggi-btn {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        gap: 8px;
-        flex: none;
-        min-width: 120px;
-        min-height: var(--tap);
-        padding: 0 10px;
-        border: 1px solid var(--line);
-        border-radius: var(--r-md);
-        background: var(--surface);
-        font-size: 14px;
-        font-weight: 500;
-        color: var(--text-2);
-        transition: color 0.16s ease, background-color 0.16s ease, border-color 0.16s ease;
-    }
+    /* Online il suo posto c'e' gia' dall'inizio: quando compare, «Abbandona» non
+       si sposta sotto il dito */
+    body[data-online="1"] .zu-messaggi-btn { display: inline-flex; visibility: hidden; }
+    body:is([data-messaggi="si"], [data-messaggi="aperti"]) .zu-messaggi-btn { display: inline-flex; visibility: visible; }
     /* Si accende solo quando c'e' qualcosa da leggere */
     .zu-messaggi-btn:has(.zu-messaggi-nuovi:not(.hidden)) { border-color: var(--accent-line); color: var(--text); }
+    /* Quanti sono, sull'angolo del fumetto disegnato */
+    .zu-messaggi-btn { position: relative; }
     .zu-messaggi-nuovi {
-        min-width: 22px;
-        padding: 0 6px;
+        position: absolute;
+        top: 4px;
+        left: calc(50% + 4px);
+        min-width: 20px;
+        padding: 0 5px;
         border-radius: var(--r-pill);
         background: var(--accent);
-        font-size: 13px;
+        font-size: 12px;
         font-weight: 600;
-        line-height: 22px;
+        line-height: 20px;
         text-align: center;
         color: var(--accent-ink);
     }
@@ -2462,7 +2449,6 @@ body[data-allenatore="1"] .zu-allenatore { display: block; }
     .zu-frase { padding-inline: 4px; font-size: 13px; }
 }
 @media (max-width: 899.98px) and (hover: hover) {
-    body .zu-messaggi-btn:hover { border-color: var(--line-2); background: var(--surface-2); color: var(--text); }
     .zu-messaggi__chiudi:hover { background: var(--surface-2); color: var(--text); }
 }
 @keyframes zu-messaggi-sale { from { transform: translateY(12px); opacity: 0; } }
@@ -2619,6 +2605,8 @@ body[data-allenatore="1"] .zu-allenatore { display: block; }
 
 .zu-solo-intero { display: none; }
 [data-intero="1"] .zu-solo-intero { display: inline-flex; }
+/* Il telefono di lato, mentre si gioca, ha questa impaginazione anche senza chiederla: non c'e' niente da cui uscire */
+[data-intero="1"] .zu-solo-intero[hidden] { display: none; }
 [data-intero="1"] #shareAppBtn,
 [data-intero="1"] .zu-installa,
 [data-intero="1"] .zu-piede,
@@ -2682,11 +2670,14 @@ body[data-allenatore="1"] .zu-allenatore { display: block; }
     pointer-events: none;
 }
 [data-intero="1"] body[data-vista="partita"] .zu-partita > * { pointer-events: auto; }
-/* Le mosse si leggono nella finestra. Restano solo per chi ne sta rivedendo una: da li' torna alla partita */
-[data-intero="1"] body[data-vista="partita"] .zu-partita:not(:has(#turnIndicatorDot[data-state="review"])) .zu-mosse { display: none; }
-/* Chi rivede ha davanti le mosse e il pulsante per tornare: i comandi della partita aspettano */
-[data-intero="1"] body[data-vista="partita"] .zu-partita:has(#turnIndicatorDot[data-state="review"]) .zu-comandi { display: none; }
-[data-intero="1"] .zu-mosse__barra { flex-direction: column; }
+@media (min-width: 900px), (orientation: landscape) and (max-height: 520px) {
+    /* Le mosse si leggono nella finestra. Restano solo per chi ne sta rivedendo una: da li' torna alla partita.
+       Col telefono di lato la finestra e' questa: li' «Mosse» c'e' sempre */
+    [data-intero="1"]:not([data-di-lato="1"]) body[data-vista="partita"] .zu-partita:not(:has(#turnIndicatorDot[data-state="review"])) .zu-mosse { display: none; }
+    /* Chi rivede ha davanti le mosse e il pulsante per tornare: i comandi della partita aspettano */
+    [data-intero="1"] body[data-vista="partita"] .zu-partita:has(#turnIndicatorDot[data-state="review"]) .zu-comandi { display: none; }
+    [data-intero="1"] .zu-mosse__barra { flex-direction: column; }
+}
 /* La scelta del pezzo e l'attesa dell'amico scuriscono tutto lo schermo, non un riquadro in mezzo */
 [data-intero="1"] body[data-vista="partita"] :is(#promotionOverlay, #matchmakingOverlay) { position: fixed; inset: 0; border-radius: 0; }
 /* I comandi stanno in un riquadro solo, con un filo fra l'uno e l'altro */
@@ -2702,7 +2693,7 @@ body[data-allenatore="1"] .zu-allenatore { display: block; }
 [data-intero="1"] body[data-vista="partita"] .zu-comando { min-width: 0; border: 0; border-radius: 0; background: none; }
 [data-intero="1"] body[data-vista="partita"] .zu-comando:hover { background: rgba(242, 236, 225, 0.06); }
 [data-intero="1"] body[data-vista="partita"] .zu-comando:focus-visible { outline-offset: -3px; }
-[data-intero="1"] body[data-vista="partita"] :is(.zu-comando:not(.hidden) ~ .zu-comando, .zu-comando:not(.hidden) ~ .zu-comandi__persona .zu-comando) { box-shadow: var(--filo) var(--line); }
+[data-intero="1"] body[data-vista="partita"] :is(.zu-comando:not(.hidden, [hidden]) ~ .zu-comando, .zu-comando:not(.hidden, [hidden]) ~ .zu-comandi__persona .zu-comando) { box-shadow: var(--filo) var(--line); }
 
 /* --- Lo schermo largo: tre colonne ---------------------------------------- */
 
@@ -2773,8 +2764,6 @@ body[data-allenatore="1"] .zu-allenatore { display: block; }
     [data-intero="1"] body[data-vista="partita"] .zu-stato { padding: 0 0 10px; }
     [data-intero="1"] body[data-vista="partita"] #turnIndicatorDot { margin-left: 4px; }
     [data-intero="1"] body[data-vista="partita"] .zu-comandi { --filo: inset 0 1px 0; flex-direction: column; }
-    /* Il tasto dei messaggi e' una riga sua, sopra i comandi */
-    [data-intero="1"] body[data-online="1"][data-messaggi] .zu-messaggi-btn { flex: 1 0 100%; justify-content: flex-start; }
     [data-intero="1"] body[data-vista="partita"] .zu-comando {
         flex: none;
         flex-direction: row;
@@ -2786,6 +2775,7 @@ body[data-allenatore="1"] .zu-allenatore { display: block; }
         text-align: left;
         white-space: nowrap;
     }
+    [data-intero="1"] body[data-vista="partita"] .zu-messaggi-nuovi { position: static; margin-left: auto; }
     [data-intero="1"] body[data-vista="partita"] .zu-allenatore { margin: 0 0 14px; }
 
     /* Gli avvisi e «Raddrizza» stanno a sinistra, fra i due giocatori: li' non coprono niente */
@@ -2812,27 +2802,12 @@ body[data-allenatore="1"] .zu-allenatore { display: block; }
 
 /* I messaggi sul computer: a schermo intero stanno dietro un tasto, come sul telefono. Aperti, prendono il posto dei comandi */
 @media (min-width: 900px) {
-    [data-intero="1"] body:is([data-messaggi="si"], [data-messaggi="aperti"]) .zu-messaggi-btn {
-        display: inline-flex;
-        align-items: center;
-        gap: 12px;
-        flex: none;
-        min-width: 140px;
-        min-height: 48px;
-        padding: 0 14px;
-        border: 1px solid var(--line-2);
-        border-radius: var(--r-md);
-        background: rgba(20, 18, 15, 0.72);
-        font-size: 14px;
-        font-weight: 500;
-        color: var(--text-2);
-    }
-    [data-intero="1"] body .zu-messaggi-btn:hover { background: var(--surface-2); color: var(--text); }
-    [data-intero="1"] .zu-messaggi-btn:has(.zu-messaggi-nuovi:not(.hidden)) { border-color: var(--accent-line); color: var(--text); }
-    [data-intero="1"] .zu-messaggi-nuovi { min-width: 22px; margin-left: auto; padding: 0 6px; border-radius: var(--r-pill); background: var(--accent); font-size: 13px; font-weight: 600; line-height: 22px; text-align: center; color: var(--accent-ink); }
+    [data-intero="1"] body:is([data-messaggi="si"], [data-messaggi="aperti"]) .zu-messaggi-btn { display: inline-flex; }
+    [data-intero="1"] .zu-messaggi-btn:has(.zu-messaggi-nuovi:not(.hidden)) { color: var(--text); }
+    [data-intero="1"] .zu-messaggi-nuovi { min-width: 22px; padding: 0 6px; border-radius: var(--r-pill); background: var(--accent); font-size: 13px; font-weight: 600; line-height: 22px; text-align: center; color: var(--accent-ink); }
 
     [data-intero="1"] body[data-messaggi="si"] .zu-messaggi,
-    [data-intero="1"] body[data-messaggi="aperti"] :is(.zu-messaggi-btn, .zu-comandi) { display: none; }
+    [data-intero="1"] body[data-messaggi="aperti"] .zu-comandi { display: none; }
     [data-intero="1"] body[data-messaggi="aperti"] .zu-messaggi { position: relative; margin: 0; padding: 10px; border-color: var(--line-2); background: rgba(20, 18, 15, 0.86); }
     [data-intero="1"] .zu-messaggi__titolo { padding: 6px 44px 6px 4px; line-height: 20px; }
     [data-intero="1"] .zu-messaggi__letti { height: auto; min-height: 24px; margin: 4px 4px 10px; }
@@ -2868,6 +2843,35 @@ body[data-allenatore="1"] .zu-allenatore { display: block; }
     [data-intero="1"] body[data-vista="partita"] .zu-strumenti .zu-tasto__etichetta { display: none; }
     [data-intero="1"] body[data-vista="partita"] .zu-comando { gap: 8px; padding: 0 10px; font-size: 13px; }
     [data-intero="1"] body[data-vista="partita"] #gameStatusHeadline { font-size: 14px; }
+}
+/* Sotto i 900, e col telefono grande di lato, la colonna e' larga 148: «Mosse» senza il conto, e aperta prende il posto dei comandi; dell'allenatore resta la frase */
+@media (orientation: landscape) and (max-width: 899.98px), (orientation: landscape) and (max-width: 959.98px) and (max-height: 520px) {
+    [data-intero="1"] body[data-vista="partita"] :is(#moveCounterBadge, .zu-allenatore__testa, .zu-partita:has(.zu-mosse[open]) .zu-comandi) { display: none; }
+    [data-intero="1"] body[data-vista="partita"] .zu-mosse { margin-top: 6px; }
+    [data-intero="1"] body[data-vista="partita"] .zu-mosse__corpo { padding: 0 4px 8px; }
+    /* «Gira» sta accanto a «Mosse», come in piedi: con sei tasti in colonna «Mosse» usciva dallo schermo */
+    [data-intero="1"] body[data-vista="partita"] #flipBoardBtn {
+        position: absolute;
+        right: var(--destra);
+        bottom: var(--sotto);
+        justify-content: center;
+        width: var(--tap);
+        min-height: 50px;
+        padding: 0;
+        border: 1px solid var(--line);
+        border-radius: var(--r-md);
+        background: rgba(20, 18, 15, 0.72);
+    }
+    [data-intero="1"] body[data-vista="partita"] #flipBoardBtn > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    [data-intero="1"] body[data-vista="partita"] #flipBoardBtn:not(.hidden) + .zu-comando { box-shadow: none; }
+    [data-intero="1"] body[data-vista="partita"]:has(#flipBoardBtn:not(.hidden)) .zu-mosse:not([open]) { margin-right: calc(var(--tap) + 6px); }
+    [data-intero="1"] body[data-vista="partita"]:has(#flipBoardBtn:not(.hidden)) .zu-mosse:not([open]) > summary { gap: 6px; padding: 0 10px; }
+}
+/* Aperta sta tutta nello schermo, e scorre solo l'elenco. Le mosse si copiano col telefono in piedi: qui la riga serve a loro */
+@media (orientation: landscape) and (max-width: 959.98px) and (max-height: 520px) {
+    [data-intero="1"] body[data-vista="partita"] #copyPgnBtn { display: none; }
+    [data-intero="1"] body[data-vista="partita"] #moveHistoryContainer { max-height: min(220px, 100dvh - 2 * var(--bordo) - 160px); }
+    [data-intero="1"] body[data-vista="partita"] .zu-mosse__barra:has(#exitReviewBtn:not(.hidden)) + #moveHistoryContainer { max-height: min(220px, 100dvh - 2 * var(--bordo) - 206px); }
 }
 /* Col telefono di lato */
 @media (orientation: landscape) and (max-height: 480px) {
@@ -2927,29 +2931,7 @@ body[data-allenatore="1"] .zu-allenatore { display: block; }
     [data-intero="1"] body[data-vista="partita"][data-allenatore="1"] .zu-allenatore { display: flex; flex-direction: column; height: 186px; }
     [data-intero="1"] body[data-allenatore="1"] .zu-allenatore__frase { flex: 1; min-height: 0; overflow: hidden auto; }
 }
-/* Sul telefono, con l'allenatore, lo spazio va alla scacchiera: il proprio nome resta solo se c'e' l'orologio */
-@media (orientation: portrait) and (max-width: 600px) {
-    [data-intero="1"] body[data-vista="partita"][data-allenatore="1"]:has(#bottomTimerBox.hidden) { --nomi: 62px; }
-    [data-intero="1"] body[data-vista="partita"][data-allenatore="1"]:has(#bottomTimerBox.hidden) .zu-posto--basso { display: none; }
-}
-/* E se lo schermo e' anche corto, l'allenatore dice da solo a chi tocca */
-@media (orientation: portrait) and (max-width: 600px) and (max-height: 760px) {
-    [data-intero="1"] body[data-vista="partita"][data-allenatore="1"] { --nomi: 108px; --cresce: 66vw; }
-    [data-intero="1"] body[data-vista="partita"][data-allenatore="1"] .zu-posto { padding-block: 4px; }
-    [data-intero="1"] body[data-vista="partita"][data-allenatore="1"]:has(#bottomTimerBox.hidden) { --nomi: 54px; }
-    [data-intero="1"] body[data-allenatore="1"] .zu-allenatore__testa { display: none; }
-    [data-intero="1"] body[data-allenatore="1"] .zu-allenatore__giudizio { margin-top: 0; }
-    [data-intero="1"] body[data-vista="partita"][data-allenatore="1"] .zu-allenatore { height: 154px; margin-bottom: 8px; padding-block: 6px 8px; }
-    [data-intero="1"] body[data-vista="partita"][data-allenatore="1"] .zu-stato:not(:has(#turnIndicatorDot[data-state="review"])) { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
-}
-/* I piu' corti di tutti (iPhone SE dentro Safari): i pulsanti dell'allenatore vanno accanto alla frase, cosi' si legge e i comandi restano a portata */
-@media (orientation: portrait) and (max-width: 600px) and (max-height: 600px) {
-    [data-intero="1"] body[data-vista="partita"][data-allenatore="1"] .zu-allenatore { display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) auto; column-gap: 10px; height: 116px; }
-    [data-intero="1"] body[data-allenatore="1"] .zu-allenatore__frase { grid-area: 2 / 1; font-size: 14px; }
-    [data-intero="1"] body[data-allenatore="1"] .zu-allenatore__azioni { grid-area: 1 / 2 / 3 / 3; flex-flow: column; justify-content: center; margin-top: 0; }
-    [data-intero="1"] body[data-allenatore="1"] .zu-allenatore__azioni .zu-btn { flex: none; max-width: 108px; padding-inline: 12px; font-size: 14px; line-height: 1.2; }
-    [data-intero="1"] body[data-vista="partita"][data-allenatore="1"] .zu-comando { min-height: 50px; padding-block: 5px 4px; }
-}
+/* Sul telefono in piedi il resto lo dice la sezione 17: vale anche a schermo intero */
 
 /* ============================================================================
    16. LA FINE DELLA PARTITA (23.12.2026)
@@ -3245,4 +3227,286 @@ body[data-fine="1"] .zu-update-banner { top: calc(env(safe-area-inset-top) + 8px
 @media (min-width: 900px) and (max-height: 719.98px) { .zu-fine__titolo { font-size: 64px; } }
 @media (min-width: 900px) and (max-height: 639.98px) {
     .zu-fine :is(.zu-video__schermo, .zu-video__cartello, .zu-video__altro) { display: none; }
+}
+
+/* ============================================================================
+   17. LA PARTITA SUL TELEFONO (24.12.2026)
+
+   Il titolare, dal suo telefono: «Versione mobile non hai aggiustato per niente il
+   menu' e i messaggi non ci sono piu'». Il menu e la fine della partita avevano la
+   barra in basso, la partita no: sul suo schermo (411 per 687, con le due barre di
+   Chrome) i comandi finivano sotto il bordo, la pagina scorreva, e la testata
+   copriva il nome dell'avversario.
+
+   Col telefono in piedi la partita sta in una schermata: la scacchiera prende il
+   posto che resta, i comandi sono nella stessa barra del menu, «Mosse» si apre dal
+   basso come i messaggi. Se il testo e' ingrandito e non ci sta tutto, si scorre.
+
+   Vale anche a schermo intero: :root pesa quanto [data-intero], e questa sezione
+   viene dopo. Il telefono di lato usa le tre colonne della sezione 15 (ui/fullscreen.js).
+   ========================================================================= */
+
+/* La seconda meta' e' il telefono in piedi con lo schermo diviso in due, o con la tastiera aperta nelle app che
+   schiacciano la pagina. Tutto il resto sotto i 900 e' «di lato» (ui/fullscreen.js) */
+@media (max-width: 899.98px) and (orientation: portrait), (max-width: 559.98px) and (max-aspect-ratio: 3/2) {
+    /* Tirando giu' col dito Chrome ricaricava la pagina a meta' partita */
+    :root:has(body[data-vista="partita"]),
+    :root body[data-vista="partita"] { overscroll-behavior: none; }
+
+    :root body[data-vista="partita"] { --posto: 52px; --nomi: calc(2 * var(--posto)); --cresce: 76vw; }
+
+    /* In alto come nel menu. Per uscire c'e' «Home» in basso; mentre si aspetta qualcuno la barra non c'e', e «Menu» torna */
+    :root body[data-vista="partita"]:not([data-attesa]) #menuBtn,
+    :root body[data-vista="partita"] :is(.zu-piede, .zu-installa, .zu-update-banner) { display: none; }
+    :root body[data-vista="partita"] .zu-strumenti { justify-content: flex-end; }
+    /* Dove si scorre lo stesso (iPhone SE piccolo, testo ingrandito) se ne va con la pagina: ferma, copriva il nome dell'avversario */
+    :root body[data-vista="partita"] .zu-testata { position: relative; }
+
+    /* --- Il tavolo: la scena sta dietro a tutto, fino al bordo in basso --- */
+
+    :root body[data-vista="partita"] .zu-app { position: relative; display: flex; flex-direction: column; align-items: stretch; gap: 0; max-width: none; margin: 0; padding: 0; }
+    :root[data-tre="1"] body[data-vista="partita"] .zu-app { background: #0A0705; }
+    :root body[data-vista="partita"] .zu-tavolo { position: static; flex: 1 0 auto; display: flex; flex-direction: column; justify-content: flex-start; width: 100%; max-width: none; min-width: 0; height: auto; margin: 0; background: none; }
+    :root:not([data-tre="1"]) body[data-vista="partita"] .zu-tavolo { flex: 1 0 min(var(--cresce) + var(--nomi), 62dvh); container-type: size; }
+
+    :root body[data-vista="partita"] .zu-posto { gap: 8px; width: 100%; min-height: var(--posto); padding: 4px 12px; }
+    :root body[data-vista="partita"] .zu-posto__chi { flex: 1 1 0; }
+    /* Sullo schermo corto la donna e il re arrivano fino al nome dell'avversario: il riquadro li' dietro gli tagliava la corona.
+       Sul legno il nome si legge da solo; il colore dei pezzi, piu' piccolo, si schiarisce. I due posti restano uguali */
+    :root[data-tre="1"] body[data-vista="partita"] .zu-posto__nomi { background: none; }
+    :root[data-tre="1"] body[data-vista="partita"] :is(#topPlayerBadge, #bottomPlayerBadge) { color: #C6BDAF; }
+    /* Uno di fronte all'altro il colore non e' scritto, e la riga vuota alzava il nome */
+    :root body[data-vista="partita"][data-faccia="1"] .zu-posto__extra:not(:has(.chess-piece)) { display: none; }
+
+    /* La scacchiera piatta e' il quadrato piu' grande che ci sta fra i due nomi; quella in 3D riempie il posto, e la camera la mette a misura */
+    :root body[data-vista="partita"] .chess-board-container { width: min(100% - 16px, 100dvh - 330px); width: min(100cqw - 16px, 100cqh - var(--nomi)); max-width: none; margin: auto; }
+    :root[data-tre="1"] body[data-vista="partita"] .chess-board-container { position: relative; inset: auto; flex: 1 0 min(var(--cresce) - 4vw, 46dvh); width: 100%; min-height: 0; margin: 0; aspect-ratio: auto; }
+    /* La scelta della promozione si misura sullo schermo, non sulla scacchiera: su quella piccola il cavallo usciva dal riquadro */
+    :root body[data-vista="partita"] .zu-promo-scheda { flex: none; width: min(320px, 100vw - 32px); padding-inline: 16px; }
+    :root body[data-vista="partita"] #promotionChoices { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+
+    /* «Raddrizza» sta fra il proprio nome e l'orologio: prima copriva il nome */
+    :root body[data-vista="partita"] #bottomTimerBox { order: 2; }
+    :root body[data-vista="partita"] #treRaddrizza { position: static; order: 1; flex: none; max-width: none; margin: 0; padding: 0 clamp(8px, 2.8vw, 14px); font-size: 14px; transform: none; }
+
+    /* --- Sotto la scacchiera: di chi e' il turno, e «Mosse» ---------------- */
+
+    :root body[data-vista="partita"] .zu-partita {
+        position: relative;
+        top: auto;
+        z-index: 2;
+        flex: none;
+        width: 100%;
+        max-width: 464px;
+        max-height: none;
+        margin: 0 auto;
+        padding: 0 12px calc(var(--barra-cima) + 8px);
+        overflow: visible;
+        border: 0;
+        border-radius: 0;
+        background: none;
+        pointer-events: none;
+    }
+    :root body[data-vista="partita"] .zu-partita > :not(.zu-stato) { pointer-events: auto; }
+    :root body[data-vista="partita"] .zu-stato { flex-wrap: nowrap; align-items: center; min-height: var(--tap); padding: 0 104px 0 4px; }
+    :root body[data-vista="partita"] #turnIndicatorDot { margin-top: 0; }
+    /* Uno di fronte all'altro la riga e' vuota, ma tiene il posto di «Mosse» */
+    :root body[data-vista="partita"][data-faccia="1"] .zu-stato:not(:has(#turnIndicatorDot:is([data-state="review"], [data-state="over"]))) { display: flex; visibility: hidden; }
+
+    :root body[data-vista="partita"] .zu-mosse { margin: 0; }
+    :root body[data-vista="partita"] .zu-mosse:not([open]) {
+        position: absolute;
+        right: 12px;
+        bottom: calc(var(--barra-cima) + 8px);
+        border-color: var(--line-2);
+        background: rgba(20, 18, 15, 0.72);
+    }
+    :root body[data-vista="partita"] .zu-mosse > summary { gap: 8px; }
+    :root body[data-vista="partita"] .zu-mosse > summary::after { transform: rotate(45deg); }
+    :root body[data-vista="partita"] .zu-mosse:not([open]) > summary { min-height: 42px; padding: 0 15px; font-weight: 500; }
+    :root body[data-vista="partita"] .zu-mosse:not([open]) > summary::after { margin: 4px 0 0; transform: rotate(-135deg); }
+    :root body[data-vista="partita"] .zu-mosse:not([open]) #moveCounterBadge { display: none; }
+
+    /* Aperte salgono dal basso, come i messaggi: la scacchiera resta tutta in vista, e si rivede una mossa toccandola */
+    :root body[data-vista="partita"] .zu-mosse[open] {
+        position: fixed;
+        inset: auto 0 0;
+        z-index: 45;
+        border-width: 1px 0 0;
+        border-color: var(--line-2);
+        border-radius: var(--r-lg) var(--r-lg) 0 0;
+        background: var(--surface);
+        box-shadow: 0 -12px 32px rgb(0 0 0 / 0.45);
+        animation: zu-messaggi-sale 0.2s var(--esce) both;
+    }
+    :root body[data-vista="partita"][data-messaggi="aperti"] .zu-mosse { visibility: hidden; }
+    :root body[data-vista="partita"] .zu-mosse[open] > summary { padding: 0 20px 0 16px; }
+    :root body[data-vista="partita"] .zu-mosse__corpo { height: calc(var(--barra-cima) + 56px); padding: 0 12px calc(8px + env(safe-area-inset-bottom)); }
+    :root body[data-vista="partita"] .zu-mosse__barra { position: absolute; top: 2px; right: 44px; flex-direction: row; padding: 0; }
+    :root body[data-vista="partita"] #moveHistoryContainer { height: 100%; max-height: none; }
+
+    /* --- I comandi: la barra del menu, con quello che serve adesso --------- */
+
+    :root body[data-vista="partita"] .zu-comandi {
+        --filo: 0 0;
+        position: fixed;
+        left: 50%;
+        bottom: calc(var(--barra-stacco) + env(safe-area-inset-bottom));
+        z-index: 26;
+        flex-flow: row nowrap;
+        gap: 0;
+        width: min(440px, calc(100% - 24px));
+        height: var(--barra);
+        padding: 0 6px;
+        transform: translateX(-50%);
+        overflow: visible;
+        border: 1px solid rgba(242, 236, 225, 0.2);
+        border-radius: 22px;
+        background: rgba(36, 32, 27, 0.84);
+        -webkit-backdrop-filter: blur(18px) saturate(1.4);
+        backdrop-filter: blur(18px) saturate(1.4);
+        box-shadow: inset 0 1px 0 rgba(255, 244, 222, 0.06), 0 20px 44px -18px rgba(0, 0, 0, 0.85);
+    }
+    :root body[data-vista="partita"] .zu-comando-casa { display: flex; }
+    :root body[data-vista="partita"] :is(.zu-comando, .zu-comando-casa) {
+        position: relative;
+        flex: 1 1 0;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 3px;
+        min-width: 0;
+        min-height: 0;
+        padding: 4px 0 0;
+        border: 0;
+        border-radius: 16px;
+        background: none;
+        color: #C6BDAF;
+        font-size: clamp(11px, 3.1vw, 13px);
+        font-weight: 500;
+        line-height: 1.2;
+        text-align: center;
+        white-space: nowrap;
+        transition: color 0.24s ease;
+    }
+    :root body[data-vista="partita"] :is(.zu-comando, .zu-comando-casa) .zu-ico { width: 24px; height: 24px; stroke-width: 1.6; }
+    :root body[data-vista="partita"] :is(.zu-comando, .zu-comando-casa):active { color: var(--text); }
+    :root body[data-vista="partita"] :is(.zu-comando, .zu-comando-casa):focus-visible { outline-offset: -4px; }
+    /* «Annulla», «Ricomincia», «Raddrizza»: il resto lo sente chi usa un lettore di schermo */
+    :root body[data-vista="partita"] .zu-corta { display: inline; }
+    :root body[data-vista="partita"] .zu-lunga { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+    /* L'allenatore acceso ha la luce del tasto scelto: il filo sul bordo e il cono sotto */
+    :root body[data-vista="partita"] .zu-comando[aria-pressed="true"] { background: none; color: #FFF4DC; }
+    :root body[data-vista="partita"] .zu-comando[aria-pressed="true"] .zu-ico { filter: drop-shadow(0 0 7px rgba(255, 214, 140, 0.55)); }
+    :root body[data-vista="partita"] .zu-comando[aria-pressed="true"]::before {
+        content: '';
+        position: absolute;
+        top: 0;
+        left: calc(50% - 16px);
+        width: 32px;
+        height: 3px;
+        border-radius: 0 0 4px 4px;
+        background: #FFE7B8;
+        box-shadow: 0 0 12px 1px rgba(255, 210, 130, 0.85), 0 1px 26px 4px rgba(255, 196, 110, 0.35);
+    }
+    :root body[data-vista="partita"] .zu-comando[aria-pressed="true"]::after {
+        content: '';
+        position: absolute;
+        inset: 2px 0 0;
+        clip-path: polygon(33% 0, 67% 0, 100% 100%, 0 100%);
+        background: linear-gradient(to bottom, rgba(255, 210, 130, 0.56), rgba(255, 200, 118, 0.2) 58%, rgba(255, 200, 118, 0));
+        pointer-events: none;
+    }
+    :root body[data-vista="partita"] .zu-messaggi-btn:has(.zu-messaggi-nuovi:not(.hidden)) { color: #FFF4DC; }
+
+    /* «Gira» sta accanto a «Mosse»: si usa poco, e nella barra i tasti sarebbero sei */
+    :root body[data-vista="partita"] #flipBoardBtn {
+        position: absolute;
+        right: 104px;
+        bottom: calc(100% + 9px);
+        width: var(--tap);
+        height: var(--tap);
+        padding: 0;
+        border: 1px solid var(--line-2);
+        border-radius: var(--r-md);
+        background: rgba(20, 18, 15, 0.72);
+    }
+    :root body[data-vista="partita"] #flipBoardBtn .zu-ico { width: 20px; height: 20px; }
+    :root body[data-vista="partita"] #flipBoardBtn > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    :root body[data-vista="partita"]:has(#flipBoardBtn:not(.hidden)) .zu-stato { padding-right: 156px; }
+
+    /* Un avviso passa davanti alla riga del turno, o alla frase dell'allenatore, o alle mosse aperte: sulla scacchiera copriva il pezzo appena mosso */
+    :root body[data-vista="partita"] .zu-toast { width: 100%; max-width: 440px; min-height: 46px; padding: 6px 16px; }
+    :root body[data-vista="partita"]:not([data-messaggi="aperti"], [data-fine="1"]) #toastContainer { bottom: calc(var(--barra-cima) + var(--avvisi, 7px)); }
+    :root body[data-vista="partita"]:has(.zu-mosse[open]) { --avvisi: calc(12px - var(--barra-cima)); }
+
+    /* Mentre si aspetta l'amico sotto non c'e' niente: il riquadro dell'invito prende il posto */
+    :root body[data-vista="partita"][data-attesa] .zu-partita { padding-bottom: 12px; }
+
+    /* --- Con l'allenatore --------------------------------------------------- */
+
+    /* Il riquadro e' alto sempre uguale: se crescesse con la frase, la scacchiera si sposterebbe a ogni mossa */
+    :root body[data-vista="partita"][data-allenatore="1"] { --avvisi: 124px; }
+    :root body[data-vista="partita"][data-allenatore="1"] .zu-allenatore { display: flex; flex-direction: column; height: 186px; margin: 4px 0 8px; }
+    :root body[data-allenatore="1"] .zu-allenatore__frase { flex: 1; min-height: 0; overflow: hidden auto; }
+}
+
+/* Le mosse, in piedi e di lato: una dietro l'altra, come si scrivono sui giornali. In colonna se ne vedevano tre */
+@media (max-width: 899.98px), (orientation: landscape) and (max-width: 959.98px) and (max-height: 520px) {
+    :root body[data-vista="partita"] .zu-mossa-scritta { display: none; }
+    :root body[data-vista="partita"] #moveHistoryTable thead { display: none; }
+    :root body[data-vista="partita"] #moveHistoryTable { display: block; }
+    :root body[data-vista="partita"] #moveHistoryBody { display: flex; flex-wrap: wrap; column-gap: 14px; }
+    :root body[data-vista="partita"] #moveHistoryBody tr { display: flex; align-items: center; border: 0; }
+    :root body[data-vista="partita"] .zu-move-number { padding: 0 2px 0 4px; }
+    :root body[data-vista="partita"] .zu-move-cell { padding: 0; }
+    :root body[data-vista="partita"] .zu-move-cell:empty { display: none; }
+    :root body[data-vista="partita"] .zu-move { width: auto; min-width: var(--tap); min-height: 40px; padding: 4px 7px; text-align: center; }
+    /* Chi rivede una mossa ha una cosa sola da fare: tornare */
+    :root body[data-vista="partita"] #exitReviewBtn { color: var(--accent-2); }
+    :root body[data-vista="partita"] #exitReviewBtn:not(.hidden) ~ #copyPgnBtn { display: none; }
+    /* Chi rivede una mossa ha gia' davanti «Torna alla partita»: la spiegazione la sente chi usa un lettore di schermo */
+    :root body[data-vista="partita"] #turnIndicatorDot[data-state="review"] + .zu-stato__testi #mouseInstructionBanner { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+
+/* Con l'allenatore lo spazio va alla scacchiera: il proprio nome resta solo se c'e' l'orologio. «Raddrizza» passa nella riga del computer */
+@media (max-width: 520px) and (max-aspect-ratio: 3/2) {
+    :root body[data-vista="partita"][data-allenatore="1"]:has(#bottomTimerBox.hidden) { --nomi: var(--posto); }
+    :root body[data-vista="partita"][data-allenatore="1"]:has(#bottomTimerBox.hidden) .zu-posto--basso { display: contents; }
+    :root body[data-vista="partita"][data-allenatore="1"]:has(#bottomTimerBox.hidden) .zu-posto--basso > :not(#treRaddrizza) { display: none; }
+    :root body[data-vista="partita"][data-allenatore="1"]:has(#bottomTimerBox.hidden) #treRaddrizza { position: absolute; inset: 4px 12px auto auto; }
+}
+/* E se lo schermo e' anche corto, l'allenatore dice da solo a chi tocca, e «Mosse» sta accanto ai suoi pulsanti */
+@media (max-width: 520px) and (max-height: 760px) and (max-aspect-ratio: 3/2) {
+    :root body[data-vista="partita"][data-allenatore="1"] { --posto: 44px; --cresce: 66vw; --avvisi: 64px; }
+    :root body[data-vista="partita"][data-allenatore="1"] .zu-posto { padding-block: 2px; }
+    :root body[data-allenatore="1"] .zu-allenatore__testa { display: none; }
+    :root body[data-allenatore="1"] .zu-allenatore__giudizio { margin-top: 0; }
+    :root body[data-vista="partita"][data-allenatore="1"] .zu-allenatore { height: 154px; margin: 4px 0 0; padding-block: 6px 8px; }
+    :root body[data-vista="partita"][data-allenatore="1"] .zu-allenatore__azioni { padding-right: 96px; }
+    :root body[data-vista="partita"][data-allenatore="1"] .zu-mosse:not([open]) { right: 26px; bottom: calc(var(--barra-cima) + 17px); }
+    /* «Riprova» e «Gioca cosi'» prendono anche il posto di «Mosse»: accanto a loro sembrava una terza risposta */
+    :root body[data-vista="partita"][data-allenatore="1"]:has(#coachRetryBtn:not(.hidden)) .zu-mosse:not([open]) { display: none; }
+    :root body[data-vista="partita"][data-allenatore="1"]:has(#coachRetryBtn:not(.hidden)) .zu-allenatore__azioni { padding-right: 0; }
+    :root body[data-vista="partita"][data-allenatore="1"] .zu-stato:not(:has(#turnIndicatorDot[data-state="review"])) { position: absolute; width: 1px; height: 1px; min-height: 0; padding: 0; overflow: hidden; clip-path: inset(50%); }
+}
+/* I telefoni piu' corti (iPhone SE dentro Safari): la barra si stringe, e i pulsanti dell'allenatore vanno accanto alla frase */
+@media (max-width: 520px) and (max-height: 600px) and (max-aspect-ratio: 3/2) {
+    :root:has(body[data-vista="partita"]) { --barra: 56px; --barra-stacco: 8px; }
+    :root body[data-vista="partita"] { --posto: 44px; }
+    :root body[data-vista="partita"] .zu-posto { padding-block: 2px; }
+    :root body[data-vista="partita"][data-allenatore="1"] { --avvisi: 8px; }
+    :root body[data-vista="partita"][data-allenatore="1"] .zu-allenatore { display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) auto; column-gap: 10px; height: 116px; }
+    /* Il voto della mossa di prima sta in una riga: la frase nuova si deve leggere tutta */
+    :root body[data-allenatore="1"] .zu-allenatore__giudizio:not(.hidden) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    :root body[data-allenatore="1"] .zu-allenatore__giudizio::before { display: inline-block; margin: 0 7px 1px 0; }
+    :root body[data-allenatore="1"] .zu-allenatore__frase { grid-area: 2 / 1; font-size: 14px; }
+    :root body[data-vista="partita"][data-allenatore="1"] .zu-allenatore__azioni { grid-area: 1 / 2 / 3 / 3; flex-flow: column; justify-content: flex-start; width: 104px; margin-top: 0; padding-right: 0; }
+    :root body[data-vista="partita"][data-allenatore="1"] .zu-mosse:not([open]) { right: 27px; width: 104px; }
+    :root body[data-vista="partita"][data-allenatore="1"] .zu-mosse:not([open]) > summary { justify-content: center; }
+    :root body[data-allenatore="1"] .zu-allenatore__azioni .zu-btn { flex: none; padding-inline: 8px; font-size: 14px; line-height: 1.2; }
+}
+@media (prefers-reduced-transparency: reduce) {
+    :root body[data-vista="partita"] .zu-comandi { -webkit-backdrop-filter: none; backdrop-filter: none; }
 }

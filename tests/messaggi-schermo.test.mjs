@@ -17,7 +17,8 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { montaPagina } from './aiuti/pagina-finta.mjs';
-import { FRASI, FRASI_DEL_MOMENTO, FRASI_DEL_TURNO, EMOJI } from '../src/online/messaggi.js';
+import { FRASI, FRASI_DEL_MOMENTO, FRASI_DEL_TURNO, EMOJI, creaConversazione } from '../src/online/messaggi.js';
+import { RISPOSTE, LEGGE_MS, RISPONDE_MS, postaDelComputer } from '../src/game/risposte.js';
 import { chess, state } from '../src/core/state.js';
 
 const radice = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -956,14 +957,102 @@ test('messaggi: la pagina li accende, e il foglio di stile li mostra quando lo d
         'body[data-messaggi="aperti"] .zu-messaggi { position: fixed; inset: auto 0 0; z-index: 45; display: grid;',
         `@media (min-width: 900px) { ${ONLINE} .zu-messaggi { display: block;`
     ]) assert.ok(stile.includes(pezzo), `i messaggi non si vedono piu\' come devono: ${pezzo}`);
-    // Col testo ingrandito le frasi vanno a capo, e il bottone va sotto «Tocca a te»: prima uscivano dai bordi
-    for (const pezzo of ['.zu-messaggi__fila { display: flex; flex-wrap: wrap;', '.zu-frase { flex: 1 1 auto;', 'body[data-online="1"] .zu-stato__testi { min-width: min-content; }']) assert.ok(stile.includes(pezzo), `testo ingrandito: ${pezzo}`);
+    // Col testo ingrandito le frasi vanno a capo: prima uscivano dai bordi
+    for (const pezzo of ['.zu-messaggi__fila { display: flex; flex-wrap: wrap;', '.zu-frase { flex: 1 1 auto;']) assert.ok(stile.includes(pezzo), `testo ingrandito: ${pezzo}`);
     assert.match(stile, /\.zu-frase \{[^}]*white-space: nowrap;/);
 });
 
-test('online la riga tiene il posto del bottone: quando compare, «Abbandona» non si sposta sotto il dito', () => {
+test('online i comandi tengono il posto del bottone: quando compare, «Abbandona» non si sposta sotto il dito', () => {
     assert.match(leggi('src/ui/comandi.js'), /document\.body\.dataset\.online = online \? '1' : '';/);
-    assert.match(leggi('src/css/styles.css'), /body\[data-online="1"\] \.zu-stato \{[^}]*min-height: 48px;/);
+    assert.match(leggi('src/css/styles.css'), /body\[data-online="1"\] \.zu-messaggi-btn \{ display: inline-flex; visibility: hidden; \}/);
+});
+
+/* ------------------------------------------------------------------ */
+/* Contro il computer, sul telefono (24.12.2026)                        */
+/* ------------------------------------------------------------------ */
+
+/** Ci si siede col computer, con la sua posta vera. */
+async function colComputer() {
+    const lui = { pensa: false };
+    schermo.apriMessaggi({ nome: 'Computer', posta: postaDelComputer(() => lui.pensa), computer: true });
+    await respira();
+    return lui;
+}
+
+test('il computer sa rispondere a ogni frase e a ogni emoji, con una delle nostre', () => {
+    assert.deepEqual(Object.keys(RISPOSTE).sort(), Object.keys(FRASI).sort());
+    for (const [detto, risposta] of Object.entries(RISPOSTE)) assert.ok(FRASI[risposta], `a «${FRASI[detto]}» risponde ${risposta}`);
+    // Nel fumetto l'emoji e' grande: a chi sta perdendo il computer non ride in faccia
+    for (const detto of ['sonofregato', 'stupore']) assert.ok(!['sorriso', 'ops'].includes(RISPOSTE[detto]), `a «${FRASI[detto]}» risponde ridendo`);
+});
+
+test('il computer legge, ci pensa un momento e risponde; non comincia mai lui', async () => {
+    const lui = { pensa: false }, arrivati = [], c = creaConversazione({ posta: postaDelComputer(() => lui.pensa), suArrivo: (testo) => arrivati.push(testo) });
+    await passano(60_000);
+    assert.deepEqual([c.pronta(), arrivati], [true, []]);
+    assert.ok(c.manda('ciao'));
+    await passano(LEGGE_MS + RISPONDE_MS - 1);
+    assert.deepEqual([c.messaggi[0].stato, arrivati], ['arrivato', []], 'subito sembrerebbe un\'eco');
+    await passano(1);
+    assert.deepEqual(arrivati, ['Ciao!']);
+    // «Sto pensando» solo se e' vero: la domanda puo' arrivare un attimo prima che muova
+    for (const [pensa, risposta] of [[true, FRASI.cipenso], [false, FRASI.pollice]]) {
+        lui.pensa = pensa;
+        assert.ok(c.manda('failamossa'));
+        await passano(LEGGE_MS + RISPONDE_MS);
+        assert.equal(arrivati.at(-1), risposta);
+    }
+    // Una dietro l'altra: ognuna ha la sua risposta, nell'ordine
+    arrivati.length = 0;
+    for (const codice of ['bellamossa', 'mano']) assert.ok(c.manda(codice));
+    await passano(10_000);
+    assert.deepEqual(arrivati, [FRASI.grazie, FRASI.mano]);
+    // Chi torna al menu non sente piu' niente
+    c.manda('ciao');
+    c.chiudi();
+    await passano(10_000);
+    assert.equal(arrivati.length, 2);
+});
+
+test('schermo messaggi: contro il computer, sul telefono, il bottone c\'e\' e lui risponde', async () => {
+    await apri();
+    await colComputer();
+    assert.deepEqual([stato(), el('messaggiBtn').hidden, el('messaggiTitolo').textContent], ['si', false, 'Messaggi con il computer']);
+    await manda('ciao');
+    await passano(LEGGE_MS + RISPONDE_MS);
+    assert.deepEqual(righe().map((r) => r.split('|').slice(0, 2).join('')), ['Tu: Ciao!', 'Il computer: Ciao!']);
+    assert.deepEqual([visibile('messaggioArrivato'), el('messaggiNuovi').textContent], [true, '1']);
+    // Alla fine si invita un amico, come prima: il computer non ci resta male
+    finita();
+    assert.deepEqual([visibile('modalScriviBtn'), visibile('challengeFriendBtn')], [false, true]);
+});
+
+test('schermo messaggi: contro il computer, sullo schermo largo, resta tutto com\'era', async () => {
+    await apri({ largo: 1280 });
+    await colComputer();
+    const niente = ['', true, true], guarda = () => [stato(), el('messaggi').hidden, el('messaggiBtn').hidden];
+    assert.deepEqual(guarda(), niente, 'sarebbe un riquadro in piu\', sempre aperto');
+    const largo = (quanto, diLato) => { pagina.finestra.innerWidth = quanto; if (diLato) pagina.documento.documentElement.dataset.diLato = '1'; else delete pagina.documento.documentElement.dataset.diLato; pagina.finestra.succede('resize'); };
+    largo(411);
+    assert.deepEqual(guarda(), ['si', false, false], 'il telefono, girato in piedi');
+    largo(932, true);
+    assert.deepEqual(guarda(), ['si', false, false], 'il telefono grande, di lato (ui/fullscreen.js)');
+    largo(1280);
+    assert.deepEqual(guarda(), niente);
+    // Con una persona invece ci sono sempre
+    await siede();
+    assert.equal(stato(), 'si');
+});
+
+test('schermo messaggi: spenti nelle impostazioni, non si parla neanche col computer', async () => {
+    await apri({ spenti: true });
+    await colComputer();
+    assert.equal(stato(), '');
+});
+
+test('contro il computer si parla in ogni partita, anche ripresa, e non piu\' tornando al menu', () => {
+    assert.equal(leggi('src/game/modes.js').match(/\n\s+siParlaColComputer\(\);/g).length, 2, 'una partita nuova, e una ripresa');
+    assert.match(leggi('src/main.js'), /function tornaAlMenu\(\) \{[\s\S]*?\n\s+chiudiMessaggi\(\);[\s\S]*?\n\}/);
 });
 
 /* ------------------------------------------------------------------ */

@@ -57,7 +57,7 @@ test('fine partita: il tasto d\'oro e la barra sono quelli della home, e «Home�
     assert.deepEqual([...barra.matchAll(/id="(\w+)"[^>]*class="zu-barra__tasto/g)].map((m) => m[1]), ['modalMenuBtn', 'modalReviewBoardBtn', 'challengeFriendBtn', 'modalScriviBtn', 'subscribeChannelBtn']);
     // «Saluta» e «Sfida» non ci sono mai insieme (ui/messaggi.js): i tasti restano quattro
     assert.match(barra, /id="modalScriviBtn" type="button" class="zu-barra__tasto hidden"/);
-    assert.match(leggi('src/ui/messaggi.js'), /mostra\('modalScriviBtn', pronta\);\n\s*mostra\('challengeFriendBtn', !pronta\);/);
+    assert.match(leggi('src/ui/messaggi.js'), /mostra\('modalScriviBtn', saluta\);\n\s*mostra\('challengeFriendBtn', !saluta\);/);
     // Chi parla al telefono dice la parola che vede: il nome letto deve contenerla
     for (const [, nome, scritta] of barra.matchAll(/aria-label="([^"]+)".*?<span>([^<]+)<\/span>/g)) assert.ok(nome.toLowerCase().includes(scritta.toLowerCase()), `«${scritta}» si legge «${nome}»`);
     assert.ok(!pagina.includes('closeGameOverModalBtn'), 'per chiudere c\'e\' «Scacchiera»');
