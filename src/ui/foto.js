@@ -99,12 +99,13 @@ export function tornaPiatta() {
 
 /** Una partita e' cominciata prima della scena: si aspetta un attimo, non di piu'. */
 function badaAllaPartita() {
-    const { vista, faccia } = document.body.dataset, foglio = document.getElementById('supportSheet'), gioca = vista === 'partita';
+    const { vista, faccia } = document.body.dataset, gioca = vista === 'partita';
+    const sopra = ['supportSheet', 'cartello'].map((id) => document.getElementById(id)).filter(Boolean);
     // Uno di fronte all'altro la scacchiera e' piatta comunque
     if (gioca && faccia === '1') return tornaPiatta();
-    // Col foglio dei social aperto non si gioca ancora: il tempo parte quando si chiude
-    if (gioca) guardia.observe(foglio, { attributes: true, attributeFilter: ['class'] });
-    if (!gioca || !foglio.classList.contains('hidden')) { clearTimeout(orologio); orologio = 0; }
+    // Col foglio dei social o col cartello dello sponsor non si gioca ancora: il tempo parte quando se ne vanno
+    if (gioca) for (const foglio of sopra) guardia.observe(foglio, { attributes: true, attributeFilter: ['class'] });
+    if (!gioca || sopra.some((foglio) => !foglio.classList.contains('hidden'))) { clearTimeout(orologio); orologio = 0; }
     else if (!orologio) orologio = setTimeout(tornaPiatta, ATTESA_MS);
 }
 

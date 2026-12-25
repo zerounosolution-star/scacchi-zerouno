@@ -17,6 +17,7 @@ import { saveMatch } from '../core/persistence.js';
 import { checkAndHandleGameOver } from './gameover.js';
 import { syncOnlineMove } from '../online/firestore.js';
 import { scheduleLocalAutoFlip } from './orientation.js';
+import { chiudiSponsor, sponsorAperto } from './cartello.js';
 
 /**
  * Uno di fronte all'altro: il pezzo in mano, e la scelta della
@@ -44,7 +45,7 @@ export function setOsservatoreMosse(fn) {
 }
 
 /** Quello che sta sopra la scena e ha un tocco suo: li' non si muovono i pezzi. */
-const COMANDI_SOPRA = 'button, a, input, select, label, .zu-menu, .zu-partita, .zu-piede, #promotionOverlay, #matchmakingOverlay';
+const COMANDI_SOPRA = 'button, a, input, select, label, .zu-menu, .zu-partita, .zu-piede, #promotionOverlay, #matchmakingOverlay, #cartelloDentro';
 
 /**
  * Il tocco e' per la scacchiera?
@@ -208,6 +209,10 @@ export function handlePointerDownOnSquare(squareName, clientX, clientY) {
     // Nel menu risponde gia' ui/schermi.js, che dice di scegliere come giocare: un avviso solo
     if (state.vista === 'menu') return;
 
+    // Il cartello dello sponsor: per tre secondi si legge. Poi chi tocca la scacchiera lo toglie, e gioca
+    const cartello = sponsorAperto();
+    if (!chiudiSponsor()) return;
+
     if (state.review) {
         showToast('Stai rivedendo una mossa precedente. Torna alla partita per muovere.');
         return;
@@ -224,7 +229,8 @@ export function handlePointerDownOnSquare(squareName, clientX, clientY) {
     }
 
     if (!canHumanControlCurrentTurn()) {
-        showToast("Attendi la mossa dell'avversario...");
+        // Col Nero chi tocca per togliere il cartello non voleva muovere
+        if (!cartello) showToast("Attendi la mossa dell'avversario...");
         return;
     }
 

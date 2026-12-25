@@ -30,7 +30,8 @@ const dopo = () => new Promise((fatto) => setTimeout(fatto, 5));
 
 const stile = leggi('src/css/styles.css');
 /** La sezione della partita sul telefono, senza i commenti. */
-const sezione = stile.slice(stile.lastIndexOf('/* ====', stile.indexOf('17. LA PARTITA SUL TELEFONO'))).replace(/\/\*[\s\S]*?\*\//g, '');
+const inizia = (titolo) => stile.lastIndexOf('/* ====', stile.indexOf(titolo));
+const sezione = stile.slice(inizia('17. LA PARTITA SUL TELEFONO'), inizia('18. LO SPONSOR')).replace(/\/\*[\s\S]*?\*\//g, '');
 
 /* ------------------------------------------------------------------ */
 /* I comandi nella barra                                                */

@@ -280,9 +280,11 @@ test('sostegno: compare a ogni partita, e il computer aspetta che si chiuda', ()
     const main = leggi('src/main.js');
     const computer = main.slice(main.indexOf('function giocaControIlComputer'), main.indexOf('function giocaInDue'));
     assert.match(computer, /startNewAiGame\(\{ aspetta: true\b/, 'il computer muove prima che si chiuda il foglio');
-    assert.match(computer, /chiediSostegno\(\{ poi: \(\) => faiMuovereIlComputerSeTocca\(\) \}\)/);
+    assert.match(computer, /siComincia\(\(\) => faiMuovereIlComputerSeTocca\(\)\)/);
+    // Il foglio, poi il cartello dello sponsor, poi si comincia (tests/sponsor.test.mjs)
+    assert.match(main, /function siComincia\(poi = null\) \{\n\s+chiediSostegno\(\{ poi: \(\) => mostraSponsor\(\{ poi \}\) \}\);\n\}/);
     const inDue = main.slice(main.indexOf('function giocaInDue'), main.indexOf('async function giocaConIlMondo'));
-    assert.match(inDue, /chiediSostegno\(\)/, 'in due il foglio non compare');
+    assert.match(inDue, /siComincia\(\)/, 'in due il foglio non compare');
     const mondo = main.slice(main.indexOf('async function giocaConIlMondo'), main.indexOf('async function invitaUnAmico'));
     assert.match(mondo, /chiediSostegno\(/, 'nella ricerca nel mondo il foglio non compare');
     // Chi arriva da un invito lo vede prima di entrare

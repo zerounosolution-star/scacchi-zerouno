@@ -65,7 +65,8 @@ export class Elemento {
         if (this.quandoCambia) { altro.quandoCambia = this.quandoCambia; this.quandoCambia(altro); }
     }
     contains(altro) { for (let e = altro; e; e = e.parentNode) if (e === this) return true; return false; }
-    addEventListener(tipo, fn, come) { (this.ascolti[tipo] ||= []).push({ fn, prima: come === true || Boolean(come && come.capture) }); }
+    addEventListener(tipo, fn, come) { (this.ascolti[tipo] ||= []).push({ fn, prima: come === true || Boolean(come && come.capture), una: Boolean(come && come.once) }); }
+    removeEventListener(tipo, fn) { this.ascolti[tipo] = (this.ascolti[tipo] || []).filter((a) => a.fn !== fn); }
     /** Succede qualcosa su questo elemento. Prima lo sa chi lo contiene, se l'ha chiesto (capture). Torna cosa ne hanno fatto. */
     succede(tipo, dati = {}) {
         const evento = { type: tipo, target: this, fermato: false, sparito: false, preventDefault() { this.fermato = true; }, stopPropagation() { this.sparito = true; }, ...dati };
@@ -73,7 +74,10 @@ export class Elemento {
         for (let e = this; e; e = e.parentNode) strada.unshift(e);
         for (const e of strada) {
             if (evento.sparito) break;
-            for (const ascolta of e.ascolti[tipo] || []) if (e === this || ascolta.prima) ascolta.fn(evento);
+            for (const ascolta of [...e.ascolti[tipo] || []]) if (e === this || ascolta.prima) {
+                if (ascolta.una) e.removeEventListener(tipo, ascolta.fn);
+                ascolta.fn(evento);
+            }
         }
         return evento;
     }

@@ -244,7 +244,7 @@ function setupPuntatore(stanza) {
         if (!e.target.closest('#boardWrapper') && !schermoIntero() && !window.matchMedia('(min-width: 900px)').matches) return;
         scena.suono.sveglia(); scena.sveglia();
         if (finaleAperto) { finaleAperto(); return; }
-        if (e.target.closest('#promotionOverlay, #matchmakingOverlay, button')) return;
+        if (e.target.closest('#promotionOverlay, #matchmakingOverlay, #cartelloDentro, button')) return;
         dita.set(e.pointerId, { x: e.clientX, y: e.clientY });
         if (dita.size === 1) gira = { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, va: false };
         if (dita.size === 2) { const [a, b] = [...dita.values()]; apertura = Math.hypot(a.x - b.x, a.y - b.y); gira = null; }

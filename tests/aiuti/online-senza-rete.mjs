@@ -151,6 +151,7 @@ function elemento(id = '') {
         contains: () => false, replaceChildren(...figli) { this.children = figli; },
         // Un avviso e' cio' che entra nel riquadro degli avvisi
         appendChild(figlio) { if (id === 'toastContainer') avvisi.push(figlio.children.map((f) => f.textContent).join('')); },
+        getClientRects: () => (classi.has('hidden') ? [] : [{}]),
         innerHTML: '', prepend() {}, remove() {}, focus() {}, setAttribute() {}, removeAttribute() {},
         ascolti: {}, addEventListener(tipo, fn) { this.ascolti[tipo] = fn; }, removeEventListener() {}, querySelector: () => null, querySelectorAll: () => []
     };
@@ -159,7 +160,7 @@ function elemento(id = '') {
 globalThis.document = {
     getElementById: (id) => { if (!elementi.has(id)) elementi.set(id, elemento(id)); return elementi.get(id); },
     createElement: () => elemento(), querySelector: () => null, querySelectorAll: () => [],
-    body: elemento('body'), documentElement: elemento('html'), addEventListener: ascolta, visibilityState: 'visible'
+    body: elemento('body'), documentElement: elemento('html'), addEventListener: ascolta, removeEventListener: (tipo, fn) => finestra[tipo]?.delete(fn), visibilityState: 'visible'
 };
 globalThis.window = { addEventListener: ascolta, location: { search: caso === 'linea' ? '' : '?stanza=ZUABCD', pathname: '/' }, history: { replaceState() {} }, dispatchEvent(e) { succede(e.type, { detail: e.detail }); }, matchMedia: () => ({ matches: false, addEventListener() {} }) };
 // Nel caso «messaggi» il telefono ricorda due cassette: una dimenticata, e quella della stanza dell'invito
@@ -188,7 +189,8 @@ if (caso === 'linea') {
 const sveglie = new Map();
 const { setTimeout: aspettaDavvero, clearTimeout: smettiDavvero } = globalThis;
 globalThis.setTimeout = (fn, ms, ...resto) => {
-    if (!(ms >= (caso === 'linea' ? 3500 : 5000))) return aspettaDavvero(fn, ms, ...resto);
+    // Per «linea» anche i secondi del cartello dello sponsor (ui/cartello.js) passano a mano
+    if (!(ms >= (caso === 'linea' ? 3500 : 5000) || (caso === 'linea' && ms === 1000))) return aspettaDavvero(fn, ms, ...resto);
     const chiave = { ms };
     sveglie.set(chiave, fn);
     return chiave;
@@ -311,6 +313,11 @@ if (caso === 'messaggi') {
     document.getElementById('gameOverModal').classList.add('hidden'); // com'e' nella pagina: la partita non e' finita
     setupMessaggi();
     const TAVOLO = 'artifacts/scacchi-zerouno-world/public/data/chess_matches/';
+    // Il cartello dello sponsor: chi lo vede, e quando
+    const sponsor = document.getElementById('cartello').classList;
+    sponsor.add('hidden'); // com'e' nella pagina
+    const cartello = () => !sponsor.contains('hidden');
+    passi.sponsor = {};
     /** Il database manda a chi ascolta quello che c'e' in un posto (null: non c'e'). */
     const consegna = (posto, dati) => {
         for (const a of [...globalThis.__ascolti]) if (a.posto === posto) a.fn({ exists: () => dati !== null, data: () => dati });
@@ -331,8 +338,10 @@ if (caso === 'messaggi') {
     codice = state.currentMatchId;
     globalThis.__scritture.length = 0;
     passi.inAttesa = daAllora();
+    passi.sponsor.inAttesa = cartello();
     consegna(TAVOLO + codice, partita);
     passi.arrivato = daAllora();
+    passi.sponsor.arrivato = cartello();
     consegna(`${TAVOLO}${codice}/messaggi/io`, null);
     passi.ricordateSubito = memoria.get('zerouno_cassette').replace(codice, 'CODICE');
     consegna(`${TAVOLO}${codice}/messaggi/lui`, { da: 'io', privata: true, n: 0 });
@@ -376,6 +385,7 @@ if (caso === 'messaggi') {
     consegna(TAVOLO + 'ZUABCD', globalThis.__stanza);
     await finche(() => false, 40);
     passi.guarda = { spettatore: state.spectator, ...daAllora() };
+    passi.sponsor.guarda = cartello();
     await online.cleanupActiveOnlineMatch();
 
     // Come ci si siede: con un invito, dal mondo, e quando si rientra nella propria partita
@@ -489,7 +499,11 @@ if (caso === 'linea') {
     const ioMuovo = async (from, to) => { await executeMove(from, to); await respiro(); const scritto = daAllora(ingressi); stanza = globalThis.__stanza = { ...stanza, ...scritto.at(-1) }; return scritto; };
     const asciolti = () => [...globalThis.__ascolti].filter((a) => a.posto === STANZE + codice).length;
 
+    const sponsor = document.getElementById('cartello').classList;
+    sponsor.add('hidden'); // com'e' nella pagina
+    const cartello = () => !sponsor.contains('hidden');
     arriva2({ status: 'active', blackUid: 'lui', blackName: 'Luca' });
+    passi.sponsor = { comincia: cartello() };
     avvisi.length = 0;
     passi.partenza = orologi();
     batte(90);
@@ -497,7 +511,11 @@ if (caso === 'linea') {
     passi.primaMossa = await ioMuovo('e2', 'e4');
     for (let i = 0; i < 5; i++) batte(1);
     passi.luiPensa = orologi();
+    suona(1000);
     arriva2(luiMuove('e7', 'e5', 600, 597));
+    // Lui ha mosso dopo un secondo: il cartello resta i suoi tre, e poi se ne va da solo
+    passi.sponsor.luiHaMosso = [cartello()];
+    for (let i = 0; i < 2; i++) { suona(1000); passi.sponsor.luiHaMosso.push(cartello()); }
     passi.luiHaMosso = orologi();
     batte(60);
     passi.dormoIoToccaAMe = orologi();
@@ -570,6 +588,9 @@ if (caso === 'linea') {
     globalThis.__riapri();
     await respiro();
     passi.riaperta = { tavolo: state.currentMatchId === codice, vista: state.vista, mosse: chess.history(), avvisi: avvisi.splice(0), orologi: orologi(), ultima: state.lastMoveSquares };
+    // La stanza dice com'e' la partita: e' gia' cominciata, il cartello non torna
+    arriva2({});
+    passi.sponsor.riaperta = [cartello(), state.vista];
     // E se intanto toccava ancora a chi e' uscito, il tempo e' tutto suo
     const { tavoloRicordato } = await import('../../src/online/linea.js');
     const rientro = async (secondi) => {

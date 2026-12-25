@@ -3510,3 +3510,139 @@ body[data-fine="1"] .zu-update-banner { top: calc(env(safe-area-inset-top) + 8px
 @media (prefers-reduced-transparency: reduce) {
     :root body[data-vista="partita"] .zu-comandi { -webkit-backdrop-filter: none; backdrop-filter: none; }
 }
+
+/* ============================================================================
+   18. LO SPONSOR, ALL'INIZIO DI OGNI PARTITA (25.12.2026)
+
+   Il titolare: «ad ogni inizio partita un banner della durata di 3 secondi: questa
+   partita e' sponsorizzata da, il nome dell'azienda con il servizio, bottone sito web.
+   Dopo 3 secondi una X in alto a destra».
+
+   Sta in mezzo alla scacchiera, dove all'inizio non c'e' nessun pezzo: i due schieramenti,
+   i nomi e i comandi restano in vista. Nell'angolo il conto alla rovescia, e nello stesso
+   posto la X. Quanto dura e chi lo toglie lo dice ui/cartello.js.
+   ========================================================================= */
+
+.zu-cartello {
+    position: absolute;
+    inset: 0;
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    /* Un'ombra intorno al cartello, senza bordi: i pezzi restano illuminati */
+    background: radial-gradient(closest-side at 50% var(--su, 50%), rgba(var(--fondo), 0.45) 40%, rgba(var(--fondo), 0));
+    /* Chi tocca un pezzo lo prende (ui/input.js): solo il cartello ferma il dito */
+    pointer-events: none;
+    /* «backwards»: un'entrata che resta attaccata («both») non lascia partire l'uscita */
+    animation: zu-velo-entra 0.3s ease backwards;
+    transition: opacity 0.18s ease, display 0.18s allow-discrete;
+}
+.zu-cartello.hidden { opacity: 0; animation: none; }
+
+.zu-cartello__dentro {
+    position: relative;
+    /* Si misura sullo schermo: dove la scacchiera e' piccola ne esce un po', e le parole restano grandi */
+    flex: none;
+    width: min(352px, 100vw - 32px);
+    padding: 17px 20px 18px;
+    border: 1px solid rgba(201, 168, 107, 0.42);
+    border-radius: 22px;
+    background: radial-gradient(130% 100% at 50% 0, #3A3126 0, #26211B 48%, #1C1916 100%);
+    box-shadow: inset 0 1px 0 rgba(255, 244, 222, 0.07), 0 3px 10px rgba(0, 0, 0, 0.5), 0 30px 60px -20px rgba(0, 0, 0, 0.9);
+    text-align: center;
+    cursor: default;
+    pointer-events: auto;
+    animation: zu-cartello-posa 0.5s var(--esce) backwards;
+    transition: transform 0.18s ease;
+}
+.zu-cartello.hidden .zu-cartello__dentro { pointer-events: none; transform: scale(0.97); animation: none; }
+.zu-cartello__dentro:focus, .zu-cartello__dentro:focus-visible { outline: none; }
+@keyframes zu-cartello-posa { from { opacity: 0; transform: translateY(-18px) scale(1.04); } }
+
+/* In 3D le case vuote stanno un po' piu' in alto del mezzo: la scacchiera si vede di scorcio */
+[data-tre="1"] .zu-cartello { --su: 45%; padding-bottom: 7%; }
+/* Dove la scacchiera e' piccola e' piu' alto di lei: passa sopra ai nomi, non sotto */
+.chess-board-container:has(> .zu-cartello:not(.hidden)) { z-index: 3; }
+
+/* La luce della barra: un filo sul bordo. Cade solo in giu': sopra annebbiava i pedoni */
+.zu-cartello__dentro::before {
+    content: '';
+    position: absolute;
+    top: -1px;
+    left: calc(50% - 28px);
+    width: 56px;
+    height: 3px;
+    border-radius: 0 0 4px 4px;
+    background: #FFE7B8;
+    box-shadow: 0 0 12px 1px rgba(255, 210, 130, 0.8), 0 2px 30px 6px rgba(255, 196, 110, 0.32);
+    clip-path: inset(0 -44px -44px);
+}
+
+.zu-cartello__frase { padding: 0 28px; font-size: clamp(13px, 3.6vw, 14px); line-height: 1.4; color: var(--text-2); text-wrap: balance; }
+.zu-cartello__nome {
+    /* Largo quanto basta a non finire sotto la X: un nome lungo va a capo */
+    max-width: 7.9em;
+    margin: 6px auto 0;
+    font-family: 'Cormorant Garamond', Georgia, serif;
+    font-size: min(36px, 10vw);
+    font-weight: 600;
+    line-height: 1;
+    letter-spacing: -0.01em;
+    color: #FFF4DC;
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+}
+.zu-cartello__servizio { margin-top: 4px; font-size: 15px; line-height: 1.4; color: var(--text); text-wrap: balance; }
+/* A contorno: in questo gioco l'oro pieno vuol dire «si gioca» («Inizia la partita», un attimo prima), e questo porta fuori */
+.zu-cartello .zu-btn { margin-top: 18px; min-width: 176px; min-height: 46px; border-color: rgba(201, 168, 107, 0.7); background: rgba(201, 168, 107, 0.12); color: #FFE7B8; }
+.zu-cartello .zu-btn:hover { background: rgba(201, 168, 107, 0.24); }
+
+/* Il conto e la X, nello stesso cerchio: quando si chiude, al posto del numero c'e' la X */
+.zu-cartello__conto, .zu-cartello__chiudi {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: var(--tap);
+    height: var(--tap);
+}
+.zu-cartello__conto { font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 14px; font-weight: 500; color: var(--text); }
+.zu-cartello__conto svg { position: absolute; inset: 6px; width: 32px; height: 32px; fill: none; stroke-width: 2; transform: rotate(-90deg); }
+.zu-cartello__conto circle { stroke: rgba(242, 236, 225, 0.16); }
+.zu-cartello__conto circle + circle { stroke: var(--accent-2); stroke-linecap: round; stroke-dasharray: 100; stroke-dashoffset: 100; }
+.zu-cartello[data-conta="1"] .zu-cartello__conto circle + circle { animation: zu-cartello-giro 3s linear forwards; }
+@keyframes zu-cartello-giro { to { stroke-dashoffset: 0; } }
+.zu-cartello__chiudi {
+    border: 0;
+    border-radius: 50%;
+    background: none;
+    color: var(--text);
+}
+.zu-cartello__chiudi::before { content: ''; position: absolute; inset: 7px; border: 2px solid var(--accent-2); border-radius: 50%; transition: background-color 0.16s ease; }
+.zu-cartello__chiudi:hover::before { background: rgba(242, 236, 225, 0.14); }
+.zu-cartello__chiudi .zu-ico { position: relative; width: 18px; height: 18px; stroke-width: 2.2; animation: zu-cartello-x 0.3s var(--esce) backwards; }
+/* Appena c'e' ha il fuoco (ui/cartello.js): il cerchio si riempie, e la X diventa scura */
+.zu-cartello__chiudi:focus-visible { outline: none; color: var(--accent-ink); }
+.zu-cartello__chiudi:focus-visible::before { border-color: #FFE7B8; background: #FFE7B8; }
+.zu-cartello__chiudi[hidden] { display: none; }
+.zu-cartello__conto:has(+ .zu-cartello__chiudi:not([hidden])) { visibility: hidden; }
+@keyframes zu-cartello-x { from { opacity: 0; transform: scale(0.5) rotate(-45deg); } }
+
+@media (min-width: 900px) and (min-height: 521px) {
+    .zu-cartello__dentro { width: 420px; padding: 26px 28px; }
+    .zu-cartello__nome { font-size: 44px; }
+    .zu-cartello__servizio { font-size: 16px; }
+}
+/* Il telefono di lato: piu' basso, e i pezzi in alto si vedono */
+@media (orientation: landscape) and (max-height: 520px) {
+    .zu-cartello__dentro { padding: 12px 20px 14px; }
+    .zu-cartello__nome { margin-top: 4px; font-size: 32px; }
+    .zu-cartello .zu-btn { margin-top: 12px; min-height: 44px; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .zu-cartello, .zu-cartello__dentro, .zu-cartello__chiudi .zu-ico { animation: none; transition: none; }
+    .zu-cartello[data-conta="1"] .zu-cartello__conto circle + circle { animation-timing-function: steps(3, end); }
+}

@@ -10,8 +10,9 @@
  *     └─ Online con il mondo → si cerca una persona; dopo 30 secondi senza
  *                              nessuno si propone il computer
  *
- * A ogni partita compare il foglio del sostegno (ui/sostegno.js); a fine
- * partita il foglio dell'esito, con «Gioca ancora».
+ * A ogni partita compare il foglio del sostegno (ui/sostegno.js), e quando
+ * comincia il cartello dello sponsor (ui/cartello.js); a fine partita il
+ * foglio dell'esito, con «Gioca ancora».
  *
  * Dal 4 dicembre 2026, sotto le tre scelte, «Per imparare»: una partita
  * con l'allenatore (ui/allenatore.js) e le regole (ui/regole.js). E in due
@@ -38,6 +39,7 @@ import { initAnalytics } from './core/analytics.js';
 import { setupFogli, apriFoglio, chiudiFoglio } from './ui/fogli.js';
 import * as fogli from './ui/fogli.js';
 import { setupSostegno, chiediSostegno } from './ui/sostegno.js';
+import { setupSponsor, mostraSponsor, sponsorAperto, chiudiSponsor } from './ui/cartello.js';
 import { setupCondividi, apriCondividi } from './ui/condividi.js';
 import { continuaRicerca, modoAttesa } from './ui/attesa.js';
 import { setupSchermi, vaiAlMenu, vaiAllaPartita } from './ui/schermi.js';
@@ -57,7 +59,17 @@ import {
 /* ------------------------------------------------------------------ */
 
 /**
- * Contro il computer: il sostegno prima, poi il computer muove se tocca a lui.
+ * Prima di giocare: il foglio del sostegno, poi il cartello dello sponsor. Online il cartello
+ * lo mostra online/firestore.js, quando i due sono al tavolo.
+ *
+ * @param {() => void} [poi]  cosa fare quando si comincia davvero
+ */
+function siComincia(poi = null) {
+    chiediSostegno({ poi: () => mostraSponsor({ poi }) });
+}
+
+/**
+ * Contro il computer: il sostegno e lo sponsor prima, poi il computer muove se tocca a lui.
  *
  * @param {number} livello
  * @param {string} colore  'w', 'b' o 'random'
@@ -71,7 +83,7 @@ function giocaControIlComputer(livello, colore, { allenatore = false, senzaOrolo
     startNewAiGame({ aspetta: true, allenatore, senzaOrologio });
     vaiAllaPartita();
     avviaAllenatore();
-    chiediSostegno({ poi: () => faiMuovereIlComputerSeTocca() });
+    siComincia(() => faiMuovereIlComputerSeTocca());
 }
 
 /** Per imparare: col Bianco, contro il computer Facile, senza orologio, con l'allenatore. */
@@ -87,7 +99,7 @@ function giocaInDue(faccia = false) {
     startNewLocalGame({ faccia });
     vaiAllaPartita();
     avviaAllenatore();
-    chiediSostegno();
+    siComincia();
 }
 
 /** Online con il mondo: mentre si cerca, il sostegno; si chiude da solo quando arriva qualcuno. */
@@ -238,6 +250,12 @@ export function setupEventListeners() {
     su('flipBoardBtn', flipBoard);
     // Sul telefono sta accanto ad «Annulla»: un dito fuori posto buttava via la partita, e anche quella salvata (24.12.2026)
     su('newGameQuickBtn', () => {
+        // Col cartello dello sponsor la partita deve ancora cominciare: finiti i tre secondi lo si toglie, e basta.
+        // Qui cade anche il secondo tocco di chi ne fa due su «Inizia la partita»: il foglio dei social tornava su
+        if (sponsorAperto()) {
+            chiudiSponsor();
+            return;
+        }
         if (state.matchEnded || chess.history().length === 0) {
             giocaAncora();
             return;
@@ -365,6 +383,7 @@ window.onload = async function () {
     setupEventListeners();
     setupFogli();
     setupSostegno();
+    setupSponsor();
     setupCondividi({ invitaPartita: invitaUnAmico, dopoAverMandato: dopoAverMandatoInvito });
     setupSchermi({
         computer: giocaControIlComputer,

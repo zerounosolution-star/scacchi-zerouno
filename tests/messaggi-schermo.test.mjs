@@ -1082,7 +1082,7 @@ test('online: le cassette si aprono quando arriva l\'avversario e si chiudono us
     assert.deepEqual(passi.guarda, { spettatore: true, ascolti: PARTITA, scritture: [] }, 'chi guarda la partita di altri due non legge e non scrive');
     assert.deepEqual(passi.postoStrano, { ascolti: PARTITA, scritture: [] });
     // Un guasto nei messaggi si scrive nella console, e si gioca lo stesso
-    assert.deepEqual(passi.rotti, { mosse: ['e4'], avversario: 'Luca', errori: ['Errore nei messaggi: rotto', 'Errore nei messaggi: rotto'], uscita: [] });
+    assert.deepEqual(passi.rotti, { mosse: ['e4'], avversario: 'Luca', errori: ['Errore intorno alla partita: rotto', 'Errore intorno alla partita: rotto'], uscita: [] });
 
     // Da uno sconosciuto arrivano solo frasi nostre: si entra solo in un tavolo
     // pubblico, i nomi non cambiano a partita cominciata, e nemmeno il motivo della fine

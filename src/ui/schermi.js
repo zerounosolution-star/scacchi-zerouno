@@ -22,6 +22,7 @@ import { state } from '../core/state.js';
 import { readSavedMatch } from '../core/persistence.js';
 import { showToast } from '../core/utils.js';
 import { renderBoard } from './board.js';
+import { togliSponsor } from './cartello.js';
 
 const NOMI_MODO = {
     ai: 'Contro il computer',
@@ -58,6 +59,8 @@ const TASTO = { home: 'home', gioca: 'gioca', computer: 'gioca', amico: 'gioca',
 const BARRA = ['home', 'gioca', 'impara', 'info'];
 
 export function vaiAllaPartita() {
+    // Il cartello della partita di prima non passa in questa
+    togliSponsor();
     document.body.dataset.vista = 'partita';
     state.vista = 'partita';
     // Le scritte sotto la scacchiera dipendono dalla veduta: si ridisegnano
@@ -66,6 +69,7 @@ export function vaiAllaPartita() {
 
 /** Torna alle scelte. La partita salvata (se c'e') diventa «Riprendi la partita». */
 export function vaiAlMenu(pagina = 'home') {
+    togliSponsor();
     document.body.dataset.vista = 'menu';
     state.vista = 'menu';
     mostraPagina(pagina, { fuoco: false });

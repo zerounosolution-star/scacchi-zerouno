@@ -26,6 +26,7 @@ import { updatePlayerCardsUI, startMatchTimers, activeTimeControl, renderTimersU
 import { checkAndHandleGameOver, concludiPartita } from '../ui/gameover.js';
 import { mostraInvito, mostraRicerca, nascondiAttesa } from '../ui/attesa.js';
 import { chiudiSostegno } from '../ui/sostegno.js';
+import { mostraSponsor, chiudiSponsorAppenaSiPuo } from '../ui/cartello.js';
 import { exitReview } from '../ui/review.js';
 import { vaiAllaPartita } from '../ui/schermi.js';
 import { visibleLobbyRooms, displayName, isValidRoomCode, pickRoomToJoin, MATCH_HEARTBEAT_MS } from './lobby.js';
@@ -189,14 +190,14 @@ function nonPronto(senzaRete, senzaGoogle) {
 let inAvvio = false;
 
 /**
- * I messaggi sono un di piu': se li' si rompe qualcosa, la partita va avanti.
+ * I messaggi e il cartello dello sponsor sono un di piu': se li' si rompe qualcosa, la partita va avanti.
  * Con un errore nell'avvio restava «In attesa del tuo amico» con l'amico gia' seduto.
  */
 function senzaFermare(fai) {
     try {
         fai();
     } catch (err) {
-        console.error('Errore nei messaggi:', err);
+        console.error('Errore intorno alla partita:', err);
     }
 }
 
@@ -931,6 +932,8 @@ export function listenToActiveMatch(roomCode, { inAttesa = false, iniziata = fal
                 const privata = data.isPrivate === true;
                 senzaFermare(() => apriMessaggi({ nome: hoIlBianco ? blackName : whiteName, posta: postaFra(roomCode, lui, privata) }));
             }
+            // La partita comincia adesso: chi guarda, e chi rientra dopo la prima mossa, il cartello non lo vede
+            if (!state.spectator && !data.lastFrom) senzaFermare(() => mostraSponsor());
         }
 
         const io = state.currentUser ? state.currentUser.uid : null;
@@ -954,6 +957,8 @@ export function listenToActiveMatch(roomCode, { inAttesa = false, iniziata = fal
             consegnaLaMia();
         } else if (typeof data.fen === 'string' && data.fen && data.fen !== chess.fen()) {
             cambiata = true;
+            // L'altro ha mosso e il mio orologio corre: il cartello dello sponsor non deve coprirmi la scacchiera
+            senzaFermare(chiudiSponsorAppenaSiPuo);
             /*
              * Prima si cerca la MOSSA che porta alla posizione ricevuta e
              * la si gioca: cosi' restano la lista delle mosse, i pezzi

@@ -16,6 +16,7 @@ import { chess, state } from '../core/state.js';
 import { showToast, canHumanControlCurrentTurn } from '../core/utils.js';
 import { findMoveFromNotation } from '../engine/notation.js';
 import { executeMove, triggerMoveOrPromotion } from './input.js';
+import { chiudiSponsor } from './cartello.js';
 
 const MESSAGES = {
     vuoto: 'Scrivi una mossa, per esempio e4 oppure Nf6.',
@@ -30,6 +31,8 @@ const MESSAGES = {
  * @returns {boolean} vero se la mossa e' stata giocata.
  */
 export function playNotation(text) {
+    // Come con le dita: per tre secondi il cartello dello sponsor si legge, poi chi scrive una mossa lo toglie
+    if (!chiudiSponsor()) return false;
     if (state.review) {
         showToast('Stai rivedendo una mossa precedente. Torna alla partita per muovere.');
         return false;

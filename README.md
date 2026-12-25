@@ -117,6 +117,7 @@ spegne «Tocca a te», l'orologio che correva e la riga sotto il titolo.
 │   │   ├── persistence.js      Partita salvata nel browser
 │   │   └── utils.js            Notifiche, appunti, utilita'
 │   ├── data/
+│   │   ├── cartello.js         Chi sponsorizza le partite: nome, servizio, sito
 │   │   ├── pieces.js           Disegni SVG dei 12 pezzi
 │   │   └── videos.js           Video del canale YouTube
 │   ├── engine/
@@ -137,6 +138,7 @@ spegne «Tocca a te», l'orologio che correva e la riga sotto il titolo.
 │   │   ├── allenatore.js       L'allenatore sullo schermo: consigli, aiuto, «Riprova»
 │   │   ├── regole.js           Il foglio delle regole e i suoi disegni
 │   │   ├── messaggi.js         I messaggi sullo schermo: bottone, pannello, fumetto
+│   │   ├── cartello.js         Il cartello dello sponsor all'inizio di ogni partita
 │   │   ├── fullscreen.js       Schermo intero: quando comincia, quando finisce
 │   │   ├── foto.js             La foto dell'apertura, finche' la scena in 3D non e' pronta
 │   │   ├── posa.js             Il conto delle inquadrature del menu (puro, testabile)
@@ -173,6 +175,7 @@ spegne «Tocca a te», l'orologio che correva e la riga sotto il titolo.
     ├── messaggi-schermo.test.mjs  Test dei messaggi sullo schermo e del filo col modulo online
     ├── schermo-intero.test.mjs  Test dello schermo intero: tasto, F11, Esc, i browser che non lo sanno fare
     ├── fine-partita.test.mjs   Test della pagina di fine partita: tasti, video, chiusura, la scena che aspetta
+    ├── sponsor.test.mjs        Test del cartello dello sponsor: i tre secondi, la X, chi lo vede e chi no
     ├── promozione.test.mjs     Test della scelta del pezzo, che vale solo per la posizione in cui si apre
     ├── aiuti/                  Un Firebase finto e una pagina finta, per provare fuori dal browser
     └── regole.test.mjs         Test che gioco e regole del database vadano d'accordo
@@ -242,6 +245,28 @@ obbliga e non controlla niente. Compare prima della partita contro il
 computer e in due (il computer aspetta a muovere finche' non si chiude),
 durante la ricerca nel mondo (si chiude da solo quando arriva qualcuno), a
 chi invita dopo che ha mandato il link e a chi riceve l'invito prima di entrare.
+
+## Lo sponsor, all'inizio di ogni partita
+
+Richiesta del titolare (25.12.2026): quando una partita comincia, sulla
+scacchiera c'e' un cartello, «Questa partita è sponsorizzata da», con il nome
+dell'azienda, il suo servizio e il bottone «Sito web». Per tre secondi si legge e
+non si muove; poi in alto a destra c'e' la X. Lo toglie anche chi tocca un pezzo
+o scrive una mossa.
+
+**Per cambiare lo sponsor** si scrivono nome, servizio e sito in
+[`src/data/cartello.js`](src/data/cartello.js), e si pubblica come sempre (la
+versione va alzata). Con `export const SPONSOR = null;` il cartello non compare.
+
+Il resto e' in [`src/ui/cartello.js`](src/ui/cartello.js). Compare in ogni partita
+nuova: contro il computer (che aspetta a muovere), con l'allenatore, in due e
+online, quando i due sono al tavolo. Gli orologi partono con la prima mossa, e
+online il cartello se ne va da solo se l'altro ha gia' mosso. Non c'e' per chi
+riprende una partita, per chi rientra a meta' e per chi guarda.
+
+I file, gli id e le classi si chiamano «cartello» e non «sponsor»: un
+blocca-pubblicita' fermerebbe il file, e senza un file il gioco non parte. Se il
+cartello viene nascosto lo stesso, la partita comincia subito.
 
 ## Condividere
 
