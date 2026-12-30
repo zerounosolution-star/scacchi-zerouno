@@ -23,6 +23,7 @@ import { exitReview } from '../ui/review.js';
 import { apriMessaggi } from '../ui/messaggi.js';
 import { orientationForLocalTurn } from './autoflip.js';
 import { postaDelComputer } from './risposte.js';
+import { traduci } from '../lingue/lingua.js';
 
 /** I tre livelli del computer, come li legge chi gioca. */
 export const LEVEL_NAMES = Object.freeze({ 1: 'Facile', 2: 'Medio', 3: 'Difficile' });
@@ -36,22 +37,23 @@ export function livelloValido(valore) {
 /** Il nome di chi gioca su questo schermo: «Tu», o il nome scelto. */
 function etichettaTu() {
     const nome = getStoredNickname();
-    return nome ? `${nome} (Tu)` : 'Tu';
+    return nome ? traduci('{nome} (Tu)', { nome }) : traduci('Tu');
 }
 
+const nomeLivello = (livello) => traduci(LEVEL_NAMES[livello] || LEVEL_NAMES[2]);
+
 function etichettaComputer(livello) {
-    return `Computer · ${LEVEL_NAMES[livello] || LEVEL_NAMES[2]}`;
+    return `${traduci('Computer')} · ${nomeLivello(livello)}`;
 }
 
 /** La scritta della modalita' contro il computer, con l'allenatore se c'e'. */
 function pillComputer() {
-    const livello = LEVEL_NAMES[state.aiDifficulty] || LEVEL_NAMES[2];
-    return state.allenatore ? `Con l'allenatore · ${livello}` : `Contro il computer · ${livello}`;
+    return `${traduci(state.allenatore ? 'Con l\'allenatore' : 'Contro il computer')} · ${nomeLivello(state.aiDifficulty)}`;
 }
 
 /** La scritta della partita in due. */
 function pillInDue() {
-    return state.facciaAFaccia ? 'In due · uno di fronte all\'altro' : 'In due';
+    return traduci(state.facciaAFaccia ? 'In due · uno di fronte all\'altro' : 'In due');
 }
 
 /**
@@ -147,7 +149,7 @@ export function startNewLocalGame({ faccia = false } = {}) {
     state.boardOrientation = 'w';
 
     // Il colore lo dice gia' l'etichetta sotto il nome: qui basta chi e'
-    updatePlayerCardsUI('Giocatore 1', 'Giocatore 2');
+    updatePlayerCardsUI(traduci('Giocatore 1'), traduci('Giocatore 2'));
     document.getElementById('gameModePill').textContent = pillInDue();
     startMatchTimers();
     renderBoard();
@@ -218,7 +220,7 @@ export function resumeSavedMatch() {
         });
         if (versoChiMuove) state.boardOrientation = versoChiMuove;
 
-        updatePlayerCardsUI('Giocatore 1', 'Giocatore 2');
+        updatePlayerCardsUI(traduci('Giocatore 1'), traduci('Giocatore 2'));
         document.getElementById('gameModePill').textContent = pillInDue();
     } else {
         const computer = etichettaComputer(state.aiDifficulty);

@@ -98,5 +98,5 @@ test('nomi: la frase per chi sceglie un nome fermato e il nome che compare al su
     assert.equal(NOME_NASCOSTO, 'Giocatore');
     assert.ok(!nomeAutomatico(NOME_NASCOSTO), '«Giocatore» non deve diventare «Tu»');
     // Nell'avviso d'arrivo il nome fermato si legge «un giocatore», con l'articolo
-    assert.match(leggi('../src/online/firestore.js'), /blackName === NOME_NASCOSTO \? 'un giocatore' : blackName/);
+    assert.match(leggi('../src/online/firestore.js'), /blackName === NOME_NASCOSTO \? traduci\('un giocatore'\) : nomeMostrato\(blackName\)/);
 });

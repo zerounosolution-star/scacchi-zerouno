@@ -27,6 +27,7 @@
  */
 
 import { SPONSOR } from '../data/cartello.js';
+import { lingua } from '../lingue/lingua.js';
 
 const SECONDI = 3;
 
@@ -43,7 +44,7 @@ export const sponsorAperto = () => aperto !== null;
  *
  * @param {object} [opzioni]
  * @param {() => void} [opzioni.poi]  cosa fare quando chi gioca l'ha tolto
- * @param {{ nome: string, servizio: string, sito: string } | null} [opzioni.chi]
+ * @param {{ nome: string, servizio: string, servizioIn?: object, sito: string } | null} [opzioni.chi]
  */
 export function mostraSponsor({ poi = null, chi = SPONSOR } = {}) {
     togliSponsor();
@@ -51,7 +52,7 @@ export function mostraSponsor({ poi = null, chi = SPONSOR } = {}) {
     if (!chi || !strato) return siGioca();
 
     el('cartelloNome').textContent = chi.nome;
-    el('cartelloServizio').textContent = chi.servizio;
+    el('cartelloServizio').textContent = (chi.servizioIn && chi.servizioIn[lingua()]) || chi.servizio;
     el('cartelloSito').href = chi.sito;
     el('cartelloConto').textContent = String(SECONDI);
     el('cartelloChiudi').hidden = true;

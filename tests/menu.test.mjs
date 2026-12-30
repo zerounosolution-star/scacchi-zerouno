@@ -177,7 +177,7 @@ test('home: un tasto solo, che sia «Gioca subito» o «Riprendi»', () => {
 });
 
 test('bottoni: ogni veste che il codice da\' a un bottone c\'e\' nel foglio di stile', () => {
-    // «Ricarica» e «Dopo», quando esce una versione nuova, erano due tasti grigi: le loro vesti non c'erano piu' (22.12.2026)
+    // «Ricarica» e «Non ora», quando esce una versione nuova, erano due tasti grigi: le loro vesti non c'erano piu' (22.12.2026)
     const usate = new Set([pagina, leggi('src/core/update.js'), ...readdirSync(join(radice, 'src/ui')).map((f) => leggi(`src/ui/${f}`))].join('\n').match(/zu-btn--[a-zA-Z]+/g));
     assert.ok(usate.size > 3);
     for (const veste of usate) assert.ok(stile.includes(`.${veste} {`), veste);
@@ -192,7 +192,7 @@ test('info: chi, dove, come; il nostro sito, i social, e la versione vera', () =
     assert.doesNotMatch(info, /in sede|ufficio/i, 'non abbiamo un ufficio');
     for (const social of ['instagram.com/zerounosolution', 'facebook.com/zerounosolution', 'youtube.com/@zerounosolution', 'tiktok.com/@zerounosolution']) assert.ok(info.includes(social), social);
     const versione = leggi('sw.js').match(/CACHE_VERSION = 'v(\d+)'/)[1];
-    assert.equal(info.match(/Versione (\d+)\./)[1], versione, 'la pagina Info dice una versione che non e\' questa');
+    assert.equal(info.match(/Versione <span>(\d+)<\/span>\./)[1], versione, 'la pagina Info dice una versione che non e\' questa');
 });
 
 test('menu: tre risposte grandi alla domanda «Come vuoi giocare?»', () => {

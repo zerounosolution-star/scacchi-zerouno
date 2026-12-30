@@ -14,6 +14,7 @@
  */
 
 import { preparaInvito } from './condividi.js';
+import { traduci } from '../lingue/lingua.js';
 
 /** Dopo quanto senza avversario si propone il computer. */
 export const ATTESA_PRIMA_DI_PROPORRE_MS = 30 * 1000;
@@ -31,16 +32,16 @@ function mostra(modo, { titolo, testo, annulla }) {
     const riquadro = el('matchmakingOverlay');
     if (!riquadro) return;
     riquadro.dataset.modo = modo;
-    el('attesaTitolo').textContent = titolo;
-    el('matchmakingSubtext').textContent = testo;
-    el('cancelMatchmakingBtn').textContent = annulla;
+    el('attesaTitolo').textContent = traduci(titolo);
+    el('matchmakingSubtext').textContent = traduci(testo);
+    el('cancelMatchmakingBtn').textContent = traduci(annulla);
     el('attesaScaduta').classList.add('hidden');
     delete riquadro.dataset.scaduta;
     riquadro.classList.remove('hidden');
     // Sotto la scacchiera i comandi spariscono e il titolo dice cosa succede
     document.body.dataset.attesa = modo;
     const intestazione = el('gameStatusHeadline');
-    if (intestazione) intestazione.textContent = modo === 'invito' ? 'In attesa del tuo amico' : 'Cerco un avversario';
+    if (intestazione) intestazione.textContent = traduci(modo === 'invito' ? 'In attesa del tuo amico' : 'Cerco un avversario');
 }
 
 function fermaOrologio() {
@@ -57,7 +58,7 @@ function aggiornaTempo() {
     if (scaduta && scaduta.classList.contains('hidden') && Date.now() >= scadenza) {
         scaduta.classList.remove('hidden');
         el('matchmakingOverlay').dataset.scaduta = '1';
-        el('matchmakingSubtext').textContent = TESTO_NESSUNO;
+        el('matchmakingSubtext').textContent = traduci(TESTO_NESSUNO);
     }
 }
 
@@ -91,7 +92,7 @@ export function mostraRicerca() {
 export function continuaRicerca() {
     el('attesaScaduta').classList.add('hidden');
     delete el('matchmakingOverlay').dataset.scaduta;
-    el('matchmakingSubtext').textContent = TESTO_RICERCA;
+    el('matchmakingSubtext').textContent = traduci(TESTO_RICERCA);
     scadenza = Date.now() + ATTESA_PRIMA_DI_PROPORRE_MS;
 }
 

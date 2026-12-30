@@ -43,11 +43,12 @@ const dichiaratiFuori = tuttiIDichiarati.filter((f) => f.startsWith('http'));
 
 /**
  * I moduli del gioco che il service worker tiene in dispensa (niente worker: non si importa;
- * niente src/tre/: la scacchiera in 3D arriva quando il gioco e' gia' in piedi, 22.12.2026).
+ * niente src/tre/: la scacchiera in 3D arriva quando il gioco e' gia' in piedi, 22.12.2026;
+ * niente dizionari: ne serve uno solo, e lo chiede la testa della pagina, 30.12.2026).
  */
 const inDispensa = [...sw.matchAll(/'\.\/(src\/[^']+\.js)'/g)]
     .map((m) => m[1])
-    .filter((f) => !f.endsWith('.worker.js') && !f.startsWith('src/tre/'));
+    .filter((f) => !f.endsWith('.worker.js') && !f.startsWith('src/tre/') && !/^src\/lingue\/..\.js$/.test(f));
 
 test("avvio: ogni modulo del gioco e' dichiarato nella testa della pagina", () => {
     const persi = inDispensa.filter((f) => !dichiarati.includes(f));

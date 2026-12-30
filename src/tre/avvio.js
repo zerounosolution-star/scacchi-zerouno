@@ -20,6 +20,7 @@ import { setOcchio } from '../ui/board.js';
 import { setRegistaSuoni } from '../core/sound.js';
 import { setFinaleDiScena } from '../ui/gameover.js';
 import { postoNelMenu, smettiDiAspettare, togliFoto, tornaPiatta } from '../ui/foto.js';
+import { traduci } from '../lingue/lingua.js';
 
 const CHIAVE = 'zerouno_3d';
 const SEGNI = { scelto: '.selected', ultima: '.last-move', mossa: '.valid-move', presa: '.valid-capture', scacco: '.in-check', aiuto: '.segno-aiuto', pericolo: '.segno-pericolo', fuoco: '.keyboard-focus, .drag-hover' };
@@ -81,7 +82,7 @@ function disegnaTasto() {
     const acceso = Boolean(arrivo) && !fallita;
     btn.setAttribute('aria-pressed', acceso ? 'true' : 'false');
     const pronta = Boolean(tela) && tela.dataset.pronta === '1';
-    document.getElementById('treToggleLabel').textContent = !acceso ? 'Scacchiera in 3D spenta' : pronta ? 'Scacchiera in 3D accesa' : 'Scacchiera in 3D: un momento…';
+    document.getElementById('treToggleLabel').textContent = traduci(!acceso ? 'Scacchiera in 3D spenta' : pronta ? 'Scacchiera in 3D accesa' : 'Scacchiera in 3D: un momento…');
 }
 
 /** Uno di fronte all'altro il telefono sta piatto sul tavolo: li' serve la scacchiera piatta. */
@@ -292,15 +293,16 @@ function mostraRaddrizza() {
     if (!raddrizza) return;
     raddrizza.hidden = !(scena && !nelMenu() && scena.regia.girata);
     // Chi ha solo ingrandito ha gia' la scacchiera dritta
-    if (!raddrizza.hidden) scriviRaddrizza(scena.regia.storta ? 'Raddrizza' : 'Vedi tutta');
+    if (!raddrizza.hidden) scriviRaddrizza(scena.regia.storta ? 'Raddrizza| la scacchiera' : 'Vedi tutta| la scacchiera');
 }
 
-/** Sul telefono in piedi si vedono solo le prime parole: la riga e' corta (styles.css, sezione 17). */
-function scriviRaddrizza(parole) {
-    if (raddrizza.dataset.dice === parole) return;
-    raddrizza.dataset.dice = parole;
+/** Sul telefono in piedi si vedono solo le parole prima della riga dritta: il posto e' poco (styles.css, sezione 17). */
+function scriviRaddrizza(frase) {
+    if (raddrizza.dataset.dice === frase) return;
+    raddrizza.dataset.dice = frase;
+    const [parole, coda] = traduci(frase).split('|');
     const scritta = document.createElement('span'), resto = document.createElement('span');
-    resto.className = 'zu-lunga'; resto.textContent = ' la scacchiera';
+    resto.className = 'zu-lunga'; resto.textContent = coda;
     scritta.append(parole, resto); raddrizza.replaceChildren(scritta);
 }
 
@@ -410,7 +412,7 @@ export function setupTre() {
 
     raddrizza = document.createElement('button');
     raddrizza.type = 'button'; raddrizza.id = 'treRaddrizza'; raddrizza.className = 'zu-btn zu-btn--secondario'; raddrizza.hidden = true;
-    scriviRaddrizza('Raddrizza');
+    scriviRaddrizza('Raddrizza| la scacchiera');
     raddrizza.addEventListener('click', () => { if (scena) { scena.regia.rimetti(); scena.sveglia(); } raddrizza.hidden = true; });
     // Sta sulla riga del proprio nome, non sopra i pezzi
     document.querySelector('.zu-posto--basso').append(raddrizza);

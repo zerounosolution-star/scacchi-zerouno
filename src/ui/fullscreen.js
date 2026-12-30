@@ -20,6 +20,8 @@
  * stessa impaginazione. Il tasto pero' dice ancora «Schermo intero»: le barre ci sono.
  */
 
+import { traduci } from '../lingue/lingua.js';
+
 const PAGINA = 'width=device-width, initial-scale=1.0';
 
 /**
@@ -74,9 +76,10 @@ export function setupFullscreen() {
         if (vista && vista.getAttribute('content') !== pagina) vista.setAttribute('content', pagina);
 
         // Cambia la voce, quindi niente aria-pressed: «Esci dallo schermo intero, premuto» si contraddice
-        btn.title = vero ? 'Esci dallo schermo intero' : 'Schermo intero';
+        const voce = traduci(vero ? 'Esci dallo schermo intero' : 'Schermo intero');
+        btn.title = voce;
         const etichetta = document.getElementById('fullscreenLabel');
-        if (etichetta) etichetta.textContent = vero ? 'Esci dallo schermo intero' : 'Schermo intero';
+        if (etichetta) etichetta.textContent = voce;
         const entra = document.getElementById('fullscreenEnterIcon');
         const esci = document.getElementById('fullscreenExitIcon');
         if (entra) entra.classList.toggle('hidden', vero);

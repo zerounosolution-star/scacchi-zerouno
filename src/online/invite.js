@@ -8,8 +8,9 @@
  */
 
 import { isValidRoomCode } from './lobby.js';
+import { traduci } from '../lingue/lingua.js';
 
-/** La frase che accompagna il link: la stessa per chi condivide e per chi copia. */
+/** La frase che accompagna il link: la stessa per chi condivide e per chi copia. Parte nella lingua di chi invita. */
 export const INVITE_TEXT = 'Ti sfido a scacchi! Apri questo link ed entri subito nella mia stanza:';
 
 /**
@@ -28,7 +29,7 @@ export function inviteLink(siteUrl, code) {
 
 /** L'invito intero, pronto da incollare in un messaggio. */
 export function inviteMessage(link) {
-    return `${INVITE_TEXT} ${link}`;
+    return `${traduci(INVITE_TEXT)} ${link}`;
 }
 
 /* ------------------------------------------------------------------ */
@@ -40,7 +41,7 @@ export const GAME_SHARE_TEXT = 'Gioca a scacchi con me su Scacchi ZeroUno: è gr
 
 /** Il messaggio per far conoscere il gioco: la frase piu' l'indirizzo. */
 export function gameShareMessage(siteUrl) {
-    return `${GAME_SHARE_TEXT} ${siteUrl}`;
+    return `${traduci(GAME_SHARE_TEXT)} ${siteUrl}`;
 }
 
 /**
@@ -68,8 +69,9 @@ export const INVITE_SUBJECT = 'Ti sfido a scacchi';
  * Telegram mette il link sopra e la frase sotto: i due punti finali
  * dell'invito, li', resterebbero appesi, e diventano un punto.
  */
-export function telegramLink(link, testo = INVITE_TEXT) {
-    const frase = String(testo ?? '').replace(/:\s*$/, '.');
+export function telegramLink(link, testo = traduci(INVITE_TEXT)) {
+    // In francese prima dei due punti c'e' uno spazio
+    const frase = String(testo ?? '').replace(/\s*:\s*$/, '.');
     return `https://t.me/share/url?url=${encodeURIComponent(String(link ?? ''))}&text=${encodeURIComponent(frase)}`;
 }
 

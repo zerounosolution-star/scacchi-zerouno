@@ -41,7 +41,7 @@ const testa = pagina.slice(pagina.indexOf('<header'), pagina.indexOf('</header>'
 const inizioPannello = pagina.indexOf('<div id="settingsPanel"');
 const pannello = inizioPannello < 0
     ? ''
-    : pagina.slice(inizioPannello, pagina.indexOf('</div>', pagina.indexOf('Schermo intero')));
+    : pagina.slice(inizioPannello, pagina.indexOf('</header>', inizioPannello));
 
 test("schermo: nel capo della pagina restano tre tasti, e uno solo durante la partita", () => {
     /*
@@ -68,7 +68,7 @@ test("schermo: in alto nessun bottone pieno ruba la scena alla scacchiera", () =
 
 test("schermo: tema, suoni e schermo intero stanno nella finestrella", () => {
     assert.ok(inizioPannello > 0, 'la finestrella non esiste');
-    for (const id of ['boardThemeSelect', 'soundToggleBtn', 'fullscreenBtn']) {
+    for (const id of ['boardThemeSelect', 'soundToggleBtn', 'fullscreenBtn', 'linguaSelect']) {
         assert.ok(pannello.includes(`id="${id}"`), `fuori dalla finestrella: ${id}`);
     }
 });

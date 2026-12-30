@@ -37,6 +37,7 @@ import { findMoveToFen, mosseFinoA } from './sync.js';
 import { creaLinea, ricordaTavolo, dimenticaTavolo, tavoloRicordato, ATTESA_MOSSA_MS } from './linea.js';
 import { contaDaAdesso, dopoLaSuaMossa, conOrologi, orologiScritti } from './orologi.js';
 import { vincitoreDaTitolo, titoloNeutro, MOTIVI } from '../game/esito.js';
+import { traduci, nomeMostrato } from '../lingue/lingua.js';
 
 /*
  * REGOLA DI QUESTO MODULO: tutto cio' che arriva da Firestore o
@@ -153,7 +154,7 @@ function setNetworkStatus(mode) {
     if (!netDot || !netText) return;
 
     netDot.dataset.mode = mode;
-    netText.textContent = TESTI_RETE[mode] || TESTI_RETE.locale;
+    netText.textContent = traduci(TESTI_RETE[mode] || TESTI_RETE.locale);
 }
 
 /**
@@ -715,7 +716,7 @@ async function apriStanza(isPrivate) {
     startMatchTimers();
     renderBoard();
 
-    document.getElementById('gameModePill').textContent = isPrivate ? `Stanza #${roomCode}` : 'Online';
+    document.getElementById('gameModePill').textContent = isPrivate ? traduci('Stanza #{codice}', { codice: roomCode }) : traduci('Online');
     if (isPrivate) segnaIlTavolo();
     listenToActiveMatch(roomCode, { inAttesa: true });
     return { id: roomCode, createdAt: adesso };
@@ -762,7 +763,7 @@ export async function joinOnlineMatchById(roomCodeInput, { soloSeLibera = false,
 
     // Rientrare nella stanza in cui si e' gia' la farebbe cancellare
     if (code === state.currentMatchId) {
-        showToast(`Sei già nella stanza #${code}`);
+        showToast(traduci('Sei già nella stanza #{codice}', { codice: code }));
         return true;
     }
 
@@ -781,7 +782,7 @@ export async function joinOnlineMatchById(roomCodeInput, { soloSeLibera = false,
         }
 
         if (!snap.exists()) {
-            if (!dalMondo) showToast(`La partita #${code} non c'è più: chiedi un invito nuovo.`);
+            if (!dalMondo) showToast(traduci('La partita #{codice} non c\'è più: chiedi un invito nuovo.', { codice: code }));
             return false;
         }
 
@@ -823,7 +824,7 @@ export async function joinOnlineMatchById(roomCodeInput, { soloSeLibera = false,
             state.spectator = true;
             state.playerColor = 'w';
             state.boardOrientation = 'w';
-            showToast(`Stai guardando la partita #${code}`);
+            showToast(traduci('Stai guardando la partita #{codice}', { codice: code }));
         }
 
         /*
@@ -843,7 +844,7 @@ export async function joinOnlineMatchById(roomCodeInput, { soloSeLibera = false,
         nascondiAttesa();
         chiudiSostegno();
 
-        document.getElementById('gameModePill').textContent = `Online #${code}`;
+        document.getElementById('gameModePill').textContent = `${traduci('Online')} #${code}`;
         vaiAllaPartita();
         renderBoard();
         // L'amico non e' ancora arrivato: chi ha aperto la stanza ritrova l'invito
@@ -906,7 +907,7 @@ export function listenToActiveMatch(roomCode, { inAttesa = false, iniziata = fal
         let cambiata = false;
 
         // I nomi li ha scritti qualcun altro: si ripuliscono prima di mostrarli
-        const whiteName = displayName(data.whiteName, 'Bianco');
+        const whiteName = displayName(data.whiteName, traduci('Bianco'));
         const blackName = displayName(data.blackName, 'In attesa…');
 
         // E' arrivato l'avversario: via il riquadro d'attesa, si gioca
@@ -922,8 +923,8 @@ export function listenToActiveMatch(roomCode, { inAttesa = false, iniziata = fal
                 state.allenatoreAttende = false; // una pausa dell'allenatore non passa in una partita online
                 startMatchTimers();
                 // Un nome fermato dal filtro si legge «un giocatore», non «Giocatore» senza articolo
-                const chi = blackName === NOME_NASCOSTO ? 'un giocatore' : blackName;
-                showToast(`È arrivato ${chi}: tocca a te, hai il Bianco.`, 'gold');
+                const nome = blackName === NOME_NASCOSTO ? traduci('un giocatore') : nomeMostrato(blackName);
+                showToast(traduci('È arrivato {nome}: tocca a te, hai il Bianco.', { nome }), 'gold');
             }
             // I due al tavolo si possono scrivere; chi guarda no
             const hoIlBianco = state.playerColor === 'w';
@@ -946,8 +947,8 @@ export function listenToActiveMatch(roomCode, { inAttesa = false, iniziata = fal
          * impostazioni compare uguale ai due lati del tavolo.
          */
         const tu = (nome, uid) => {
-            if (!uid || uid !== io || state.spectator) return nome;
-            return nomeAutomatico(nome) ? 'Tu' : `${nome} (Tu)`;
+            if (!uid || uid !== io || state.spectator) return nomeMostrato(nome);
+            return nomeAutomatico(nome) ? traduci('Tu') : traduci('{nome} (Tu)', { nome });
         };
         updatePlayerCardsUI(tu(whiteName, data.whiteUid), tu(blackName, data.blackUid));
 

@@ -60,13 +60,13 @@ export function enterReview(ply) {
      */
     const full = replayTo(moves, moves.length);
     if (!full || full.fen() !== chess.fen()) {
-        showToast('La revisione non e\' disponibile in questa partita.');
+        showToast('La revisione non è disponibile in questa partita.');
         return;
     }
 
     const game = replayTo(moves, ply);
     if (!game) {
-        showToast('La revisione non e\' disponibile in questa partita.');
+        showToast('La revisione non è disponibile in questa partita.');
         return;
     }
 

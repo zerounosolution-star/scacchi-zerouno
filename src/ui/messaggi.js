@@ -29,6 +29,7 @@ import { showToast } from '../core/utils.js';
 import { nomeAutomatico, NOME_NASCOSTO } from '../online/nomi.js';
 import { creaConversazione, frasePronta, offerte, soloEmoji, EMOJI, FRASI_DEL_TURNO } from '../online/messaggi.js';
 import { chiudiFoglio, foglioAperto } from './fogli.js';
+import { traduci } from '../lingue/lingua.js';
 
 /** Quanto resta il fumetto: il tempo di alzare gli occhi e leggere due righe. */
 const FUMETTO_MS = 10 * 1000;
@@ -75,7 +76,7 @@ let dette = new Map();
 let detteQui = '';
 
 /** Queste valgono mentre si gioca: nel foglio dell'esito, sotto «Hai vinto!», non hanno senso. */
-const DI_PASSAGGIO = ['cipenso', 'sonofregato', 'failamossa', 'cosaaspetti', 'seiancorali', 'tornosubito'].map(frasePronta);
+const diPassaggio = (testo) => ['cipenso', 'sonofregato', 'failamossa', 'cosaaspetti', 'seiancorali', 'tornosubito'].some((codice) => frasePronta(codice) === testo);
 
 /** Vero se il pannello l'ha aperto un dito (o il mouse), falso se un tasto. */
 let colDito = false;
@@ -139,7 +140,7 @@ function disegnaScelta() {
     if (!bottone) return;
     mostra('messagesOnIcon', accesi);
     mostra('messagesOffIcon', !accesi);
-    el('messagesToggleLabel').textContent = accesi ? 'Messaggi accesi' : 'Messaggi spenti';
+    el('messagesToggleLabel').textContent = traduci(accesi ? 'Messaggi accesi' : 'Messaggi spenti');
     bottone.setAttribute('aria-pressed', String(accesi));
 }
 
@@ -167,11 +168,13 @@ function nomeScelto() {
     return !nome || nome === NOME_NASCOSTO || nomeAutomatico(nome) ? null : nome;
 }
 
-const chiScrive = () => (tavolo && tavolo.computer ? 'Il computer' : nomeScelto() || 'L\'avversario');
+const chiScrive = () => (tavolo && tavolo.computer ? traduci('Il computer') : nomeScelto() || traduci('L\'avversario'));
 
 /** Le scritte della conversazione che comincia. */
 function preparaPannello() {
-    el('messaggiTitolo').textContent = `Messaggi con ${tavolo.computer ? 'il computer' : nomeScelto() || 'l\'avversario'}`;
+    const nome = nomeScelto();
+    el('messaggiTitolo').textContent = tavolo.computer ? traduci('Messaggi con il computer')
+        : nome ? traduci('Messaggi con {nome}', { nome }) : traduci('Messaggi con l\'avversario');
     el('messaggiElenco').replaceChildren();
 }
 
@@ -183,7 +186,7 @@ function bottoneFrase(codice) {
     bottone.textContent = frasePronta(codice);
     if (EMOJI[codice]) {
         bottone.dataset.emoji = '1';
-        bottone.setAttribute('aria-label', EMOJI[codice]);
+        bottone.setAttribute('aria-label', traduci(EMOJI[codice]));
     }
     bottone.addEventListener('click', () => {
         if (!conversazione || giaDetta(codice) || !conversazione.manda(codice)) return;
@@ -248,7 +251,7 @@ function nuovaRiga({ mio, testo }) {
     riga.dataset.emoji = soloEmoji(testo) ? '1' : '';
     const chi = document.createElement('span');
     chi.className = 'zu-messaggio__chi';
-    chi.textContent = `${mio ? 'Tu' : chiScrive()}: `;
+    chi.textContent = `${traduci('{nome}:', { nome: mio ? traduci('Tu') : chiScrive() })} `;
     const parole = document.createElement('span');
     parole.className = 'zu-messaggio__testo';
     parole.textContent = testo;
@@ -303,7 +306,7 @@ function disegna() {
     for (let i = elenco.children.length; i < messaggi.length; i++) elenco.append(nuovaRiga(messaggi[i]));
     messaggi.forEach((messaggio, i) => {
         const stato = elenco.children[i].children[2];
-        const parole = STATI[messaggio.stato] || '';
+        const parole = traduci(STATI[messaggio.stato] || '');
         if (stato.textContent === parole) return;
         stato.textContent = parole;
         spinge = true;
@@ -314,8 +317,8 @@ function disegna() {
     if (siLegge()) daLeggere = 0;
 
     let nota = '';
-    if (smesso) nota = `${chiScrive()} non riceve più messaggi.`;
-    else if (!messaggi.length && tavolo) nota = 'Scegli una frase: parte subito.';
+    if (smesso) nota = traduci('{nome} non riceve più messaggi.', { nome: chiScrive() });
+    else if (!messaggi.length && tavolo) nota = traduci('Scegli una frase: parte subito.');
     el('messaggiNota').textContent = nota;
     if (nota && sulComputer() && el('messaggiNota').classList.contains('hidden')) spinge = true;
     mostra('messaggiNota', Boolean(nota));
@@ -330,14 +333,17 @@ function disegna() {
     const numero = el('messaggiNuovi');
     numero.textContent = daLeggere > 9 ? '9+' : String(daLeggere || '');
     mostra('messaggiNuovi', daLeggere > 0);
-    el('messaggiBtn').setAttribute('aria-label', daLeggere ? `Messaggi, da leggere: ${daLeggere}` : 'Messaggi');
+    el('messaggiBtn').setAttribute('aria-label', daLeggere ? traduci('Messaggi, da leggere: {n}', { n: daLeggere }) : traduci('Messaggi'));
 
     // A partita finita con l'altro ancora li': salutarlo, invece di invitare un amico. Il computer non ci resta male
     const saluta = pronta && !tavolo.computer;
     mostra('modalScriviBtn', saluta);
     mostra('challengeFriendBtn', !saluta);
     // Nella barra c'e' scritto «Saluta»; chi, lo sente chi usa un lettore di schermo
-    if (saluta) el('modalScriviBtn').setAttribute('aria-label', `Saluta ${nomeScelto() || 'l\'avversario'}`);
+    if (saluta) {
+        const nome = nomeScelto();
+        el('modalScriviBtn').setAttribute('aria-label', nome ? traduci('Saluta {nome}', { nome }) : traduci('Saluta l\'avversario'));
+    }
 
     dilloSulBottone();
 }
@@ -368,7 +374,7 @@ function contaIlFumetto() {
  * Sta fuori dalla fila (styles.css), e i bottoni restano sotto il dito.
  */
 function scriviNelFoglio(testo) {
-    el('modalMessaggio').textContent = `${chiScrive()}: ${testo}`;
+    el('modalMessaggio').textContent = `${traduci('{nome}:', { nome: chiScrive() })} ${testo}`;
     mostra('modalMessaggio', true);
 }
 
@@ -387,7 +393,7 @@ function arrivato(testo) {
             contaIlFumetto();
         }
     }
-    annuncia(`${chiScrive()} scrive: ${testo}`);
+    annuncia(traduci('{nome} scrive: {testo}', { nome: chiScrive(), testo }));
     if (performance.now() - ultimoSuono < SILENZIO_MS) return;
     ultimoSuono = performance.now();
     playChessSound('messaggio');
@@ -411,18 +417,18 @@ function dilloSulBottone() {
     const { stato } = seguito;
     seguito = null;
     if (stato !== 'arrivato') {
-        const uscito = conversazione.smesso() && `${chiScrive()} non riceve più messaggi.`;
+        const uscito = conversazione.smesso() && traduci('{nome} non riceve più messaggi.', { nome: chiScrive() });
         showToast({
             fermo: ['Il tuo messaggio non è ancora arrivato.'],
             chissa: ['Forse il tuo messaggio non è arrivato.', uscito],
             perso: ['Messaggio non inviato.', uscito || 'Riprova.']
-        }[stato].filter(Boolean).join(' '));
+        }[stato].filter(Boolean).map((frase) => traduci(frase)).join(' '));
         return;
     }
-    el('messaggiBtnTesto').textContent = 'Inviato';
-    annuncia('Messaggio inviato');
+    el('messaggiBtnTesto').textContent = traduci('Inviato');
+    annuncia(traduci('Messaggio inviato'));
     clearTimeout(svegliaConferma);
-    svegliaConferma = setTimeout(() => { el('messaggiBtnTesto').textContent = 'Messaggi'; }, CONFERMA_MS);
+    svegliaConferma = setTimeout(() => { el('messaggiBtnTesto').textContent = traduci('Messaggi'); }, CONFERMA_MS);
 }
 
 /* ------------------------------------------------------------------ */
@@ -484,7 +490,7 @@ function ferma() {
     dette.clear();
     daLeggere = 0;
     clearTimeout(svegliaConferma);
-    el('messaggiBtnTesto').textContent = 'Messaggi';
+    el('messaggiBtnTesto').textContent = traduci('Messaggi');
     el('messaggiElenco').replaceChildren();
     annuncia('');
     nascondiFumetto();
@@ -584,7 +590,7 @@ export function setupMessaggi() {
         const sceglieva = aperto() || el('messaggi').contains(document.activeElement);
         // Un saluto mandato un attimo prima di abbandonare passa nel foglio, o non lo legge nessuno
         const inVista = !el('messaggioArrivato').classList.contains('hidden');
-        if (ultimo && !DI_PASSAGGIO.includes(ultimo.testo) && (inVista || performance.now() - ultimo.quando < FUMETTO_MS)) scriviNelFoglio(ultimo.testo);
+        if (ultimo && !diPassaggio(ultimo.testo) && (inVista || performance.now() - ultimo.quando < FUMETTO_MS)) scriviNelFoglio(ultimo.testo);
         else mostra('modalMessaggio', false);
         nascondiFumetto();
         chiudiPannello();

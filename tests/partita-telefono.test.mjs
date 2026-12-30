@@ -64,7 +64,9 @@ test('i comandi accorciati si sentono interi con un lettore di schermo', () => {
     assert.match(pagina, /<button id="newGameQuickBtn"[^>]*aria-label="Ricomincia: nuova partita">[\s\S]*?<span><span class="zu-corta">Ricomincia<\/span><span class="zu-lunga">Nuova partita<\/span><\/span>/);
     assert.match(stile, /\n\.zu-corta \{ display: none; \}/);
     assert.match(sezione, /\.zu-corta \{ display: inline; \}/);
-    assert.match(leggi('src/tre/avvio.js'), /resto\.className = 'zu-lunga'; resto\.textContent = ' la scacchiera';/);
+    const avvio = leggi('src/tre/avvio.js');
+    assert.match(avvio, /'Raddrizza\| la scacchiera' : 'Vedi tutta\| la scacchiera'/);
+    assert.match(avvio, /const \[parole, coda\] = traduci\(frase\)\.split\('\|'\);[\s\S]*resto\.className = 'zu-lunga'; resto\.textContent = coda;/);
     // Nascosta agli occhi, non a chi ascolta
     const lunga = sezione.match(/\.zu-lunga \{([^}]*)\}/)[1];
     assert.match(lunga, /clip-path: inset\(50%\)/);

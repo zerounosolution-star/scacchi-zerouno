@@ -23,6 +23,7 @@
  */
 
 import { apriFoglio, chiudiFoglio, foglioAperto } from './fogli.js';
+import { traduci } from '../lingue/lingua.js';
 
 const ID = 'supportSheet';
 const VISITATI_KEY = 'zerouno_social_visitati';
@@ -71,8 +72,8 @@ function disegnaVisitati() {
 export function chiediSostegno({ titolo = TITOLO, etichetta = 'Inizia la partita', poi = null } = {}) {
     const titoloEl = document.getElementById('supportTitle');
     const bottone = document.getElementById('supportPlayBtn');
-    if (titoloEl) titoloEl.textContent = titolo;
-    if (bottone) bottone.textContent = etichetta;
+    if (titoloEl) titoloEl.textContent = traduci(titolo);
+    if (bottone) bottone.textContent = traduci(etichetta);
 
     // Se era gia' aperto, il seguito vecchio si fa subito: non se ne perde nessuno
     if (foglioAperto(ID)) chiudiFoglio(ID, 'codice');

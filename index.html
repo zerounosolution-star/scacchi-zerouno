@@ -21,6 +21,35 @@
         })(document.documentElement, navigator.connection);
     </script>
 
+    <!--
+        In che lingua si gioca (titolare, 30.12.2026): quella scelta nelle impostazioni,
+        altrimenti la prima del browser che sappiamo, altrimenti l'inglese. I motori di
+        ricerca leggono l'italiano, come il titolo e la descrizione qui sotto. Il resto lo fa
+        src/lingue/lingua.js: finche' non ha tradotto la pagina non si vede (styles.css), ma
+        mai per piu' di tre secondi. Lo prova tests/lingue.test.mjs.
+    -->
+    <script id="sceltaLingua">
+        (function (pagina, browser) {
+            var nostre = ['it', 'en', 'fr', 'de', 'es'], quale = null;
+            function sappiamo(l) { return nostre.indexOf(l) >= 0; }
+            try { quale = localStorage.getItem('zerouno_lingua'); } catch (e) { /* memoria chiusa: vale il browser */ }
+            if (!sappiamo(quale)) {
+                var motore = /[^u]bot\b|crawl|spider|google|lighthouse/i.test(browser.userAgent);
+                var sue = motore ? ['it'] : browser.languages || [browser.language || 'it'];
+                // gsw e' lo svizzero tedesco
+                quale = sue.map(function (l) { return l.toLowerCase().replace('gsw', 'de').slice(0, 2); }).filter(sappiamo)[0] || 'en';
+            }
+            if (quale === 'it') return;
+            pagina.lang = quale;
+            pagina.dataset.traduce = '1';
+            setTimeout(function () { delete pagina.dataset.traduce; }, 3000);
+            // Il dizionario parte subito, insieme a chi lo aspetta
+            var riga = document.createElement('link');
+            riga.rel = 'modulepreload'; riga.href = 'src/lingue/' + quale + '.js';
+            document.head.appendChild(riga);
+        })(document.documentElement, navigator);
+    </script>
+
     <title>Scacchi contro il computer o in due | Scacchi ZeroUno</title>
     <meta name="description" content="Gioca gratis agli scacchi di ZeroUno Solution, senza registrazione: contro il computer o in due, sullo stesso schermo o online con un amico.">
     <meta name="theme-color" content="#1C1B18">
@@ -86,13 +115,16 @@
     <!-- La foto dell'apertura va messa prima che il gioco occupi il telefono: i suoi due file partono da qui -->
     <link rel="modulepreload" href="src/ui/posa.js">
     <link rel="modulepreload" href="src/ui/foto.js">
+    <!-- La lingua: `async`, perche' la pagina si vede appena tradotta, senza aspettare il gioco e i suoni -->
+    <link rel="modulepreload" href="src/lingue/lingua.js">
+    <script type="module" src="src/lingue/lingua.js" async></script>
     <!--
         Scheda del gioco per i motori di ricerca: lega Scacchi ZeroUno
         all'azienda (proposta di SEO del 28.11.2026). Niente voti ne' prezzi
         inventati: senza voti veri Google non mostra stelle, e va bene cosi'.
     -->
     <script type="application/ld+json">
-    {"@context":"https://schema.org","@type":"WebApplication","@id":"https://scacchi.zerounosolution.com/#app","name":"Scacchi ZeroUno","url":"https://scacchi.zerounosolution.com/","description":"Gioca gratis agli scacchi di ZeroUno Solution, senza registrazione: contro il computer o in due, sullo stesso schermo o online con un amico.","applicationCategory":"GameApplication","operatingSystem":"Any","browserRequirements":"Requires JavaScript","inLanguage":"it","isAccessibleForFree":true,"image":"https://scacchi.zerounosolution.com/assets/og-scacchi-zerouno-3d.jpg","author":{"@type":"Organization","@id":"https://zerounosolution.com/#organization","name":"ZeroUno Solution","url":"https://zerounosolution.com/"},"publisher":{"@type":"Organization","@id":"https://zerounosolution.com/#organization","name":"ZeroUno Solution","url":"https://zerounosolution.com/"}}
+    {"@context":"https://schema.org","@type":"WebApplication","@id":"https://scacchi.zerounosolution.com/#app","name":"Scacchi ZeroUno","url":"https://scacchi.zerounosolution.com/","description":"Gioca gratis agli scacchi di ZeroUno Solution, senza registrazione: contro il computer o in due, sullo stesso schermo o online con un amico.","applicationCategory":"GameApplication","operatingSystem":"Any","browserRequirements":"Requires JavaScript","inLanguage":["it","en","fr","de","es"],"isAccessibleForFree":true,"image":"https://scacchi.zerounosolution.com/assets/og-scacchi-zerouno-3d.jpg","author":{"@type":"Organization","@id":"https://zerounosolution.com/#organization","name":"ZeroUno Solution","url":"https://zerounosolution.com/"},"publisher":{"@type":"Organization","@id":"https://zerounosolution.com/#organization","name":"ZeroUno Solution","url":"https://zerounosolution.com/"}}
     </script>
 </head>
 <!--
@@ -174,6 +206,17 @@
                             <span>Le regole degli scacchi</span>
                         </button>
                         <div class="zu-pop__campo zu-pop-riga--stacco">
+                            <!-- Anche in inglese: chi si trova nella lingua sbagliata la deve riconoscere -->
+                            <label class="zu-etichetta" for="linguaSelect">Lingua · Language</label>
+                            <select id="linguaSelect" class="zu-campo">
+                                <option value="it" lang="it">Italiano</option>
+                                <option value="en" lang="en">English</option>
+                                <option value="fr" lang="fr">Français</option>
+                                <option value="de" lang="de">Deutsch</option>
+                                <option value="es" lang="es">Español</option>
+                            </select>
+                        </div>
+                        <div class="zu-pop__campo">
                             <label class="zu-etichetta" for="boardThemeSelect">Colori della scacchiera</label>
                             <select id="boardThemeSelect" class="zu-campo">
                                 <option value="classic">Avorio &amp; Noce</option>
@@ -567,7 +610,7 @@
                 </div>
                 <!-- La licenza dei disegni chiede autore, licenza e modifiche: questa riga non si toglie -->
                 <p class="zu-piede__crediti">
-                    Versione 55. Disegni dei pezzi piatti: Cburnett,
+                    Versione <span>56</span>. Disegni dei pezzi piatti: Cburnett,
                     <a href="https://commons.wikimedia.org/wiki/Category:SVG_chess_pieces" target="_blank" rel="noopener noreferrer">Wikimedia Commons</a>,
                     licenza
                     <a href="https://creativecommons.org/licenses/by-sa/3.0/deed.it" target="_blank" rel="noopener noreferrer">CC BY-SA 3.0</a>.
@@ -1023,7 +1066,7 @@
             <!-- Cosa succede a quello che si manda: si dice qui, dove si legge con calma (19.12.2026). Solo frasi pronte dal 22.12.2026 -->
             <section class="zu-regola" aria-labelledby="regolaMessaggi">
                 <h3 id="regolaMessaggi" class="zu-regola__titolo">I messaggi</h3>
-                <p>Quando giochi online puoi mandare all'altro giocatore una frase pronta, come «Ciao!» o «Fai la mossa!», oppure un'emoji. Funziona solo se anche lui ha i messaggi accesi. Nei messaggi non si può scrivere altro: né parole libere, né link. Il nome, invece, ognuno lo scrive da sé. Un filtro ferma molte parolacce, ma non tutto.</p>
+                <p>Quando giochi online puoi mandare all'altro giocatore una frase pronta, come «Ciao!» o «Fai la mossa!», oppure un'emoji. Funziona solo se anche lui ha i messaggi accesi. Ognuno legge la frase nella lingua in cui gioca. Nei messaggi non si può scrivere altro: né parole libere, né link. Il nome, invece, ognuno lo scrive da sé. Un filtro ferma molte parolacce, ma non tutto.</p>
                 <p>Frasi ed emoji le vedono i due giocatori, non chi guarda la partita. Passano dai computer di Google e restano lì finché il gioco dell'altro non le riceve. Google può tenerne una copia di sicurezza fino a circa sei mesi.</p>
                 <p>Sul telefono puoi scrivere anche al computer: risponde da solo, e quei messaggi non escono dal telefono.</p>
                 <p>Se non vuoi messaggi, spegnili nelle impostazioni (l'ingranaggio in alto a destra): da quel momento non ne mandi e non ne ricevi più.</p>

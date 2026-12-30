@@ -18,6 +18,7 @@
  */
 
 import { state } from './state.js';
+import { traduci } from '../lingue/lingua.js';
 
 /** Fermo da cosi' tanto, il gioco si puo' ricaricare: chi sta per toccare un tasto non se lo vede sparire. */
 const FERMO_DA = 2_500;
@@ -116,18 +117,18 @@ function showUpdateBanner() {
     banner.setAttribute('role', 'status');
 
     const testo = document.createElement('span');
-    testo.textContent = 'Nuova versione disponibile';
+    testo.textContent = traduci('Nuova versione disponibile');
 
     const bottone = document.createElement('button');
     bottone.type = 'button';
     bottone.className = 'zu-btn zu-btn--primario';
-    bottone.textContent = 'Ricarica';
+    bottone.textContent = traduci('Ricarica');
     bottone.addEventListener('click', () => window.location.reload());
 
     const dopo = document.createElement('button');
     dopo.type = 'button';
     dopo.className = 'zu-btn zu-btn--quieto';
-    dopo.textContent = 'Dopo';
+    dopo.textContent = traduci('Non ora');
     dopo.addEventListener('click', () => banner.remove());
 
     banner.append(testo, bottone, dopo);

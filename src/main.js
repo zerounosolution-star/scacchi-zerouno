@@ -49,6 +49,7 @@ import { setupMessaggi, chiudiMessaggi } from './ui/messaggi.js';
 import { prossimoVideo, loadZeroUnoVideoInModal, concludiPartita, closeGameOverModal } from './ui/gameover.js';
 import { startNewAiGame, startNewLocalGame, resumeSavedMatch, faiMuovereIlComputerSeTocca, livelloValido } from './game/modes.js';
 import { titoloNeutro, MOTIVI } from './game/esito.js';
+import { linguaPronta, traduci } from './lingue/lingua.js';
 import {
     initFirebase, setAlInvito, findOrCreateWorldMatch, createOnlineRoom, joinOnlineMatchById,
     cleanupActiveOnlineMatch, finishOnlineMatch, partitaOnlineInCorso
@@ -183,9 +184,9 @@ let daFinire = null;
 
 function chiediSeFinire({ titolo, testo, si, fai }) {
     daFinire = fai;
-    document.getElementById('endTitle').textContent = titolo;
-    document.getElementById('endText').textContent = testo;
-    document.getElementById('endConfirmBtn').textContent = si;
+    document.getElementById('endTitle').textContent = traduci(titolo);
+    document.getElementById('endText').textContent = traduci(testo);
+    document.getElementById('endConfirmBtn').textContent = traduci(si);
     apriFoglio('endSheet', { fuoco: 'endCancelBtn', alChiudere: () => { daFinire = null; } });
 }
 
@@ -216,7 +217,7 @@ export function setupEventListeners() {
         document.getElementById('soundOnIcon').classList.toggle('hidden', !state.soundEnabled);
         document.getElementById('soundOffIcon').classList.toggle('hidden', state.soundEnabled);
         const etichetta = document.getElementById('soundToggleLabel');
-        if (etichetta) etichetta.textContent = state.soundEnabled ? 'Suoni accesi' : 'Suoni spenti';
+        if (etichetta) etichetta.textContent = traduci(state.soundEnabled ? 'Suoni accesi' : 'Suoni spenti');
         btn.setAttribute('aria-pressed', state.soundEnabled ? 'true' : 'false');
     }
     su('soundToggleBtn', () => {
@@ -314,10 +315,10 @@ export function setupEventListeners() {
     });
     su('resignGameBtn', () => {
         if (isWatchingOnly() || state.matchEnded) return;
-        const nero = chess.turn() === 'b';
+        const inDue = chess.turn() === 'b' ? 'Tocca al Nero: se abbandona, vince il Bianco.' : 'Tocca al Bianco: se abbandona, vince il Nero.';
         chiediSeFinire({
             titolo: 'Abbandoni la partita?',
-            testo: state.gameMode === 'local' ? `Tocca al ${nero ? 'Nero' : 'Bianco'}: se abbandona, vince il ${nero ? 'Bianco' : 'Nero'}.` : 'Se abbandoni, vince l\'altra persona.',
+            testo: state.gameMode === 'local' ? inDue : 'Se abbandoni, vince l\'altra persona.',
             si: 'Abbandona', fai: abbandona
         });
     });
@@ -327,7 +328,7 @@ export function setupEventListeners() {
     su('copyPgnBtn', () => {
         // A zero mosse non c'e' niente da copiare: il bottone e' spento
         if (chess.history().length === 0) return;
-        const pgn = `${chess.pgn()}\n\n{Giocata su Scacchi ZeroUno: ${SITE_URL}}`;
+        const pgn = `${chess.pgn()}\n\n{${traduci('Giocata su Scacchi ZeroUno: {sito}', { sito: SITE_URL })}}`;
         copyTextToClipboard(pgn, 'Mosse copiate negli appunti');
     });
 
@@ -379,6 +380,9 @@ export function setupEventListeners() {
 const chiudiFogli = () => fogli.chiudiFogli?.();
 
 window.onload = async function () {
+    // Prima la lingua: da qui in poi ogni parola si scrive gia' tradotta
+    await linguaPronta;
+
     initPersistentBoardDOM();
     setupEventListeners();
     setupFogli();

@@ -7,6 +7,7 @@
 
 import { chess, state } from './state.js';
 import { nomeOffensivo } from '../online/nomi.js';
+import { traduci } from '../lingue/lingua.js';
 
 /**
  * Notifica a comparsa.
@@ -15,6 +16,9 @@ import { nomeOffensivo } from '../online/nomi.js';
  * dell'avversario e il codice letto dal link d'invito, cioe' parole
  * scritte da altri. Scritto come HTML, un nome fatto apposta
  * eseguirebbe codice nella pagina di chi lo legge.
+ *
+ * Una frase fissa si passa in italiano: la traduce qui. Una con dentro un
+ * nome o un codice arriva gia' composta con traduci().
  *
  * @param {string} message
  * @param {'info'|'gold'|'errore'} [type]
@@ -30,7 +34,7 @@ export function showToast(message, type = 'info') {
     const dot = document.createElement('span');
     dot.className = 'zu-toast-dot';
     const text = document.createElement('span');
-    text.textContent = String(message);
+    text.textContent = traduci(String(message));
     toast.append(dot, text);
 
     container.appendChild(toast);

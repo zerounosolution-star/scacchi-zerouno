@@ -25,6 +25,7 @@
 
 import { ZeroUnoChessEngine, sqToCoords, coordsToSq, inBounds } from '../engine/chess-engine.js';
 import { evaluatePosition, MATE_SCORE } from '../engine/search.js';
+import { allenatoreIn } from '../lingue/lingua.js';
 
 /** Quanto vale un pezzo, come lo si impara: pedone 1, cavallo e alfiere 3, torre 5, donna 9. */
 export const VALORE = Object.freeze({ p: 1, n: 3, b: 3, r: 5, q: 9, k: 100 });
@@ -94,7 +95,9 @@ export const casa = (sq) => String(sq).toUpperCase();
 /**
  * Tutte le frasi dell'allenatore, in un posto solo: le ha lette il
  * Revisore Social prima della pubblicazione. Chi ne cambia una la fa
- * rileggere.
+ * rileggere, e la cambia anche nelle altre lingue (src/lingue): la' ci sono
+ * le stesse voci. Le frasi con dentro un pezzo ricevono il tipo ('n'), non
+ * «il cavallo»: articoli e generi li conosce solo chi scrive quella lingua.
  */
 export const TESTI = Object.freeze({
     benvenuto: 'Ciao! A ogni mossa ti do un consiglio.',
@@ -109,8 +112,8 @@ export const TESTI = Object.freeze({
     matto: 'C\'è uno scacco matto in una mossa. Riesci a trovarlo?',
     mattoVicino: 'Puoi dare scacco matto in poche mosse. Guarda per prime le mosse che danno scacco.',
     minaccia: (dove) => `Attenzione: il computer minaccia scacco matto in ${dove}. Difenditi!`,
-    pericoloScoperto: (pezzo, dove, tipo) => `Attenzione: ${pezzo} in ${dove} è ${attaccato(tipo)} e nessuno ${PEZZI[tipo].f ? 'la' : 'lo'} difende.`,
-    pericoloMeno: (pezzo, dove, tipo, chi) => `Attenzione: ${pezzo} in ${dove} è ${attaccato(tipo)} da ${chi}, che vale meno.`,
+    pericoloScoperto: (tipo, dove) => `Attenzione: ${tuoPezzo(tipo)} in ${dove} è ${attaccato(tipo)} e nessuno ${PEZZI[tipo].f ? 'la' : 'lo'} difende.`,
+    pericoloMeno: (tipo, dove, chi) => `Attenzione: ${tuoPezzo(tipo)} in ${dove} è ${attaccato(tipo)} da ${unPezzo(chi)}, che vale meno.`,
     presa: 'C\'è un pezzo del computer da prendere. Lo vedi?',
     forchetta: 'Con una mossa sola puoi attaccare due pezzi del computer: è una forchetta. La trovi?',
     tattica: 'C\'è una mossa che ti fa guadagnare un pezzo. Cercala tra le mosse che danno scacco o attaccano un pezzo.',
@@ -142,8 +145,8 @@ export const TESTI = Object.freeze({
     buona: 'Buona mossa.',
     bravoArrocco: 'Bene l\'arrocco: il re è al sicuro.',
     bravoScacco: 'Scacco! Adesso il computer deve salvare il re.',
-    bravoPresa: (pezzo) => `Bene: hai preso ${pezzo}.`,
-    bravoSviluppo: (pezzo) => `Bene: hai portato fuori ${pezzo}.`,
+    bravoPresa: (tipo) => `Bene: hai preso ${unPezzo(tipo)}.`,
+    bravoSviluppo: (tipo) => `Bene: hai portato fuori ${ilPezzo(tipo)}.`,
     bravoCentro: 'Bene: un pedone al centro.',
     donnaPresto: 'La donna fuori così presto diventa un bersaglio: meglio prima cavalli e alfieri.',
     imprecisa: 'Si può fare, ma c\'era una mossa migliore.',
@@ -151,7 +154,7 @@ export const TESTI = Object.freeze({
     pedoneDelRe: 'Quel pedone protegge il re: all\'inizio è meglio lasciarlo fermo e pensare al centro.',
     pedoneDiLato: 'Si può fare, ma all\'inizio conta di più il centro.',
     mattoPerso: 'C\'era uno scacco matto! La prossima volta guarda prima le mosse che danno scacco.',
-    errorePresa: (pezzo, dove) => `Attenzione: così il computer può prendere ${pezzo} in ${dove}.`,
+    errorePresa: (tipo, dove) => `Attenzione: così il computer può prendere ${tuoPezzo(tipo)} in ${dove}.`,
     erroreMatto: 'Attenzione: così il computer può darti scacco matto.',
     erroreMateriale: 'Attenzione: così perdi un pezzo. Guarda bene cosa può fare il computer.',
     // Una mossa che perde molto senza lasciare un pezzo: la patta regalata, il pedone che va a promozione
@@ -161,18 +164,18 @@ export const TESTI = Object.freeze({
 
     // L'aiuto
     pensa: 'Ci penso un momento…',
-    aiutoPezzo: (pezzo, dove) => `Guarda ${pezzo} in ${dove}.`,
-    aiutoMossa: (pezzo, da, a, perche) => `Muovi ${pezzo} da ${da} a ${a}: ${perche}`,
+    aiutoPezzo: (tipo, dove) => `Guarda ${tuoPezzo(tipo)} in ${dove}.`,
+    aiutoMossa: (tipo, da, a, perche) => `Muovi ${ilPezzo(tipo)} da ${da} a ${a}: ${perche}`,
     aiutoArrocco: (da, a) => `Arrocca: porta il re da ${da} a ${a}, la torre si sposta da sola.`,
     motivi: Object.freeze({
         matto: 'è scacco matto!',
-        promozione: (pezzo) => `il pedone diventa ${pezzo}.`,
-        presa: (pezzo) => `prendi ${pezzo} del computer.`,
+        promozione: (tipo) => `il pedone diventa ${unPezzo(tipo)}.`,
+        presa: (tipo) => `prendi ${ilPezzo(tipo)} del computer.`,
         forchetta: 'attacchi due pezzi insieme, è una forchetta.',
         scacco: 'dai scacco al re.',
         difesaMatto: 'fermi la minaccia di scacco matto.',
-        salva: (pezzo, tipo) => `metti in salvo ${pezzo}, che era ${attaccato(tipo)}.`,
-        difendi: (pezzo, tipo) => `difendi ${pezzo}, che era ${attaccato(tipo)}.`,
+        salva: (tipo) => `metti in salvo ${tuoPezzo(tipo)}, che era ${attaccato(tipo)}.`,
+        difendi: (tipo) => `difendi ${tuoPezzo(tipo)}, che era ${attaccato(tipo)}.`,
         sviluppo: 'porti fuori un pezzo che era fermo.',
         centro: 'prendi il centro.',
         altro: 'è la mossa che migliora di più la tua posizione.'
@@ -183,6 +186,9 @@ export const TESTI = Object.freeze({
     finePersa: 'Questa l\'ha vinta il computer, ma si impara proprio così. Gioca ancora!',
     finePari: 'Patta: nessuno vince. Gioca ancora!'
 });
+
+/** Le stesse frasi, nella lingua di chi gioca. */
+const frasi = () => allenatoreIn(TESTI);
 
 /* ------------------------------------------------------------------ */
 /* Guardare la scacchiera                                               */
@@ -479,7 +485,7 @@ export function forchetta(g, m) {
  */
 export function consiglioDellaPosizione({ fen, giro = 0, ultimo = null }) {
     const g = motore(fen);
-    if (!g) return { tipo: 'trucco', testo: TESTI.trucchi[0] };
+    if (!g) return { tipo: 'trucco', testo: frasi().trucchi[0] };
     const colore = g.turn();
     const board = g.board();
 
@@ -487,20 +493,20 @@ export function consiglioDellaPosizione({ fen, giro = 0, ultimo = null }) {
         // Solo le strade che ci sono davvero: contro il cavallo non si mette niente in mezzo
         const vie = vieDiScampo(g);
         const testo = vie.length === 0 || vie.length === 3
-            ? TESTI.scacco
-            : TESTI.scaccoVie(vie.map((via) => TESTI.vieDelRe[via]));
+            ? frasi().scacco
+            : frasi().scaccoVie(vie.map((via) => frasi().vieDelRe[via]));
         return { tipo: 'scacco', testo };
     }
-    if (mattoInUno(fen)) return { tipo: 'matto', testo: TESTI.matto };
+    if (mattoInUno(fen)) return { tipo: 'matto', testo: frasi().matto };
 
     const minaccia = minacciaDiMatto(fen);
-    if (minaccia) return { tipo: 'minaccia', testo: TESTI.minaccia(casa(minaccia.to)), casa: minaccia.to };
+    if (minaccia) return { tipo: 'minaccia', testo: frasi().minaccia(casa(minaccia.to)), casa: minaccia.to };
 
     const pericolo = pezziDaSalvare(g, colore)[0];
     if (pericolo) {
         const testo = pericolo.scoperto
-            ? TESTI.pericoloScoperto(tuoPezzo(pericolo.tipo), casa(pericolo.casa), pericolo.tipo)
-            : TESTI.pericoloMeno(tuoPezzo(pericolo.tipo), casa(pericolo.casa), pericolo.tipo, unPezzo(pericolo.tipoAttaccante));
+            ? frasi().pericoloScoperto(pericolo.tipo, casa(pericolo.casa))
+            : frasi().pericoloMeno(pericolo.tipo, casa(pericolo.casa), pericolo.tipoAttaccante);
         return { tipo: 'pericolo', testo, casa: pericolo.casa };
     }
 
@@ -511,10 +517,10 @@ export function consiglioDellaPosizione({ fen, giro = 0, ultimo = null }) {
         if (fatte === 0 && centroFermo(board, colore)) candidati.push('centro');
         if (fatte >= 1 && pezziFermi(board, colore).length >= 2) candidati.push('sviluppo');
         const scelto = candidati.find((tipo) => tipo !== ultimo);
-        if (scelto) return { tipo: scelto, testo: TESTI[scelto] };
+        if (scelto) return { tipo: scelto, testo: frasi()[scelto] };
     }
 
-    const elenco = eFinale(board) ? TESTI.trucchiFinale : TESTI.trucchi;
+    const elenco = eFinale(board) ? frasi().trucchiFinale : frasi().trucchi;
     return { tipo: 'trucco', testo: elenco[Math.abs(giro) % elenco.length] };
 }
 
@@ -540,7 +546,7 @@ export function consiglioDallAnalisi({ fen, analisi }) {
 
     if (punti >= MATTO_IN_VISTA) {
         // Il matto in una lo dice gia' il consiglio della posizione
-        return mattoInUno(fen) ? null : { tipo: 'mattoVicino', testo: TESTI.mattoVicino };
+        return mattoInUno(fen) ? null : { tipo: 'mattoVicino', testo: frasi().mattoVicino };
     }
 
     const ora = segno * evaluatePosition(g);
@@ -551,9 +557,9 @@ export function consiglioDallAnalisi({ fen, analisi }) {
 
     const mossa = mossaLegale(g, analisi);
     if (!mossa) return null;
-    if (forchetta(g, mossa)) return { tipo: 'forchetta', testo: TESTI.forchetta };
-    if (mossa.captured) return { tipo: 'presa', testo: TESTI.presa };
-    return { tipo: 'tattica', testo: TESTI.tattica };
+    if (forchetta(g, mossa)) return { tipo: 'forchetta', testo: frasi().forchetta };
+    if (mossa.captured) return { tipo: 'presa', testo: frasi().presa };
+    return { tipo: 'tattica', testo: frasi().tattica };
 }
 
 /* ------------------------------------------------------------------ */
@@ -566,23 +572,23 @@ function lode(gPrima, mossa) {
     const fatte = mosseGiaFatte(gPrima.fen());
     const fermiPrima = pezziFermi(gPrima.board(), colore).length;
 
-    if (mossa.flags === 'k' || mossa.flags === 'q') return TESTI.bravoArrocco;
+    if (mossa.flags === 'k' || mossa.flags === 'q') return frasi().bravoArrocco;
 
     gPrima.move(mossa, { fast: true });
     const scacco = gPrima.in_check();
     gPrima.undo();
-    if (scacco) return TESTI.bravoScacco;
+    if (scacco) return frasi().bravoScacco;
 
-    if (mossa.captured) return TESTI.bravoPresa(unPezzo(mossa.captured));
+    if (mossa.captured) return frasi().bravoPresa(mossa.captured);
 
     if (fatte < FINE_APERTURA) {
         if ((mossa.piece === 'n' || mossa.piece === 'b') && PARTENZA[colore][mossa.piece].includes(mossa.from)) {
-            return TESTI.bravoSviluppo(ilPezzo(mossa.piece));
+            return frasi().bravoSviluppo(mossa.piece);
         }
-        if (mossa.piece === 'p' && fatte < 3 && CENTRO.includes(mossa.to)) return TESTI.bravoCentro;
-        if (mossa.piece === 'q' && fatte < 4 && fermiPrima >= 3) return TESTI.donnaPresto;
+        if (mossa.piece === 'p' && fatte < 3 && CENTRO.includes(mossa.to)) return frasi().bravoCentro;
+        if (mossa.piece === 'q' && fatte < 4 && fermiPrima >= 3) return frasi().donnaPresto;
     }
-    return TESTI.buona;
+    return frasi().buona;
 }
 
 /**
@@ -601,8 +607,8 @@ function pedoneFuoriPosto(gPrima, mossa) {
         return pezzo && pezzo.color !== mossa.color;
     });
     if (attacca) return null;
-    if (mossa.to === (bianco ? 'f3' : 'f6') || mossa.to === (bianco ? 'g4' : 'g5')) return TESTI.pedoneDelRe;
-    return colonna === 'a' || colonna === 'h' ? TESTI.pedoneDiLato : null;
+    if (mossa.to === (bianco ? 'f3' : 'f6') || mossa.to === (bianco ? 'g4' : 'g5')) return frasi().pedoneDelRe;
+    return colonna === 'a' || colonna === 'h' ? frasi().pedoneDiLato : null;
 }
 
 /**
@@ -622,7 +628,7 @@ function pedoneFuoriPosto(gPrima, mossa) {
 export function giudicaMossa({ fenPrima, mossa, prima = null, dopo = null }) {
     const gPrima = motore(fenPrima);
     const giocata = gPrima && mossaLegale(gPrima, mossa);
-    if (!giocata) return { voto: 'buona', testo: TESTI.buona };
+    if (!giocata) return { voto: 'buona', testo: frasi().buona };
 
     const segno = giocata.color === 'w' ? 1 : -1;
     const conti = prima && dopo && Number.isFinite(prima.score) && Number.isFinite(dopo.score);
@@ -642,15 +648,15 @@ export function giudicaMossa({ fenPrima, mossa, prima = null, dopo = null }) {
     // e' proprio quella del motore lo si dice, ma «Riprova» non servirebbe
     // (l'aiuto proporrebbe di nuovo quella). Revisione 4.12.2026.
     if (valDopo <= -MATTO_IN_VISTA && valPrima > -MATTO_IN_VISTA) {
-        return { voto: 'errore', testo: TESTI.erroreMatto, casa: risposta ? risposta.from : undefined, riprova: !delMotore };
+        return { voto: 'errore', testo: frasi().erroreMatto, casa: risposta ? risposta.from : undefined, riprova: !delMotore };
     }
 
     // La mossa che avrebbe scelto il motore e' sempre giusta: i conti qui
     // sotto hanno un po' di rumore, e non devono mai darle torto.
-    if (delMotore) return { voto: 'ottima', testo: TESTI.ottima };
+    if (delMotore) return { voto: 'ottima', testo: frasi().ottima };
 
     if (valPrima >= MATTO_IN_VISTA && valDopo < MATTO_IN_VISTA) {
-        return { voto: 'imprecisa', testo: TESTI.mattoPerso };
+        return { voto: 'imprecisa', testo: frasi().mattoPerso };
     }
 
     const perdita = valPrima - valDopo;
@@ -676,7 +682,7 @@ export function giudicaMossa({ fenPrima, mossa, prima = null, dopo = null }) {
 
     if (perdita >= SOGLIA_ERRORE || (regalo && !promossoDifeso && VALORE[risposta.captured] >= 3 && perdita >= SOGLIA_IMPRECISA)) {
         if (presoIn) {
-            return { voto: 'errore', testo: TESTI.errorePresa(tuoPezzo(risposta.captured), casa(presoIn)), casa: presoIn, riprova: true };
+            return { voto: 'errore', testo: frasi().errorePresa(risposta.captured, casa(presoIn)), casa: presoIn, riprova: true };
         }
         // Il computer non prende subito: «perdi un pezzo» solo se dopo la sua
         // risposta un pezzo resta davvero da salvare (forchetta, inchiodatura)
@@ -685,15 +691,15 @@ export function giudicaMossa({ fenPrima, mossa, prima = null, dopo = null }) {
         const daSalvare = gRisposta && risposta
             ? pezziDaSalvare(gRisposta, giocata.color).find((p) => VALORE[p.tipo] >= 3)
             : null;
-        if (daSalvare) return { voto: 'errore', testo: TESTI.erroreMateriale, casa: daSalvare.casa, riprova: true };
-        return { voto: 'errore', testo: TESTI.erroreGrave, riprova: true };
+        if (daSalvare) return { voto: 'errore', testo: frasi().erroreMateriale, casa: daSalvare.casa, riprova: true };
+        return { voto: 'errore', testo: frasi().erroreGrave, riprova: true };
     }
     if (perdita >= SOGLIA_IMPRECISA || (regalo && perdita >= SOGLIA_REGALO)) {
-        return { voto: 'imprecisa', testo: TESTI.imprecisa };
+        return { voto: 'imprecisa', testo: frasi().imprecisa };
     }
     if (fuoriPosto) return { voto: 'imprecisa', testo: fuoriPosto };
     // Niente lodi per una mossa che lascia un pedone da prendere
-    if (regalo) return { voto: 'buona', testo: TESTI.buona };
+    if (regalo) return { voto: 'buona', testo: frasi().buona };
     return { voto: 'buona', testo: lode(gPrima, giocata) };
 }
 
@@ -716,7 +722,7 @@ export function mattoNonVisto(colore, prima, dopo) {
 export function motivo(fen, mossa) {
     const g = motore(fen);
     const m = g && mossaLegale(g, mossa);
-    if (!m) return TESTI.motivi.altro;
+    if (!m) return frasi().motivi.altro;
 
     const colore = g.turn();
     const fatte = mosseGiaFatte(fen);
@@ -726,25 +732,25 @@ export function motivo(fen, mossa) {
     const dopo = motore(fen);
     dopo.move(m, { fast: true });
 
-    if (dopo.in_checkmate()) return TESTI.motivi.matto;
-    if (m.flags.includes('p')) return TESTI.motivi.promozione(unPezzo(m.promotion || 'q'));
-    if (m.captured) return TESTI.motivi.presa(ilPezzo(m.captured));
-    if (forchetta(g, m)) return TESTI.motivi.forchetta;
-    if (dopo.in_check()) return TESTI.motivi.scacco;
-    if (minacciaPrima && !mattoInUno(dopo.fen())) return TESTI.motivi.difesaMatto;
+    if (dopo.in_checkmate()) return frasi().motivi.matto;
+    if (m.flags.includes('p')) return frasi().motivi.promozione(m.promotion || 'q');
+    if (m.captured) return frasi().motivi.presa(m.captured);
+    if (forchetta(g, m)) return frasi().motivi.forchetta;
+    if (dopo.in_check()) return frasi().motivi.scacco;
+    if (minacciaPrima && !mattoInUno(dopo.fen())) return frasi().motivi.difesaMatto;
 
     const salvato = inPericoloPrima.find((p) => p.casa === m.from);
-    if (salvato) return TESTI.motivi.salva(tuoPezzo(salvato.tipo), salvato.tipo);
+    if (salvato) return frasi().motivi.salva(salvato.tipo);
 
     const ancoraInPericolo = new Set(pezziDaSalvare(dopo, colore).map((p) => p.casa));
     const difeso = inPericoloPrima.find((p) => !ancoraInPericolo.has(p.casa));
-    if (difeso) return TESTI.motivi.difendi(tuoPezzo(difeso.tipo), difeso.tipo);
+    if (difeso) return frasi().motivi.difendi(difeso.tipo);
 
     if (fatte < FINE_APERTURA && (m.piece === 'n' || m.piece === 'b') && PARTENZA[colore][m.piece].includes(m.from)) {
-        return TESTI.motivi.sviluppo;
+        return frasi().motivi.sviluppo;
     }
-    if (fatte < 4 && m.piece === 'p' && CENTRO.includes(m.to)) return TESTI.motivi.centro;
-    return TESTI.motivi.altro;
+    if (fatte < 4 && m.piece === 'p' && CENTRO.includes(m.to)) return frasi().motivi.centro;
+    return frasi().motivi.altro;
 }
 
 /**
@@ -762,10 +768,10 @@ export function aiuto(fen, migliore) {
 
     const arrocco = m.flags === 'k' || m.flags === 'q';
     return {
-        pezzo: TESTI.aiutoPezzo(tuoPezzo(m.piece), casa(m.from)),
+        pezzo: frasi().aiutoPezzo(m.piece, casa(m.from)),
         mossa: arrocco
-            ? TESTI.aiutoArrocco(casa(m.from), casa(m.to))
-            : TESTI.aiutoMossa(ilPezzo(m.piece), casa(m.from), casa(m.to), motivo(fen, m)),
+            ? frasi().aiutoArrocco(casa(m.from), casa(m.to))
+            : frasi().aiutoMossa(m.piece, casa(m.from), casa(m.to), motivo(fen, m)),
         da: m.from,
         a: m.to
     };
@@ -773,6 +779,6 @@ export function aiuto(fen, migliore) {
 
 /** La frase dell'allenatore a partita finita, dal punto di vista di chi impara. */
 export function parolaDiFine(vincitore, colore) {
-    if (vincitore !== 'w' && vincitore !== 'b') return TESTI.finePari;
-    return vincitore === colore ? TESTI.fineVinta : TESTI.finePersa;
+    if (vincitore !== 'w' && vincitore !== 'b') return frasi().finePari;
+    return vincitore === colore ? frasi().fineVinta : frasi().finePersa;
 }

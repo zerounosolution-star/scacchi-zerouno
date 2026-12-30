@@ -38,6 +38,7 @@
  */
 
 import { showToast } from '../core/utils.js';
+import { traduci } from '../lingue/lingua.js';
 
 const CHIAVE_RINVIO = 'scacchi-zerouno:installa-rimandata';
 const GIORNI_DI_PACE = 14;
@@ -107,15 +108,15 @@ export function setupInstall() {
         const forte = document.createElement('strong');
         if (aMano) {
             testo.textContent = '';
-            forte.textContent = 'Tocca Condividi, poi «Aggiungi a Home».';
-            testo.append(forte, ' Si apre a tutto schermo, anche senza rete.');
+            forte.textContent = traduci('Tocca Condividi, poi «Aggiungi a Home».');
+            testo.append(forte, ` ${traduci('Si apre a tutto schermo, anche senza rete.')}`);
             return;
         }
         testo.textContent = '';
-        forte.textContent = schermoDaDito()
+        forte.textContent = traduci(schermoDaDito()
             ? 'Tieni il gioco sulla schermata Home.'
-            : 'Tieni il gioco fra le tue applicazioni.';
-        testo.append(forte, ' Si apre a tutto schermo e funziona anche senza rete.');
+            : 'Tieni il gioco fra le tue applicazioni.');
+        testo.append(forte, ` ${traduci('Si apre a tutto schermo e funziona anche senza rete.')}`);
     }
 
     function mostra() {

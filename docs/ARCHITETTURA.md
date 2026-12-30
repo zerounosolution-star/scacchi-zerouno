@@ -126,6 +126,9 @@ la mossa e' stata calcolata.
 ```
 config/app.config.js        non dipende da nessuno
 data/*.js                   non dipendono da nessuno
+lingue/lingua.js            non dipende da nessuno; prende il dizionario che
+                            serve (lingue/en.js, fr.js, de.js, es.js), e lo usa
+                            chi mostra una frase
 engine/chess-engine.js      non dipende da nessuno   ← puro, testabile
         ▲
 engine/scacchiera-veloce.js ┤ (puro: la stessa partita in numeri, per pensare)
@@ -872,7 +875,10 @@ Si riprova con il banco della sicurezza, `prove/fine/`: le strade, i tempi dei q
 | Aggiornare o cambiare un carattere | i file in `assets/caratteri/` con la licenza, le dichiarazioni in cima a `src/css/styles.css`, la lista `APP_SHELL` in `sw.js` e le impronte in `tests/senza-google.test.mjs`. I file sono quelli che elenca `https://fonts.googleapis.com/css2?family=...` aperto con Chrome, blocchi `latin` e `latin-ext` |
 | Aggiornare Firebase | `FIREBASE` in `src/online/firestore.js` **e** i tre `modulepreload` in `index.html` (`npm test` lo ricorda) |
 | Usare un'altra funzione di Firebase | in `src/online/firestore.js`: il nome fra i `let` **e** in `caricaFirebase()`. `npm test` controlla che i due elenchi siano uguali, non che il nome usato ci sia: va provato giocando |
-| Cambiare una frase dell'allenatore | `src/game/allenatore.js`, oggetto `TESTI` (passa dal Revisore: e' testo pubblico) |
+| Cambiare una frase dell'allenatore | `src/game/allenatore.js`, oggetto `TESTI`, **e** la stessa voce in fondo ai quattro dizionari di `src/lingue/` (passa dal Revisore: e' testo pubblico) |
+| Cambiare o aggiungere una frase qualunque | in italiano dov'e' (`index.html` o il modulo, dentro `traduci('…')`) **e** nei quattro dizionari di `src/lingue/`: a sinistra l'italiano, uguale fino all'ultima virgola. `npm test` dice cosa manca e cosa avanza |
+| Mostrare una frase che arriva dal database | nel database resta in italiano: si traduce quando si legge (`traduci`, `nomeMostrato`), mai prima di scriverla |
+| Aggiungere una lingua | il dizionario in `src/lingue/`, `DIZIONARI` in `lingua.js`, la testa e le impostazioni di `index.html`, `APP_SHELL` in `sw.js`, il servizio in `src/data/cartello.js` (`npm test` lo ricorda) |
 | Cambiare quando una mossa e' un errore per l'allenatore | `src/game/allenatore.js`, `SOGLIA_ERRORE`, `SOGLIA_IMPRECISA` e `SOGLIA_REGALO` (centesimi di pedone; l'ultima vale per un pezzo lasciato da prendere), poi `tests/allenatore.test.mjs` |
 | Cambiare una regola scritta o un disegno delle regole | `index.html` (#rulesSheet) e `SCHEMI` in `src/ui/regole.js`; le prove confrontano i disegni con il motore |
 | Cambiare cosa si gira nel gioco di fronte | `src/css/styles.css`, sezione 13 (`data-faccia`, `data-capovolto`). Si gira il disegno `.chess-piece`, non lo strato `.piece-layer`: lo strato ha la transizione e il pezzo farebbe mezzo giro a ogni arrivo |

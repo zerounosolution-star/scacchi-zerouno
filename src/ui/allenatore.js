@@ -36,6 +36,7 @@ import {
     TESTI, CONSIGLI_SUPERABILI, consiglioDellaPosizione, consiglioDallAnalisi,
     giudicaMossa, mattoNonVisto, aiuto, parolaDiFine
 } from '../game/allenatore.js';
+import { allenatoreIn, traduci } from '../lingue/lingua.js';
 
 /** Quanto pensa il motore dell'allenatore su una posizione (millisecondi). */
 const PENSA_PRIMA_MS = 700;
@@ -73,6 +74,9 @@ let passoAiuto = 0;
 let datiAiuto = null;
 
 const el = (id) => document.getElementById(id);
+
+/** Le frasi dell'allenatore, nella lingua di chi gioca. */
+const frasi = () => allenatoreIn(TESTI);
 
 function controIlComputer() {
     return state.gameMode === 'ai' || state.gameMode === 'world-challenger';
@@ -164,7 +168,7 @@ function bottoni(modo) {
     aiutami.disabled = spento;
     aiutami.setAttribute('aria-disabled', spento ? 'true' : 'false');
     const etichetta = aiutami.querySelector('span') || aiutami;
-    etichetta.textContent = passoAiuto === 1 ? 'Dimmi la mossa' : 'Aiutami';
+    etichetta.textContent = traduci(passoAiuto === 1 ? 'Dimmi la mossa' : 'Aiutami');
 }
 
 function segni(aiutoCase = [], pericoloCase = []) {
@@ -279,7 +283,7 @@ async function giudica(mossa, fenPrima) {
         segni([], voto.casa ? [voto.casa] : []);
         ultimoGiudizio = voto;
         rigaGiudizio(null);
-        frase(`${voto.testo} ${TESTI.riprova}`, 'errore');
+        frase(`${voto.testo} ${frasi().riprova}`, 'errore');
         bottoni('scelta');
         renderBoard();
         // Sui telefoni piccoli «Riprova» e «Gioca così» possono stare sotto il
@@ -339,7 +343,7 @@ async function chiediAiuto() {
     // Mezzo passo: l'aiuto e' chiesto, il consiglio del motore non lo copre piu'
     passoAiuto = 0.5;
     if (!pronte.has(fen)) {
-        frase(TESTI.pensa, 'aiuto');
+        frase(frasi().pensa, 'aiuto');
         bottoni('attesa');
     }
     const migliore = await cerca(fen, PENSA_PRIMA_MS, chess.positionCountEntries());
@@ -348,7 +352,7 @@ async function chiediAiuto() {
     const suggerimento = migliore ? aiuto(fen, migliore) : null;
     if (!suggerimento) {
         passoAiuto = 0;
-        frase(consiglio ? consiglio.testo : TESTI.trucchi[1], 'consiglio');
+        frase(consiglio ? consiglio.testo : frasi().trucchi[1], 'consiglio');
         bottoni('aiuto');
         return;
     }
@@ -380,7 +384,7 @@ function riprova() {
     datiAiuto = null;
     segni();
     rigaGiudizio(ultimoGiudizio);
-    frase(TESTI.riprovaDopo, 'consiglio');
+    frase(frasi().riprovaDopo, 'consiglio');
     bottoni('aiuto');
     renderBoard();
 }
@@ -451,7 +455,7 @@ export function avviaAllenatore({ ripresa = false } = {}) {
 
     if (state.matchEnded) {
         rigaGiudizio(null);
-        frase(TESTI.benvenuto, 'consiglio');
+        frase(frasi().benvenuto, 'consiglio');
         bottoni('fine');
     } else if (chess.turn() === state.playerColor) {
         consigliaOra();
@@ -469,12 +473,12 @@ export function avviaAllenatore({ ripresa = false } = {}) {
             storie.set(fenPrima, chess.positionCountEntries());
             chess.move({ from: ultima.from, to: ultima.to, promotion: ultima.promotion });
             rigaGiudizio(null);
-            frase(TESTI.benvenuto, 'consiglio');
+            frase(frasi().benvenuto, 'consiglio');
             giudica(ultima, fenPrima);
             return;
         }
         rigaGiudizio(ultimoGiudizio);
-        frase(TESTI.benvenuto, 'consiglio');
+        frase(frasi().benvenuto, 'consiglio');
         bottoni('attesa');
         // Se il computer aspettava l'allenatore, o la partita e' appena ripresa, adesso risponde
         if (aspettava || ripresa) rispondiDopo(0, giro);

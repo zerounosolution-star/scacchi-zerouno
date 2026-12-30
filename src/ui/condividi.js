@@ -30,6 +30,7 @@ import {
     inviteLink, inviteMessage, INVITE_TEXT, INVITE_SUBJECT, gameShareMessage, GAME_SHARE_TEXT,
     whatsappLink, telegramLink, smsLink, emailLink
 } from '../online/invite.js';
+import { traduci } from '../lingue/lingua.js';
 
 /** Vero dove si tocca lo schermo col dito: l'SMS ha senso solo li'. */
 function conIlDito() {
@@ -73,7 +74,7 @@ function tastoCopia() {
 function copiaAMano() {
     return conIlDito()
         ? 'Copia non riuscita: tieni premuto il link e scegli «Copia»'
-        : `Copia non riuscita: il link è già selezionato, premi ${tastoCopia()} per copiarlo`;
+        : traduci('Copia non riuscita: il link è già selezionato, premi {tasto} per copiarlo', { tasto: tastoCopia() });
 }
 
 /**
@@ -109,9 +110,9 @@ function selezionaTesto(el) {
 
 /** Come si copia a mano, scritto attaccato alla casella del link. */
 function istruzioneAMano() {
-    return conIlDito()
+    return traduci(conIlDito()
         ? 'Tieni premuto qui sotto e scegli «Copia»'
-        : `Il link qui sotto è selezionato: premi ${tastoCopia()}`;
+        : 'Il link qui sotto è selezionato: premi {tasto}', { tasto: tastoCopia() });
 }
 
 /**
@@ -189,7 +190,7 @@ export function preparaInvito(code) {
     metti('inviteWhatsappLink', whatsappLink(messaggio));
     metti('inviteTelegramLink', telegramLink(link));
     metti('inviteSmsLink', smsLink(messaggio));
-    metti('inviteEmailLink', emailLink(INVITE_SUBJECT, messaggio));
+    metti('inviteEmailLink', emailLink(traduci(INVITE_SUBJECT), messaggio));
 
     // Col foglio del telefono basta «Altre app»; senza, le strade una per una
     const foglio = puoCondividere();
@@ -242,7 +243,7 @@ export function setupCondividi({ invitaPartita, dopoAverMandato }) {
     });
     su('shareNativeBtn', async () => {
         try {
-            await navigator.share({ title: 'Scacchi ZeroUno', text: GAME_SHARE_TEXT, url: SITE_URL });
+            await navigator.share({ title: 'Scacchi ZeroUno', text: traduci(GAME_SHARE_TEXT), url: SITE_URL });
         } catch (err) {
             // Chiuso senza mandare: va bene cosi'
         }
@@ -259,7 +260,7 @@ export function setupCondividi({ invitaPartita, dopoAverMandato }) {
         const link = inviteLink(SITE_URL, codice());
         if (!link) return;
         const esito = await condividi(
-            { title: 'Scacchi ZeroUno', text: INVITE_TEXT, url: link },
+            { title: 'Scacchi ZeroUno', text: traduci(INVITE_TEXT), url: link },
             inviteMessage(link),
             'Invito copiato: incollalo al tuo amico'
         );

@@ -16,6 +16,7 @@ import { refreshNamePencils } from './nameedit.js';
 import { refreshBoardControls } from './comandi.js';
 import { seguiLaPartita } from './messaggi.js';
 import { contaDaAdesso, secondiPassati } from '../online/orologi.js';
+import { traduci } from '../lingue/lingua.js';
 
 /**
  * Scrive un testo solo se e' davvero cambiato.
@@ -25,10 +26,12 @@ import { contaDaAdesso, secondiPassati } from '../online/orologi.js';
  * trascinamento) farebbe ripetere l'annuncio al lettore di schermo.
  *
  * @param {HTMLElement|null} el
- * @param {string} text
+ * @param {string} text       in italiano: qui diventa della lingua di chi gioca
+ * @param {object} [valori]   quello che va al posto di {casa}, {n}…
  */
-function setText(el, text) {
-    if (el && el.textContent !== text) el.textContent = text;
+function setText(el, text, valori) {
+    const frase = traduci(text, valori);
+    if (el && el.textContent !== frase) el.textContent = frase;
 }
 
 /**
@@ -62,12 +65,13 @@ function moveCellHtml(san, ply, side, lastPly, reviewPly) {
     if (ply === lastPly) classes.push('is-last');
     if (ply === reviewPly) classes.push('is-reviewing');
 
-    const label = side === 'w' ? 'Bianco' : 'Nero';
-    const numero = Math.ceil(ply / 2);
+    const etichetta = traduci(side === 'w'
+        ? 'Mossa {numero} del Bianco: {san}. Rivedi questa posizione'
+        : 'Mossa {numero} del Nero: {san}. Rivedi questa posizione', { numero: Math.ceil(ply / 2), san });
 
     return `<td class="zu-move-cell"><button type="button" class="${classes.join(' ')}" `
         + `data-ply="${ply}" data-side="${side}" `
-        + `aria-label="Mossa ${numero} del ${label}: ${san}. Rivedi questa posizione">${san}</button></td>`;
+        + `aria-label="${etichetta}">${san}</button></td>`;
 }
 
 export function updateStatusAndHistoryUI() {
@@ -77,11 +81,10 @@ export function updateStatusAndHistoryUI() {
     const selBadge = document.getElementById('selectedSquareIndicator');
 
     const turn = chess.turn();
-    const turnLabel = turn === 'w' ? 'Bianco' : 'Nero';
     const humanTurn = canHumanControlCurrentTurn();
 
     if (state.selectedSquare) {
-        selBadge.textContent = `Selezionato: ${state.selectedSquare.toUpperCase()} (${state.legalMovesForSelected.length} mosse)`;
+        selBadge.textContent = traduci('Selezionato: {casa} ({n} mosse)', { casa: state.selectedSquare.toUpperCase(), n: state.legalMovesForSelected.length });
     } else {
         selBadge.textContent = '';
     }
@@ -98,7 +101,7 @@ export function updateStatusAndHistoryUI() {
          * stesso schermo, o per chi guarda. (master-designer, 1.12.2026)
          */
         const controIlComputer = state.gameMode === 'ai' || state.gameMode === 'world-challenger';
-        let chiTocca = `Tocca al ${turnLabel}`;
+        let chiTocca = turn === 'w' ? 'Tocca al Bianco' : 'Tocca al Nero';
         if ((controIlComputer || state.gameMode === 'online') && !state.spectator) {
             if (turn === state.playerColor) chiTocca = 'Tocca a te';
             else chiTocca = controIlComputer ? 'Tocca al computer' : 'Tocca all\'avversario';
@@ -110,7 +113,7 @@ export function updateStatusAndHistoryUI() {
         const pausaAllenatore = Boolean(state.allenatoreAttende) && controIlComputer;
         if (pausaAllenatore) chiTocca = 'Scegli: «Riprova» o «Gioca così»';
         if (chess.in_check() && !pausaAllenatore) {
-            setText(headline, `Scacco! ${chiTocca}`);
+            setText(headline, 'Scacco! {chi}', { chi: traduci(chiTocca) });
             headline.dataset.state = 'check';
         } else {
             setText(headline, chiTocca);
@@ -119,8 +122,7 @@ export function updateStatusAndHistoryUI() {
 
         if (state.review) {
             dot.dataset.state = 'review';
-            setText(banner, `Stai rivedendo la mossa ${Math.ceil(state.review.ply / 2)}`
-                + ' — premi Esc o "Torna alla partita" per continuare');
+            setText(banner, 'Stai rivedendo la mossa {n} — premi Esc o "Torna alla partita" per continuare', { n: Math.ceil(state.review.ply / 2) });
         } else if (humanTurn) {
             dot.dataset.state = 'you';
             // Il titolo qui sopra dice gia' di chi e' il turno: qui solo l'istruzione
@@ -132,8 +134,8 @@ export function updateStatusAndHistoryUI() {
                     : 'Scegli un pezzo, poi la casa dove va');
             } else {
                 setText(banner, casa
-                    ? `Casa ${casa} selezionata — Clicca sulla casella evidenziata per muovere`
-                    : 'Clicca o trascina un pezzo, oppure usa le frecce e Invio');
+                    ? 'Casa {casa} selezionata — Clicca sulla casella evidenziata per muovere'
+                    : 'Clicca o trascina un pezzo, oppure usa le frecce e Invio', { casa });
             }
         } else if (state.allenatoreAttende && controIlComputer) {
             // Il computer non pensa: aspetta che chi impara scelga cosa fare
@@ -156,7 +158,9 @@ export function updateStatusAndHistoryUI() {
     const tbody = document.getElementById('moveHistoryBody');
     const container = document.getElementById('moveHistoryContainer');
 
-    countBadge.textContent = `${history.length} ${history.length === 1 ? 'mossa' : 'mosse'}`;
+    // Lo zero ha la sua frase: in francese vuole il singolare
+    const quante = history.length;
+    countBadge.textContent = traduci(quante === 1 ? '1 mossa' : quante ? '{n} mosse' : '0 mosse', { n: quante });
 
     // Copia PGN e' spento finche' non c'e' niente da copiare (C5)
     const copyPgn = document.getElementById('copyPgnBtn');
@@ -280,23 +284,23 @@ export function updatePlayerCardsUI(whiteName, blackName) {
 
     if (bottomIsWhite) {
         bottomName.textContent = whiteName;
-        bottomBadge.textContent = 'Bianco';
-        bottomAvatar.textContent = 'B';
+        bottomBadge.textContent = traduci('Bianco');
+        bottomAvatar.textContent = traduci('B');
         bottomAvatar.dataset.color = 'w';
 
         topName.textContent = blackName;
-        topBadge.textContent = 'Nero';
-        topAvatar.textContent = 'N';
+        topBadge.textContent = traduci('Nero');
+        topAvatar.textContent = traduci('N');
         topAvatar.dataset.color = 'b';
     } else {
         bottomName.textContent = blackName;
-        bottomBadge.textContent = 'Nero';
-        bottomAvatar.textContent = 'N';
+        bottomBadge.textContent = traduci('Nero');
+        bottomAvatar.textContent = traduci('N');
         bottomAvatar.dataset.color = 'b';
 
         topName.textContent = whiteName;
-        topBadge.textContent = 'Bianco';
-        topAvatar.textContent = 'B';
+        topBadge.textContent = traduci('Bianco');
+        topAvatar.textContent = traduci('B');
         topAvatar.dataset.color = 'w';
     }
 
@@ -353,7 +357,7 @@ export function setupTimeControlSelects() {
 
     selects.forEach((select) => {
         select.innerHTML = TIME_CONTROLS
-            .map((c) => `<option value="${c.id}">${c.label}</option>`)
+            .map((c) => `<option value="${c.id}">${traduci(c.label)}</option>`)
             .join('');
 
         select.addEventListener('change', () => {

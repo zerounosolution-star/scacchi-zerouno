@@ -28,6 +28,8 @@
  * con `npm test` (tests/messaggi.test.mjs).
  */
 
+import { traduci } from '../lingue/lingua.js';
+
 /**
  * Le frasi pronte, per codice. Una frase nuova non tocca le regole; chi ha
  * ancora la versione di prima non la vede, ma non vede nemmeno niente di rotto.
@@ -132,10 +134,10 @@ export const IN_ATTESA_AL_MASSIMO = 4;
 /** Quante volte si apre la propria cassetta in una partita. */
 const APERTURE_MASSIME = 3;
 
-/** La frase pronta con quel codice, o stringa vuota se non la si conosce. */
+/** La frase pronta con quel codice, nella lingua di chi legge, o stringa vuota se non la si conosce. */
 export function frasePronta(codice) {
     // Object.hasOwn e' piu' corto, ma manca sugli iPhone fermi a iOS 15.3 e nei Chrome fino al 92
-    return typeof codice === 'string' && Object.prototype.hasOwnProperty.call(FRASI, codice) ? FRASI[codice] : '';
+    return typeof codice === 'string' && Object.prototype.hasOwnProperty.call(FRASI, codice) ? traduci(FRASI[codice]) : '';
 }
 
 /** Vero se nella cassetta c'e' un messaggio. */

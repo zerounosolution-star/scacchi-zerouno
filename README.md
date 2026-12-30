@@ -92,7 +92,7 @@ spegne «Tocca a te», l'orologio che correva e la riga sotto il titolo.
 
 ```
 .
-├── index.html                  Solo markup, e poche righe per l'apertura: se il 3D ci sara', e la foto per chi torna
+├── index.html                  Solo markup, e poche righe per l'apertura: se il 3D ci sara', in che lingua si gioca, e la foto per chi torna
 ├── manifest.webmanifest        Installazione come applicazione (PWA)
 ├── sw.js                       Service worker: la pagina funziona senza rete
 ├── package.json                Script di avvio e di test
@@ -116,6 +116,9 @@ spegne «Tocca a te», l'orologio che correva e la riga sotto il titolo.
 │   │   ├── sound.js            Feedback sonoro
 │   │   ├── persistence.js      Partita salvata nel browser
 │   │   └── utils.js            Notifiche, appunti, utilita'
+│   ├── lingue/
+│   │   ├── lingua.js           Quale lingua, e come si traducono pagina e frasi
+│   │   └── en.js fr.js de.js es.js  I dizionari: a sinistra l'italiano, a destra la traduzione
 │   ├── data/
 │   │   ├── cartello.js         Chi sponsorizza le partite: nome, servizio, sito
 │   │   ├── pieces.js           Disegni SVG dei 12 pezzi
@@ -176,8 +179,9 @@ spegne «Tocca a te», l'orologio che correva e la riga sotto il titolo.
     ├── schermo-intero.test.mjs  Test dello schermo intero: tasto, F11, Esc, i browser che non lo sanno fare
     ├── fine-partita.test.mjs   Test della pagina di fine partita: tasti, video, chiusura, la scena che aspetta
     ├── sponsor.test.mjs        Test del cartello dello sponsor: i tre secondi, la X, chi lo vede e chi no
+    ├── lingue.test.mjs         Test delle lingue: non manca una frase, e si parla quella giusta
     ├── promozione.test.mjs     Test della scelta del pezzo, che vale solo per la posizione in cui si apre
-    ├── aiuti/                  Un Firebase finto e una pagina finta, per provare fuori dal browser
+    ├── aiuti/                  Un Firebase finto e una pagina finta, per provare fuori dal browser; e chi raccoglie le frasi del gioco
     └── regole.test.mjs         Test che gioco e regole del database vadano d'accordo
 ```
 
@@ -211,6 +215,37 @@ Quattro pagine e una barra in basso, con la luce che si sposta sul tasto scelto
 
 In 3D ogni pagina ha la sua inquadratura. In Info si vede l'ultima posizione di
 Byrne contro Fischer, New York, 1956: vinse il Nero, che si scrive 0–1, il nostro nome.
+
+## Le lingue
+
+Richiesta del titolare (30.12.2026): «mettiamo anche la lingua en, fr, de, sp».
+Il gioco parla italiano, inglese, francese, tedesco e spagnolo.
+
+**Quale** la decidono poche righe in testa a `index.html`, prima che la pagina si
+veda: quella scelta nelle impostazioni («Lingua · Language»), altrimenti la prima
+del browser che sappiamo, altrimenti l'inglese. Cambiando lingua la pagina si
+ricarica: una partita a metà resta salvata, e la home la propone con «Riprendi».
+I motori di ricerca leggono sempre l'italiano, e in italiano restano il titolo e
+la descrizione che WhatsApp mostra sotto il link.
+
+**Come.** L'italiano resta scritto dov'e' sempre stato, nella pagina e nel codice.
+Le altre lingue sono dizionari in `src/lingue/`: a sinistra la frase italiana, a
+destra la sua. La pagina la traduce [`lingua.js`](src/lingue/lingua.js) appena il
+dizionario arriva (in italiano non si scarica niente); le frasi del codice passano
+da `traduci('…', { nome })` nel momento in cui si mostrano. L'allenatore ha la sua
+parte in fondo a ogni dizionario, perche' articoli e finali dei pezzi cambiano da
+una lingua all'altra.
+
+- **Per cambiare una frase** si cambia in italiano, e a sinistra nei quattro
+  dizionari insieme alla traduzione. Se una manca o avanza, `npm test` dice quale.
+- **Nel database le parole restano italiane** (chi ha vinto e perche', «In attesa…»,
+  i nomi che da' il gioco), e delle frasi pronte viaggia solo il codice: l'altro
+  giocatore puo' avere un'altra lingua, o la versione di prima. Si traducono quando
+  si leggono. I nomi scelti dalle persone non si toccano.
+- La notazione (Nf6, O-O) e' uguale per tutti, con le lettere inglesi.
+- **Per aggiungere una lingua**: il dizionario in `src/lingue/`, una riga in
+  `lingua.js`, una nella testa e una nelle impostazioni di `index.html`, il file in
+  `sw.js`, il servizio dello sponsor in `src/data/cartello.js`.
 
 ## Modalita' di gioco
 
@@ -254,9 +289,9 @@ dell'azienda, il suo servizio e il bottone «Sito web». Per tre secondi si legg
 non si muove; poi in alto a destra c'e' la X. Lo toglie anche chi tocca un pezzo
 o scrive una mossa.
 
-**Per cambiare lo sponsor** si scrivono nome, servizio e sito in
-[`src/data/cartello.js`](src/data/cartello.js), e si pubblica come sempre (la
-versione va alzata). Con `export const SPONSOR = null;` il cartello non compare.
+**Per cambiare lo sponsor** si scrivono nome, servizio (anche nelle altre
+quattro lingue) e sito in [`src/data/cartello.js`](src/data/cartello.js), e si
+pubblica come sempre (la versione va alzata). Con `export const SPONSOR = null;` il cartello non compare.
 
 Il resto e' in [`src/ui/cartello.js`](src/ui/cartello.js). Compare in ogni partita
 nuova: contro il computer (che aspetta a muovere), con l'allenatore, in due e

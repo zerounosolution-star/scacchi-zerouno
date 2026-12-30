@@ -20,6 +20,7 @@ import { apriFoglio, chiudiFoglio } from './fogli.js';
 import { refreshBoardControls } from './comandi.js';
 import { chiudiSceltaVecchia } from './board.js';
 import { togliSponsor } from './cartello.js';
+import { traduci } from '../lingue/lingua.js';
 
 /**
  * Con la scacchiera in 3D il re cade prima che si apra il foglio (src/tre/avvio.js,
@@ -141,7 +142,7 @@ export function loadZeroUnoVideoInModal(videoObj, fra = CAMBIO_VIDEO_MS) {
         const schermo = document.querySelector('.zu-video__schermo');
         if (!schermo || !schermo.getClientRects().length || globalThis.navigator?.onLine === false) return;
         const iframe = document.getElementById('zeroUnoYoutubeIframe');
-        if (iframe) iframe.title = `Video: ${videoObj.title}`;
+        if (iframe) iframe.title = `${traduci('Video')}: ${videoObj.title}`;
         cambiaLettore(`https://www.youtube.com/embed/${videoObj.id}?autoplay=1&mute=1&rel=0&playsinline=1&modestbranding=1`);
     }, fra);
     const canale = CHANNELS[videoObj.channel] || CHANNELS.zerouno;
@@ -160,7 +161,7 @@ function fermaVideo() {
 
 /** Cosa fa ripartire «Gioca ancora»: le parole che si leggevano durante la partita, o quelle del menu. */
 function cheSiRigioca() {
-    if (state.gameMode === 'online') return state.onlinePrivata ? 'Invita con un link' : 'Online con il mondo';
+    if (state.gameMode === 'online') return traduci(state.onlinePrivata ? 'Invita con un link' : 'Online con il mondo');
     const modo = document.getElementById('gameModePill');
     return modo ? modo.textContent : '';
 }
@@ -206,13 +207,13 @@ export function concludiPartita({ vincitore = null, motivo = MOTIVI.patta } = {}
     const puntino = document.getElementById('turnIndicatorDot');
     if (puntino) puntino.dataset.state = 'over';
     const riga = document.getElementById('mouseInstructionBanner');
-    if (riga) riga.textContent = 'Partita finita';
+    if (riga) riga.textContent = traduci('Partita finita');
     playChessSound('end');
     // Chi era sceso a leggere le mosse deve vedere la scacchiera: li' cade il re, e li' si apre la pagina
     if (window.scrollY > 0) window.scrollTo({ top: 0, behavior: 'smooth' });
 
     const chi = { gameMode: state.gameMode, playerColor: state.playerColor, spectator: state.spectator, vincitore };
-    const titolo = titoloEsito(chi);
+    const titolo = traduci(titoloEsito(chi));
 
     const headline = document.getElementById('gameStatusHeadline');
     if (headline) {
@@ -223,7 +224,7 @@ export function concludiPartita({ vincitore = null, motivo = MOTIVI.patta } = {}
     const titoloEl = document.getElementById('modalOutcomeTitle');
     titoloEl.textContent = titolo;
     titoloEl.dataset.esito = tonoEsito(chi);
-    document.getElementById('modalOutcomeSubtitle').textContent = motivo;
+    document.getElementById('modalOutcomeSubtitle').textContent = traduci(motivo);
     const ancora = document.getElementById('modalPlayAgainInfo');
     if (ancora) ancora.textContent = cheSiRigioca();
 

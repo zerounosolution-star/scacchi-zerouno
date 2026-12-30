@@ -16,6 +16,7 @@
 import { state } from '../core/state.js';
 import { showToast, getPlayerNickname, savePlayerNickname, getStoredNickname } from '../core/utils.js';
 import { nomeOffensivo, NOME_RIFIUTATO } from '../online/nomi.js';
+import { traduci, nomeMostrato } from '../lingue/lingua.js';
 
 const MAX_NAME_LENGTH = 22;
 
@@ -25,11 +26,14 @@ const SEATS = [
     { btn: 'editNameBtnBottom', name: 'bottomPlayerName' }
 ];
 
+/** Come si legge il proprio nome: quello scelto con «(Tu)» accanto, o «Tu» e basta. */
+const conTu = (nome) => (nome ? traduci('{nome} (Tu)', { nome }) : traduci('Tu'));
+
 /** Il nome in questa fascia e' del giocatore umano e si puo' cambiare? */
 function isEditable(nameEl) {
     if (!nameEl) return false;
     const nome = nameEl.textContent.trim();
-    if (nome !== 'Tu' && !nome.endsWith('(Tu)')) return false;
+    if (nome !== traduci('Tu') && !nome.endsWith(traduci('{nome} (Tu)', { nome: '' }).trim())) return false;
     // Partita online abbinata: il nome e' gia' dall'altra parte
     if (state.gameMode === 'online' && state.currentMatchId) return false;
     return true;
@@ -52,8 +56,9 @@ function startEditing(nameEl, pencilBtn) {
     input.type = 'text';
     input.maxLength = MAX_NAME_LENGTH;
     input.className = 'zu-name-input';
-    input.value = getPlayerNickname();
-    input.setAttribute('aria-label', 'Il tuo nome');
+    const nomeDiPrima = nomeMostrato(getPlayerNickname());
+    input.value = nomeDiPrima;
+    input.setAttribute('aria-label', traduci('Il tuo nome'));
 
     const etichettaPrima = nameEl.textContent;
     nameEl.classList.add('hidden');
@@ -75,13 +80,13 @@ function startEditing(nameEl, pencilBtn) {
             // Un nome offensivo non si salva: resta quello di prima
             nameEl.textContent = etichettaPrima;
             showToast(NOME_RIFIUTATO);
-        } else if (salva && nuovo && nuovo !== getStoredNickname()) {
+        } else if (salva && nuovo && nuovo !== nomeDiPrima) {
             savePlayerNickname(nuovo);
             // Un'unica fonte di verita': anche il campo della sala online
             const onlineInput = document.getElementById('playerNicknameInput');
             if (onlineInput) onlineInput.value = nuovo;
-            nameEl.textContent = `${nuovo} (Tu)`;
-            showToast(`Ora sei ${nuovo}`);
+            nameEl.textContent = conTu(nuovo);
+            showToast(traduci('Ora sei {nome}', { nome: nuovo }));
         } else {
             nameEl.textContent = etichettaPrima;
         }
@@ -128,7 +133,7 @@ export function setupNameEditing() {
             // La fascia con «(Tu)», se il nome si puo' ancora cambiare, prende quello nuovo
             for (const seat of SEATS) {
                 const nameEl = document.getElementById(seat.name);
-                if (isEditable(nameEl)) nameEl.textContent = nuovo ? `${nuovo} (Tu)` : 'Tu';
+                if (isEditable(nameEl)) nameEl.textContent = conTu(nuovo);
             }
             refreshNamePencils();
         });

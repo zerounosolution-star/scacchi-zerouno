@@ -38,7 +38,7 @@ export function playNotation(text) {
         return false;
     }
     if (state.matchEnded) {
-        showToast('La partita e\' conclusa.');
+        showToast('La partita è conclusa.');
         return false;
     }
     // L'allenatore ha fermato la partita: si sceglie prima, come con le dita

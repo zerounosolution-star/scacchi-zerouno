@@ -115,9 +115,9 @@ test('versione nuova: durante una partita c\'e\' solo la fascia, e il gioco si a
     p.passano(10 * MINUTO);
     assert.equal(p.ricaricata, 0, 'ha buttato via una partita');
     assert.equal(p.fascia().children[0].textContent, 'Nuova versione disponibile');
-    p.premi('Dopo');
+    p.premi('Non ora');
     p.passano(MINUTO);
-    assert.equal(p.fascia(), null, '«Dopo» non basta: la fascia ritorna da sola');
+    assert.equal(p.fascia(), null, '«Non ora» non basta: la fascia ritorna da sola');
 
     p.tocca();
     p.corpo.dataset.vista = 'menu';

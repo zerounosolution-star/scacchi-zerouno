@@ -12,6 +12,7 @@ import { canHumanControlCurrentTurn } from '../core/utils.js';
 import { setupDesktopMouseAndTouchHandlers } from './input.js';
 import { setupKeyboardPlay } from './keyboard.js';
 import { updateStatusAndHistoryUI, updateCapturedMaterialUI } from './panels.js';
+import { traduci } from '../lingue/lingua.js';
 
 export function initPersistentBoardDOM() {
     const boardEl = document.getElementById('chessboard');
@@ -45,14 +46,17 @@ export function initPersistentBoardDOM() {
     }
 
     boardEl.setAttribute('role', 'grid');
-    boardEl.setAttribute('aria-label', 'Scacchiera. Usa le frecce per spostarti, Invio per selezionare e muovere.');
+    boardEl.setAttribute('aria-label', traduci('Scacchiera. Usa le frecce per spostarti, Invio per selezionare e muovere.'));
 
     setupDesktopMouseAndTouchHandlers();
     setupKeyboardPlay();
 }
 
 /** Nomi dei pezzi per i lettori di schermo. */
-const PIECE_NAMES = { p: 'pedone', n: 'cavallo', b: 'alfiere', r: 'torre', q: 'donna', k: 're' };
+const PIECE_NAMES = {
+    w: { p: 'pedone bianco', n: 'cavallo bianco', b: 'alfiere bianco', r: 'torre bianca', q: 'donna bianca', k: 're bianco' },
+    b: { p: 'pedone nero', n: 'cavallo nero', b: 'alfiere nero', r: 'torre nera', q: 'donna nera', k: 're nero' }
+};
 
 /**
  * Descrizione parlata di una casella, per esempio
@@ -62,12 +66,12 @@ function describeSquare(squareName, piece, isLegalTarget) {
     const parts = [squareName.toUpperCase()];
 
     if (piece) {
-        parts.push(`${PIECE_NAMES[piece.type]} ${piece.color === 'w' ? 'bianco' : 'nero'}`);
+        parts.push(traduci(PIECE_NAMES[piece.color][piece.type]));
     } else {
-        parts.push('vuota');
+        parts.push(traduci('vuota'));
     }
 
-    if (isLegalTarget) parts.push(piece ? 'cattura possibile' : 'mossa possibile');
+    if (isLegalTarget) parts.push(traduci(piece ? 'cattura possibile' : 'mossa possibile'));
 
     return parts.join(', ');
 }

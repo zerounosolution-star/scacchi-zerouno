@@ -18,6 +18,7 @@ import { checkAndHandleGameOver } from './gameover.js';
 import { syncOnlineMove } from '../online/firestore.js';
 import { scheduleLocalAutoFlip } from './orientation.js';
 import { chiudiSponsor, sponsorAperto } from './cartello.js';
+import { traduci } from '../lingue/lingua.js';
 
 /**
  * Uno di fronte all'altro: il pezzo in mano, e la scelta della
@@ -298,7 +299,7 @@ export function openPromotionModal(fromSq, toSq, color) {
         btn.className = 'zu-promo-btn';
         btn.innerHTML = `
             <span class="zu-promo-piece">${PIECE_SVGS[svgKey]}</span>
-            <span class="zu-promo-label">${p.name}</span>
+            <span class="zu-promo-label">${traduci(p.name)}</span>
         `;
         btn.addEventListener('click', () => {
             overlay.classList.add('hidden');

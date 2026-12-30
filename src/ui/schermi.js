@@ -23,6 +23,7 @@ import { readSavedMatch } from '../core/persistence.js';
 import { showToast } from '../core/utils.js';
 import { renderBoard } from './board.js';
 import { togliSponsor } from './cartello.js';
+import { traduci } from '../lingue/lingua.js';
 
 const NOMI_MODO = {
     ai: 'Contro il computer',
@@ -45,9 +46,9 @@ export function descriviSalvataggio(snapshot) {
     if (snapshot.gameMode === 'ai' && snapshot.allenatore === true) modo = "Con l'allenatore";
     if (snapshot.gameMode === 'local' && snapshot.facciaAFaccia === true) modo = "Uno di fronte all'altro";
     const mosse = Array.isArray(snapshot.moves) ? snapshot.moves.length : 0;
-    if (!mosse) return modo;
+    if (!mosse) return traduci(modo);
     // La mossa che si sta per giocare, contata come la contano i giocatori
-    return `${modo} · mossa ${Math.floor(mosse / 2) + 1}`;
+    return traduci('{modo} · mossa {n}', { modo: traduci(modo), n: Math.floor(mosse / 2) + 1 });
 }
 
 export function vistaAttuale() {

@@ -58,5 +58,5 @@ test("promesse: se nessuno arriva, il gioco lo dice e propone il computer", () =
 test("promesse: il computer si chiama computer", () => {
     assert.ok(!existsSync(join(radice, 'src/data/challengers.js')), 'sono tornati gli sfidanti con nomi di persona');
     assert.ok(!/WORLD_CHALLENGERS|startWorldChallengerMatch/.test(modes + main + firestore), 'qualcuno usa ancora gli sfidanti con nomi di persona');
-    assert.match(modes, /`Computer · \$\{LEVEL_NAMES/, 'l avversario non si chiama piu «Computer»');
+    assert.match(modes, /`\$\{traduci\('Computer'\)\} · \$\{nomeLivello/, 'l avversario non si chiama piu «Computer»');
 });

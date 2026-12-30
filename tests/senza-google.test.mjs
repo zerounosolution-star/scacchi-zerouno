@@ -273,7 +273,8 @@ test('senza Google: Firebase e\' l\'ultima cosa dell\'avvio', () => {
     const main = senzaCommenti(leggi('src/main.js'));
     const avvio = main.slice(main.indexOf('window.onload'));
     assert.match(avvio.trim(), /registerServiceWorker\(\);\s*await initFirebase\(\);\s*\};$/, 'dopo initFirebase non deve restare niente da fare');
-    assert.equal(avvio.split(/\bawait\b/).length - 1, 1, 'l\'avvio aspetta qualcos\'altro prima del menu');
+    // Prima di tutto si aspetta la lingua: e' un file del gioco, e dopo otto secondi si va avanti in italiano (30.12.2026)
+    assert.deepEqual(avvio.match(/\bawait [^;]+/g), ['await linguaPronta', 'await initFirebase()'], 'l\'avvio aspetta qualcos\'altro prima del menu');
     for (const prima of ['initPersistentBoardDOM()', 'setupEventListeners()', 'setupSchermi(', 'vaiAlMenu()', 'setAlInvito(']) {
         assert.ok(avvio.indexOf(prima) >= 0 && avvio.indexOf(prima) < avvio.indexOf('initFirebase()'), `${prima} aspetta Firebase`);
     }

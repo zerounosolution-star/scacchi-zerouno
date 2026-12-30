@@ -26,6 +26,7 @@ import { fileURLToPath } from 'node:url';
 
 import { SCHEMI, disegnaSchema } from '../src/ui/regole.js';
 import { ZeroUnoChessEngine } from '../src/engine/chess-engine.js';
+import { traduci } from '../src/lingue/lingua.js';
 
 const radice = join(dirname(fileURLToPath(import.meta.url)), '..');
 const leggi = (percorso) => readFileSync(join(radice, percorso), 'utf8');
@@ -403,7 +404,7 @@ test('salvataggio: «Riprendi la partita» dice come si giocava', () => {
     const nomi = schermi.match(/const NOMI_MODO = \{[\s\S]*?\n\};/);
     const funzione = schermi.match(/export function descriviSalvataggio\(snapshot\) \{[\s\S]*?\n\}/);
     assert.ok(nomi && funzione, 'non trovo descriviSalvataggio');
-    const descrivi = new Function(`${nomi[0]}\n${funzione[0].replace('export ', '')}\nreturn descriviSalvataggio;`)();
+    const descrivi = new Function('traduci', `${nomi[0]}\n${funzione[0].replace('export ', '')}\nreturn descriviSalvataggio;`)(traduci);
 
     assert.equal(descrivi({ gameMode: 'ai', allenatore: true, moves: [1, 2, 3] }), 'Con l\'allenatore · mossa 2');
     assert.equal(descrivi({ gameMode: 'ai', moves: [] }), 'Contro il computer');
